@@ -1,0 +1,2 @@
+# Technical plan
+Godot 4 Compatibility renderer initially; touch and controller parity; iPad and Android handheld targets. Shared humanoid rigs, reusable animations, data-driven dialogue, offline assets, no paid dependencies. Start with a compact neighborhood and test performance at 30 FPS. Native iOS signing requirements need validation. No actual build yet.
