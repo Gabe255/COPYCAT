@@ -1,0 +1,2 @@
+# Character reference assets
+Pending PNG uploads: Miles, Jade, Kai, Dre, Lex, Elena. Correct Kai's appearance and remove recognizable branding before final production. Create a consistent six-character lineup and clean turnarounds, then rigged 3D models. Do not treat concept art as game-ready assets.
