@@ -1,0 +1,2 @@
+# Art direction
+Modern stylized cartoon 3D. Fortnite-inspired clean geometry, The Bad Guys-inspired expressive animation, Overwatch-inspired urban architecture. Original designs only. No real logos, trademarks, copied footwear or vehicles. Warm cinematic lighting, readable silhouettes, colorful streetwear, no heavy anime outlines or retro pixel effects. Optimize for mobile. Concept sheets are references, not production models.
