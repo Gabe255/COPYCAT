@@ -1,7 +1,7 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "toys": "Dre's toys", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons"}
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "toys": "Dre's toys", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons", "diagnostics": "Diagnostics"}
 const SHOP := ["shop", "guns", "ammo", "car", "toys"]
 const PUFF := 60
 const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
@@ -98,9 +98,16 @@ func _list() -> void:
 			_row("Phone", func() -> void: open("phone", "pause"), "%d new" % game.life.inbox.filter(_new).size() if game.life.inbox.any(_new) else "")
 			_row("Map", func() -> void: open("map", "pause"))
 			_row("Settings", func() -> void: open("settings", "pause"))
+			_row("Diagnostics", func() -> void: open("diagnostics", "pause"))
 			_row("Report a problem", _report_problem, "", Callable(), "Opens the public bug report page. No game data is sent automatically.")
 			_row("Save and quit", _quit)
 			_careful()
+		"diagnostics":
+			_row("Frame rate", Callable(), "%d FPS" % Engine.get_frames_per_second(), Callable(), "Local snapshot. Nothing is uploaded.", true)
+			_row("Input mode", Callable(), "Touch" if game.player.touch.active else "Controller" if game.player.touch.pad else "Keyboard", Callable(), "", true)
+			_row("Reset touch input", func() -> void: game.player.touch.drop(); _list(), "", Callable(), "Clears stuck fingers and buttons.")
+			_row("Refresh diagnostics", _list)
+			_row("Back", _back)
 		"settings":
 			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["smooth", "Keep it smooth"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
 				var v: Variant = Save.prefs[s[0]]
