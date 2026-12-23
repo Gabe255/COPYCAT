@@ -334,7 +334,8 @@ func _process(dt: float) -> void:
 	touch.faces.clear()
 	for i in t.faces.size():
 		touch.faces.append(_face_at(i))
-	_map.queue_redraw()
+	if Engine.get_process_frames() % 2 == 0:                             # the little map keeps up fine at half the pace
+		_map.queue_redraw()
 	queue_redraw()
 
 

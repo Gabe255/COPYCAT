@@ -126,6 +126,7 @@ func _ready() -> void:
 	menu.game = self
 	layer.add_child(menu)
 	get_window().size_changed.connect(_fit)
+	Smooth.reset()
 	_fit()
 	if City.landed:
 		start(false)
@@ -177,8 +178,11 @@ func fly(to: String) -> void:
 		flew.emit()
 
 
+var _second := 0.0
+
+
 func _fit() -> void:          # very sharp screens draw the 3D a little smaller to stay smooth
-	get_viewport().scaling_3d_scale = clampf(1700.0 / get_window().size.x, 0.5, 1.0)
+	get_viewport().scaling_3d_scale = clampf(1700.0 / get_window().size.x, 0.5, 1.0) * (Smooth.share if Save.prefs.smooth else 1.0)
 
 
 func _piece(named: String) -> MeshInstance3D:
@@ -614,6 +618,11 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	Sound.mix(heat > 0, party.closeness(player.global_position), player.car, traffic.siren_near(player.cam.global_position) if heat > 0 and not scene else 999.0, rides.train_near(player.cam.global_position), dt / Engine.time_scale)
 	Fx.pour(dt, player.cam.global_position)
+	_second += dt / Engine.time_scale
+	if _second >= 1.0:
+		_second = 0.0
+		if Save.prefs.smooth and Smooth.second(Engine.get_frames_per_second()):
+			_fit()
 	if film <= 0.0:
 		return
 	if title:                                                             # round the roof, slowly

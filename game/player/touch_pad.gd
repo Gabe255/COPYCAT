@@ -24,6 +24,7 @@ var faces: Array[Vector2] = []    # where the HUD draws his faces, so they can b
 var spots := {}                   # other things on the glass he can tap: action -> [where, how big]
 var progress := 0.0
 var lit := {}
+var _seen := 0
 var _down := {}                   # finger -> action it is holding
 var _move_id := -1
 var _look_id := -1
@@ -107,8 +108,12 @@ func take_look() -> Vector2:
 	return l
 
 
+## Only drawn again when something on it changed: every shape costs a slow phone a little each time.
 func _process(_dt: float) -> void:
-	queue_redraw()
+	var now := [active, pad, driving, rush, other, whose, size, faces.size(), snappedf(progress, 0.02), stick.snappedf(0.02), _move_id >= 0, _home, Input.is_action_pressed("copy"), labels.hash(), lit.hash(), _down.values().hash(), Time.get_ticks_msec() / 40 if whose else 0].hash()
+	if now != _seen:
+		_seen = now
+		queue_redraw()
 
 
 func _draw() -> void:

@@ -8,7 +8,9 @@ func _ready() -> void:
 	get_window().size = Vector2i(1280, 720)
 	var game: Game = load("res://world/game.tscn").instantiate()
 	add_child(game)
-	game.hud.get_parent().visible = false
+	game.hud.get_parent().visible = OS.get_environment("HUD") != ""
+	game.story.step = 99
+	game.side._open = true
 	var cam := Camera3D.new()
 	cam.fov = 62.0
 	cam.far = 900.0

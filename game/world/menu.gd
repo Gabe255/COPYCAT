@@ -82,9 +82,9 @@ func _list() -> void:
 			_row("Settings", func() -> void: open("settings", "pause"))
 			_row("Save and quit", _quit)
 		"settings":
-			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
+			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["smooth", "Keep it smooth"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
 				var v: Variant = Save.prefs[s[0]]
-				_row(s[1], func() -> void: _turn(0, s[0]), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
+				_row(s[1], func() -> void: _turn(0, s[0]), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), {"shine": "Turn this off if the game runs slowly.", "smooth": "Softens the picture a little when your device falls behind."}.get(s[0], ""))
 			_row("Buttons", func() -> void: open("keys", "settings"))
 			_row("Back", _back)
 		"keys":
@@ -220,6 +220,7 @@ func _turn(by: int, what: String) -> void:
 		v = snappedf(v + 0.1 * (by if by else 1), 0.1)
 		Save.prefs[what] = (low if by == 0 else high) if v > high + 0.01 else maxf(v, low)
 	Save.store_prefs()
+	game._fit()
 	_list()
 
 
