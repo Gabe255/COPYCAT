@@ -13,6 +13,31 @@
       }, {passive:false});
     }
   }
+  // Session-only counters; never store event contents, coordinates, URLs or identifiers.
+  const counters = {browserErrors:0, rejectedPromises:0, graphicsLosses:0, touchCancels:0, frameStalls:0};
+  const bump = key => { counters[key] = Math.min(9999, counters[key] + 1); };
+  window.addEventListener("error", () => bump("browserErrors"), true);
+  window.addEventListener("unhandledrejection", () => bump("rejectedPromises"));
+  if (canvas) {
+    canvas.addEventListener("webglcontextlost", () => bump("graphicsLosses"));
+    canvas.addEventListener("touchcancel", () => bump("touchCancels"), {passive:true});
+  }
+  let lastFrame = 0;
+  let lastStall = -10000;
+  function frame(now) {
+    if (!document.hidden && lastFrame && now - lastFrame > 500 && now - lastStall > 2000) {
+      bump("frameStalls");
+      lastStall = now;
+    }
+    lastFrame = document.hidden ? 0 : now;
+    requestAnimationFrame(frame);
+  }
+  document.addEventListener("visibilitychange", () => { lastFrame = 0; });
+  requestAnimationFrame(frame);
+  // Read-only aggregate snapshot for the in-game report preview.
+  Object.defineProperty(window, "copycatDiagnostics", {
+    value: () => JSON.stringify({...counters}), writable:false, configurable:false
+  });
   const running = document.querySelector('meta[name="copycat-version"]')?.content;
   if (!running) return;
   let notified = false;
