@@ -41,7 +41,7 @@ func _ready() -> void:
 func _touch_menu(requested: String) -> void:
 	if page != "" or game.title or game.out_of_play() or get_tree().paused:
 		return
-	if requested in ["pause", "map"]:
+	if requested in ["pause", "map", "phone"]:
 		open(requested)
 
 
