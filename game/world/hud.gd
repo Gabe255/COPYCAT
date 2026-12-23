@@ -95,7 +95,9 @@ func _ready() -> void:
 	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_line.size = Vector2(430, 72)
 	_line.add_theme_font_override("normal_font", HAND)
-	_line.add_theme_font_size_override("normal_font_size", 27)
+	_line.add_theme_font_size_override("normal_font_size", 24)
+	_line.add_theme_color_override("font_outline_color", Color(0.025, 0.02, 0.04, 0.95))
+	_line.add_theme_constant_override("outline_size", 6)
 	_line.add_theme_constant_override("line_separation", -5)
 	add_child(_line)
 	_voice.volume_db = 2.0
@@ -186,10 +188,11 @@ func _start(id: String, story: bool) -> void:
 	_pace = line.length() / secs * 1.1
 	_mouth(secs)
 	var bits := line.split("*")
-	_line.text = ""
+	_line.text = "[center][color=#%s]%s:[/color] " % [(CREW[_who][1] as Color).lightened(0.5).to_html(false), CREW[_who][0]]
 	for i in bits.size():
 		_line.text += "[color=#%s]%s[/color]" % [(CREW[_who][1] as Color).lightened(0.35).to_html(false), bits[i]] if i % 2 else bits[i]
-	_line.visible_characters = 0
+	_line.text += "[/center]"
+	_line.visible_characters = -1
 	_typed = 0.0
 
 
@@ -235,7 +238,7 @@ func _process(dt: float) -> void:
 		_start(next[0], next[1])
 	_talk_in = move_toward(_talk_in, 1.0 if _talk_for > 0.0 else 0.0, dt * 3.6)
 	_typed += dt * _pace
-	_line.visible_characters = int(_typed)
+	_line.visible_characters = -1
 	_card_t += dt
 	if _title:
 		_title[2] += dt
@@ -486,30 +489,15 @@ func _draw_dial(d: Dictionary, c: Vector2) -> void:
 	_text(c + Vector2(-160, r + 64), "Listen for it" if game.player.touch.active else "Listen for it, then %s" % ("X" if game.player.touch.pad else "E"), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 320)
 
 
-## Somebody in his ear: their face, their name in paint, the words arriving as they say them.
+## Voice-first comms: one readable caption, never a conversation panel during play.
 func _draw_talk(w: float) -> void:
-	_line.visible = _talk_in > 0.6 and _dark <= 0.0
-	if _talk_in <= 0.0:
+	_line.visible = _talk_for > 0.0 and _dark <= 0.0
+	if not _line.visible:
 		return
-	var up := (1.0 - _slap(_talk_in, 1.0)) * 210.0
-	var talking := _talk_for > 0.45
-	var at := Vector2((w - 130.0) * 0.5 - 296.0, size.y - 128.0 + up)
-	var lean := sin(_clock * 17.0) * 0.012 if talking else 0.0
-	var tone: Color = CREW[_who][1]
-	draw_set_transform(at + Vector2(62, 52), -0.42)                      # a swipe of their colour, the slab, then whoever it is
-	draw_texture_rect(WIDE, Rect2(-92, -66, 250, 112), false, tone)
-	draw_set_transform(Vector2.ZERO)
-	draw_texture_rect(PANEL, Rect2(at + Vector2(52, -4), Vector2(552, 121)), false)
-	draw_rect(Rect2(at + Vector2(96, 110), Vector2(470, 4)), tone)
-	_line.position = at + Vector2(146, 28)
-	var face: Texture2D = _cast[_who][_mood]
-	draw_set_transform(at + Vector2(66, 114), lean - (0.0 if _who == "kai" else 0.05), Vector2(1.0, 1.0 - lean))
-	draw_texture_rect(face, Rect2(-68, -183, 136, 183) if _who == "kai" else Rect2(-72, -148.0 * face.get_height() / face.get_width() - 4.0, 148, 148.0 * face.get_height() / face.get_width()), false)
-	draw_set_transform(Vector2.ZERO)
-	_painted(at + Vector2(160 + _wide(CREW[_who][0], 25, MARKER) * 0.5, 6), CREW[_who][0], 25, tone)
-	for i in 16:                                                         # the voice on the line
-		var loud := absf(sin(_clock * (9.0 + i * 1.7) + i * 2.1)) * (14.0 if talking else 2.5) * (0.4 + 0.6 * sin((i + 0.5) / 16.0 * PI))
-		draw_line(at + Vector2(476 + i * 6, 14 - loud * 0.5), at + Vector2(476 + i * 6, 16 + loud * 0.5), tone.lightened(0.4), 3.0)
+	var width := minf(w * 0.68, 760.0)
+	var bottom := size.y - (78.0 if game.scene else 118.0)
+	_line.position = Vector2((w - width) * 0.5, bottom - 74.0)
+	_line.size = Vector2(width, 74.0)
 
 
 func _draw_credits(w: float) -> void:
