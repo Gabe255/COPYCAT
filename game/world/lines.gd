@@ -18,7 +18,7 @@ const ALL := {
 	"sharp": ["elena", "Nice face. It isn't *yours,* though.", Hud.SMIRK],
 	"coin": ["kai", "Toss a *coin.* Nobody can resist a free quarter.", Hud.SMIRK],
 	# robbing places
-	"shop": ["kai", "One clerk, one camera, one till. You can be *sweet,* or you can be *scary.*", Hud.SMIRK],
+	"shop_in": ["kai", "One clerk, one camera, one till. You can be *sweet,* or you can be *scary.*", Hud.SMIRK],
 	"shop_gun": ["kai", "Keep it on him till the bag is *full!* Look away and he'll try something!", Hud.SHOCK],
 	"shop_alarm": ["kai", "*Silent alarm!* You've got half a minute. There's a door in the back!", Hud.SHOCK],
 	"shop_safe": ["kai", "That safe opens for *one* face. So... who's the boss around here?", Hud.SMIRK],
@@ -28,7 +28,7 @@ const ALL := {
 	"flat": ["kai", "Somebody lives here, and they're *home.* So take it slow. Like, grandma slow.", Hud.SMIRK],
 	"flat_wake": ["kai", "They're *waking up!* Window, door, I don't care! Go!", Hud.SHOCK],
 	"chopper": ["kai", "Is that a *helicopter?* For YOU? Get under something!", Hud.SHOCK],
-	"board": ["dre", "I got a job for you. Drew you a *map* and everything. Come look at my wall.", Hud.SMIRK],
+	"dre_wall": ["dre", "I got a job for you. Drew you a *map* and everything. Come look at my wall.", Hud.SMIRK],
 	# 1: Wrong Face, Wrong Place
 	"chain": ["kai", "See? Nobody looks twice at you now. DJ's *gold chain* is by the speakers. Help yourself.", Hud.SMIRK],
 	"waving": ["kai", "Uh, Miles? The guy in the *silver suit* is waving at you. You know him?", Hud.THINK],
