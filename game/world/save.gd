@@ -33,7 +33,7 @@ static func store(game: Game, there := City.now) -> void:
 	if not Game.intro:                                                    # tests leave his save alone
 		return
 	var g := game.player.gun
-	_write(AT, {"city": there, "money": game.money, "step": game.story.step, "own": game.own, "spare": g.spare, "clip": g.clip, "side": game.side.keep(), "said": game._said.keys(), "grudge": game.doors.grudge})
+	_write(AT, {"city": there, "money": game.money, "step": game.story.step, "own": game.own, "spare": g.spare, "clip": g.clip, "side": game.side.keep(), "said": game._said.keys(), "grudge": game.doors.grudge, "life": game.life.snapshot()})
 
 
 static func fetch(game: Game) -> void:
@@ -48,6 +48,8 @@ static func fetch(game: Game) -> void:
 		game._said[k] = true
 	game.side.restore(d.get("side", {}))
 	game.doors.grudge = d.get("grudge", {})
+	if d.has("life"):
+		game.life.restore(d.life)
 	game.story.begin(int(d.get("step", 0)))
 
 

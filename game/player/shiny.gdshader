@@ -17,12 +17,13 @@ varying vec3 mine;
 varying vec3 at;
 varying float highlight;
 #include "res://world/pops.gdshaderinc"
+#include "res://world/day.gdshaderinc"
 void vertex() {
 	mine = VERTEX;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 vec3 street(vec3 r, float lod) {
-	return textureLod(env, vec2(atan(r.x, -r.z) / TAU + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) / PI), lod).rgb;
+	return seen_at(env, vec2(atan(r.x, -r.z) / TAU + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) / PI), lod);
 }
 float paint_or_door(float a, vec3 p) {
 	return a < 0.3 || a > 0.9 && p.y > 0.36 && p.y < 0.98 ? 1.0 : 0.0;

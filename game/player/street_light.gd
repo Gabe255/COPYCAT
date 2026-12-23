@@ -76,6 +76,10 @@ static func lamp_at(p: Vector3) -> Array:
 			var c := Color(s[3], s[4], s[5]).linear_to_srgb()
 			dir += to / d * near
 			col += Vector3(c.r, c.g, c.b) * near
+	var lit := Day.sun_at(p)
+	if Day.lamps < 1.0:                                                   # by day there is one lamp, and it is a long way up
+		dir = dir * Day.lamps + Vector3(0.38, 0.70, 0.60) * (lit + 0.05) * 3.0 * (1.0 - Day.lamps)
+		col = col * Day.lamps + Vector3(Day.sun.r, Day.sun.g, Day.sun.b) * lit * 1.3 + Vector3(Day.sky.r, Day.sky.g, Day.sky.b) * 0.3
 	return [dir.normalized(), col.limit_length(1.5)]
 
 

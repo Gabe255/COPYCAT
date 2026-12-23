@@ -1,6 +1,7 @@
 // What a wet or shiny flat thing shows: the picture already on screen where the ray lands on it, the street panorama where it does not.
 global uniform float shine;                          // 0 panorama only (weak phones), 1 full reflections
 uniform sampler2D env : source_color, filter_linear_mipmap, repeat_enable;
+#include "res://world/day.gdshaderinc"
 uniform sampler2D seen : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D deep : hint_depth_texture, filter_nearest, repeat_disable;
 
@@ -18,7 +19,7 @@ float depth_at(vec2 uv, mat4 inv) {
 }
 vec3 mirror(vec3 at, vec3 ray, mat4 proj, mat4 inv, mat4 inv_view, vec2 pixel, float smear) {
 	vec3 w = (inv_view * vec4(ray, 0.0)).xyz;
-	vec3 sky = textureLod(env, vec2(atan(w.x, -w.z) / TAU + 0.5, 0.5 - asin(clamp(w.y, -1.0, 1.0)) / PI), 1.0).rgb * 0.8;
+	vec3 sky = seen_at(env, vec2(atan(w.x, -w.z) / TAU + 0.5, 0.5 - asin(clamp(w.y, -1.0, 1.0)) / PI), 1.0) * 0.8;
 	if (shine < 0.5) {
 		return sky;
 	}

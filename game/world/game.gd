@@ -2,6 +2,7 @@ class_name Game extends Node3D
 ## A night in Westbrook: who is out, what there is to take, and how badly the police want whom.
 ## The police look for a face, not for Miles. Change it where nobody can see and they are chasing a man who no longer exists.
 
+const LivingCity := preload("res://research/living_city_state.gd")
 const GUYS := ["Marcus", "Theo", "Big Lou", "Andre", "Sal", "Petey", "Dez", "Winston", "Rico", "Omar", "Jules", "Hank"]
 const LADIES := ["Nina", "Rosa", "Dee", "Imani", "Trish", "Coral", "Kiki", "June", "Maya", "Tasha", "Vic", "Priya"]
 const COPS := ["Officer Pruitt", "Officer Dale", "Officer Okafor"]
@@ -42,6 +43,8 @@ var shadows := Shadows.new()
 var doors := Doors.new()
 var heist := Heist.new()
 var banter := Banter.new()
+var life := LivingCity.new()              # the clock, the weather, who remembers him, what is in the garage
+var day := Day.new()
 var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoon}[City.now].new()
 var story := Story.new()
 var side := Side.new()
@@ -57,6 +60,7 @@ var _loot_scene: Node3D = load("res://assets/loot/loot.glb").instantiate()
 
 func _ready() -> void:
 	Save.load_prefs()
+	life.absolute_minute = 22 * 60
 	add_child(load(City.at("scene")).instantiate())
 	var map := get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, 0.15)
@@ -97,6 +101,8 @@ func _ready() -> void:
 	add_child(heist)
 	banter.game = self
 	add_child(banter)
+	day.game = self
+	add_child(day)
 	if intro:
 		_crane.fov = 58.0
 		_crane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

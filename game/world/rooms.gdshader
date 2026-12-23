@@ -3,6 +3,7 @@ shader_type spatial;
 render_mode unshaded, cull_back;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D env : source_color, filter_linear_mipmap, repeat_enable;
+#include "res://world/day.gdshaderinc"
 const vec2 ROOM = vec2(6.4, 3.2);       // how much of it the photograph shows, from
 const float BACK = 8.5;                 // this far in front
 varying vec3 at;
@@ -20,9 +21,9 @@ void fragment() {
 	uv = clamp(uv, vec2(0.006, 0.01), vec2(0.994, 0.99));
 	vec3 room = texture(tex, (uv + vec2(mod(which, 2.0), floor(which * 0.5))) * vec2(0.5, 0.25)).rgb;
 	vec3 r = reflect(eye, n);
-	vec3 seen = textureLod(env, vec2(atan(r.x, -r.z) / TAU + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) / PI), 1.0).rgb;
+	vec3 seen = seen_at(env, vec2(atan(r.x, -r.z) / TAU + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) / PI), 1.0);
 	// Keep the shop visible head-on and pick up more skyline at grazing angles.
 	seen *= mix(vec3(0.72, 0.78, 0.92), vec3(1.06, 1.12, 1.18), smoothstep(-0.12, 0.24, r.y));
 	float glance = pow(1.0 - clamp(-dot(eye, n), 0.0, 1.0), 3.0);
-	ALBEDO = room * 1.12 * (1.0 - glance * 0.7) + seen * mix(0.14, 0.92, glance);
+	ALBEDO = room * mix(0.62, 1.12, day.a) * (1.0 - glance * 0.7) + seen * mix(0.14, 0.92, glance);
 }

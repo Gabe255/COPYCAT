@@ -92,6 +92,7 @@ func _run() -> void:
 		if step > 1 and LANDS.get(step, "") != City.now:                       # those are half done already: they just landed
 			await _offer(job)
 		on = true
+		game.day.tonight()
 		fell = false
 		if job.size() > 6 and job[5] != City.now:                              # they landed in the middle of this one
 			pass

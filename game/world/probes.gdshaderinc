@@ -1,5 +1,7 @@
 // Light measured at the places people can be: six pictures side by side (from +x -x +y -y +z -z), the street above, the roofs below.
 global uniform sampler2D probes : filter_linear, repeat_disable;
+global uniform sampler2D probes_day : filter_linear, repeat_disable;       // the same places at noon; how much of it is sun in the alpha
+#include "res://world/day.gdshaderinc"
 global uniform vec4 probe_box;                 // the part of the city it covers: x, z, width, depth. No width: nowhere in particular, a plain studio
 varying vec3 probe_at;
 vec3 probe_spot(vec3 feet, vec3 p) {
@@ -12,9 +14,12 @@ vec3 probe_spot(vec3 feet, vec3 p) {
 	float low = textureLod(probes, vec2(mid.x / 6.0, mid.y * 0.5), 0.0).a * 60.0 - 10.0, high = textureLod(probes, vec2(mid.x / 6.0, mid.y * 0.5 + 0.5), 0.0).a * 60.0 - 10.0;
 	return vec3(uv, step(0.6, (feet.y - low) / max(high - low, 1.5)) * 0.5);
 }
+vec3 probe_look(vec2 uv) {
+	vec3 c = textureLod(probes, uv, 0.0).rgb;
+	return day.a > 0.99 ? c * c * 6.0 : c * c * 6.0 * day.a + daylight(textureLod(probes_day, uv, 0.0));
+}
 vec3 probe_side(float side) {
-	vec3 c = textureLod(probes, vec2((probe_at.x + side) / 6.0, probe_at.y * 0.5 + probe_at.z), 0.0).rgb;
-	return c * c * 6.0;
+	return probe_look(vec2((probe_at.x + side) / 6.0, probe_at.y * 0.5 + probe_at.z));
 }
 vec3 probe_light(vec3 n) {
 	if (probe_box.z < 1.0) {
@@ -31,6 +36,5 @@ vec3 probe_sheen(vec3 p, vec3 n, vec3 from) {
 	vec3 r = reflect(-from, n), k = abs(r);
 	float side = k.x > k.y && k.x > k.z ? (r.x < 0.0 ? 1.0 : 0.0) : k.y > k.z ? (r.y < 0.0 ? 3.0 : 2.0) : (r.z < 0.0 ? 5.0 : 4.0);
 	vec2 uv = clamp((p.xz + n.xz * 0.6 - probe_box.xy) / probe_box.zw, vec2(1.0) / probe_box.zw, 1.0 - vec2(1.0) / probe_box.zw);
-	vec3 c = textureLod(probes, vec2((uv.x + side) / 6.0, uv.y * 0.5), 0.0).rgb;
-	return c * c * 6.0 * (0.040 + 0.20 * pow(1.0 - clamp(dot(n, from), 0.0, 1.0), 4.0));
+	return probe_look(vec2((uv.x + side) / 6.0, uv.y * 0.5)) * (0.040 + 0.20 * pow(1.0 - clamp(dot(n, from), 0.0, 1.0), 4.0));
 }

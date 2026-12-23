@@ -26,6 +26,22 @@ probes={
 "type": "sampler2D",
 "value": ""
 }
+probes_day={
+"type": "sampler2D",
+"value": ""
+}
+env_day={
+"type": "sampler2D",
+"value": ""
+}
+day={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
+sunny={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
+}
 probe_box={
 "type": "vec4",
 "value": Vector4(0, 0, 0, 0)

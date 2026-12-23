@@ -5,6 +5,9 @@ extends Node3D
 func _ready() -> void:
 	get_window().size = Vector2i(512, 512)
 	add_child(load(City.at("scene")).instantiate())
+	if OS.has_environment("HOUR"):                                        # env_day.png: HOUR=12
+		RenderingServer.global_shader_parameter_set("probes_day", load(City.file("probes_day.png")))
+		Day.light(float(OS.get_environment("HOUR")), 0.0)
 	var cam := Camera3D.new()
 	cam.fov = 90.0
 	cam.far = 900.0

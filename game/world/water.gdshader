@@ -19,5 +19,5 @@ void fragment() {
 	vec3 eye = normalize(VERTEX);
 	float glance = pow(1.0 - clamp(dot(n, -eye), 0.0, 1.0), 4.0);
 	vec3 r = mirror(VERTEX, reflect(eye, n), PROJECTION_MATRIX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, FRAGCOORD.xy, 0.01);
-	ALBEDO = body + r * mix(0.12, 1.0, glance);
+	ALBEDO = body * day.a + vec3(0.10, 0.24, 0.30) * (day.rgb + sunny.rgb * 0.6) + r * mix(0.12, 1.0, glance);
 }

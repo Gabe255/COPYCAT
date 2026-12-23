@@ -170,6 +170,7 @@ func _shafts() -> void:
 	m.shader = load("res://world/beam.gdshader")
 	m.set_shader_parameter("power", 1.1)
 	m.set_shader_parameter("near", 9.0)
+	m.set_shader_parameter("outside", 1.0)
 	cone.material = m
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
