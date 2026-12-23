@@ -163,7 +163,7 @@ func quiet() -> bool:
 func _mouth(secs: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	for a: Avatar in get_tree().get_nodes_in_group("avatars"):
-		if a.is_visible_in_tree() and (a.layer == 3 if _who == "miles" else a.layer != 3 and _who == ("margot" if a.who + a.skin == "people/blazer_4" else a.who.get_file())) and a.global_position.distance_to(cam.global_position) < 14.0:
+		if a.is_visible_in_tree() and (a.get_parent() is Player if _who == "miles" else a.get_parent() is not Player and _who == ("margot" if a.who + a.skin == "people/blazer_4" else a.who.get_file())) and a.global_position.distance_to(cam.global_position) < 14.0:
 			if Avatar.speaker != a:
 				Avatar.spoke = Avatar.speaker
 			Avatar.speaker = a

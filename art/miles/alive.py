@@ -14,7 +14,7 @@ def step(a, b, x):
 
 for path in sys.argv[1:]:
     raw = bytearray(open(path, "rb").read()); size = struct.unpack("<I", raw[12:16])[0]; doc = json.loads(raw[20:20 + size]); base = 28 + size
-    if doc["asset"].get("extras") == "alive":
+    if "alive" in doc["asset"].get("extras", ""):
         print(path, "already done"); continue
 
     def get(i):
@@ -47,7 +47,7 @@ for path in sys.argv[1:]:
     pv, pc, pj, pf = [], [], [], []
     for back, top, low, wide, tone, hang in ((.0090, .009, -.009, .90, (.055, .012, .020), 1), (.0065, .009, .0042, .70, (.86, .82, .76), .75)):
         for i, x in enumerate(np.linspace(-1, 1, 11) * half * wide):
-            a = abs(x); m = 1.6390 + (6.2 * a * a if who == "lex" else 0) if half < .03 else 1.6331 - 5.1 * a * a; zz = np.interp(a, mid, deep) - back - .004 * (a / half) ** 2
+            a = abs(x); m = 1.6390 + (6.2 * a * a if who == "lex" else 0) if half < .03 else 1.6331 - 5.1 * a * a; zz = np.interp(a, mid, deep) - back - .010 * (a / half) ** 2
             for k, dy in enumerate((top, low)):
                 pv.append((x, m + dy * (1 - .55 * (a / half / wide) ** 4 * (1 - (hang == 1) * .3)), zz)); pc.append(tone); pj.append(hang * (k if hang == 1 else 1) * (1 - step(half * .35, half, a)))
             if i: n0 = len(v) + len(pv); pf += [(n0 - 4, n0 - 3, n0 - 1), (n0 - 4, n0 - 1, n0 - 2)]

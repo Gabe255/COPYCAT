@@ -22,6 +22,14 @@ common/physics_interpolation=true
 
 [shader_globals]
 
+probes={
+"type": "sampler2D",
+"value": ""
+}
+probe_box={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 pops={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)

@@ -11,8 +11,8 @@ float puffs(vec2 q) {
 }
 void sky() {
 	float h = clamp(EYEDIR.y, 0.0, 1.0);
-	vec3 c = mix(vec3(0.150, 0.062, 0.190), vec3(0.018, 0.020, 0.070), pow(h, 0.45));
-	c += vec3(0.30, 0.095, 0.060) * exp(-h * 8.0);
+	vec3 c = mix(vec3(0.150, 0.062, 0.190), vec3(0.014, 0.026, 0.092), pow(h, 0.45));
+	c += vec3(0.47, 0.155, 0.06) * exp(-h * 8.0);
 	float near = max(dot(EYEDIR, normalize(MOON)), 0.0);
 	vec2 g = EYEDIR.xz / (1.0 + h) * 150.0;
 	c += vec3(0.8, 0.85, 1.0) * step(0.9955, hash(floor(g))) * smoothstep(0.35, 0.0, length(fract(g) - 0.5)) * smoothstep(0.15, 0.5, h) * 0.8;

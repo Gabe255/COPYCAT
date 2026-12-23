@@ -61,4 +61,7 @@ static func go(to: String) -> void:
 	now = to
 	StreetLight.spots = JSON.parse_string(FileAccess.get_file_as_string(file("lights.json")))
 	StreetLight._grid.clear()
+	var box: Rect2 = at("map")
+	RenderingServer.global_shader_parameter_set("probes", load(file("probes.png")))
+	RenderingServer.global_shader_parameter_set("probe_box", Vector4(box.position.x, box.position.y, box.size.x, box.size.y))
 	Hud.plan = JSON.parse_string(FileAccess.get_file_as_string(file("map.json")))

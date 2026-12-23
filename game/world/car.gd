@@ -37,7 +37,7 @@ var _pop := 0.0                    # suspension bounce
 var _ground := 0.0
 var _slope := 0.0
 var _smoke: CPUParticles3D
-var _shadow := StreetLight.blob()
+var _shadow := StreetLight.blob(true)
 var _seen := VisibleOnScreenNotifier3D.new()
 # keeping to a lane
 var leg := Vector2i(-1, -1)        # the two crossings it is between
@@ -75,9 +75,6 @@ func _ready() -> void:
 			w.position = Vector3(x, 0.35, (_of.half.y - 0.10) * s)
 			_shell.add_child(w)
 			_wheels.append(w)
-	var under := _shadow.mesh.duplicate() as QuadMesh
-	under.size = Vector2(5.4, 3.0)
-	_shadow.mesh = under
 	_shadow.position.y = 0.035
 	add_child(_shadow)
 	_seen.aabb = AABB(Vector3(-2.3, 0, -1.1), Vector3(4.6, 2, 2.2))

@@ -39,7 +39,6 @@ const KNUCKLE := Vector3(0.0497, -0.1154, -0.9921)      # the line across the le
 
 var who := "miles/miles"          # which body, under assets/
 var skin := "_body"               # which of its looks
-var layer := 1                   # 3 for Miles, who gets real lamps
 var fresh := true                # newly dressed
 var velocity := Vector3.ZERO     # real movement, world space
 var grounded := true
@@ -50,6 +49,9 @@ var sneaking := false
 enum { STAND, GROOVE, SWAY, BOUNCE, DECKS, TALK, CUP, HANDS, COWER, SIT }
 var act := STAND                 # what he does when he is not going anywhere
 var _dance := 0.0
+enum { LOOSE, POCKETS, ONE_POCKET, BELT, CROSSED }
+var manner := LOOSE              # what his arms do while he stands about
+const MANNERS := [Vector4(0.02, 0.34, 0.34, 0.10), Vector4(-0.20, 0.86, 0.26, 0.26), Vector4(-0.20, 0.86, 0.26, 0.26), Vector4(-0.20, 1.28, 0.08, 0.74), Vector4(0.16, 1.50, 0.16, 0.92)]      # arm forward, elbow, arm in, turned across
 var reach := 0.0                 # set to 1 to put a hand out and take it back
 var aiming := false              # both hands on a gun, pointing it
 var aim_pitch := 0.0             # up is positive
@@ -151,14 +153,16 @@ func dress(mesh: MeshInstance3D) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://player/toon.gdshader")
 		m.set_shader_parameter("tex", load({"body": "res://assets/%s%s.png" % [who, skin], "hair": "res://assets/%s_loc.png" % who, "eye": "res://assets/miles/miles_eye.png"}.get(kind, "res://assets/westbrook/plain.png")))
-		m.set_shader_parameter("gloss", {"metal": 0.55}.get(kind, 0.0))
+		m.set_shader_parameter("body", 1.0 if kind == "body" else 0.0)
+		m.set_shader_parameter("grain", load("res://assets/grain.png"))
+		m.set_shader_parameter("gloss", 0.55 if kind == "metal" else 0.0)
+		m.set_shader_parameter("is_hair", kind == "hair")
 		if kind == "eye":
 			m.set_shader_parameter("eye", 1.0)
 			m.set_shader_parameter("skin", load("res://assets/%s%s.png" % [who, skin]))
 		mesh.set_surface_override_material(i, m)
 		_part[kind] = m
 		_mats.append(m)
-	mesh.layers = layer
 
 
 func paint(param: String, value: Variant) -> void:
@@ -330,7 +334,7 @@ func pose(amp: float) -> void:
 	var idle := (1.0 - _go) * (1.0 - _air)
 	var wave := TAU * p
 	var breath := sin(_t * 1.6)
-	var shift := sin(_t * 0.42) * idle                 # weight moves from one leg to the other
+	var shift := tanh(2.6 * sin(_t * 0.31)) * idle      # all his weight on one leg, then after a while on the other
 	var squat := sin(minf(1.0 - _land, 1.0) * PI) * 0.26 * _land + 0.10 * _land if _land > 0.0 else 0.0
 	var sink := lerpf(-0.014 - 0.006 * absf(shift), _mix(SINK) - _mix(BOB) * cos(2.0 * TAU * (p - _mix(LOWEST))), go) - squat * (1.0 - _air) - 0.24 * _low
 	var d := idle * _dance
@@ -347,7 +351,7 @@ func pose(amp: float) -> void:
 	sink -= 0.36 * rise_up * (1.0 - lie)
 	var hip := 0.93 + sink
 	var yaw := -deg_to_rad(_mix(HIP_YAW)) * cos(wave) * go * amp + (0.16 if act == GROOVE else 0.08) * groove
-	var roll := deg_to_rad(_mix(HIP_ROLL)) * cos(wave - 1.25) * go * amp + 0.045 * shift + (0.10 if act == SWAY else 0.03) * groove
+	var roll := deg_to_rad(_mix(HIP_ROLL)) * cos(wave - 1.25) * go * amp + 0.062 * shift + (0.10 if act == SWAY else 0.03) * groove
 	var push := _push * (1.0 - _air)
 	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16) + 0.62 * _low + (0.75 * d if act == COWER else 0.12 * d if act == SIT else 0.0) + 0.5 * rise_up * (1.0 - lie)
 	var bank := clampf(push.x * -0.020, -0.24, 0.24)
@@ -360,14 +364,15 @@ func pose(amp: float) -> void:
 	for side: float in [1.0, -1.0]:
 		var n := "L" if side > 0.0 else "R"
 		var q := fposmod(p + (0.0 if side > 0.0 else 0.5), 1.0)
-		var stand := Vector2(-0.027 + 0.035 * side * idle, 0.11)
+		var easy := maxf(shift * side, 0.0) * (1.0 - _dance)            # the leg that is only resting
+		var stand := Vector2(-0.027 + 0.025 * side * idle + 0.075 * easy, 0.11)
 		stand.y += 0.05 * maxf(groove * side, 0.0)
 		if act == SIT:
 			stand = stand.lerp(Vector2(0.46 if side > 0.0 else 0.38, 0.11), d)
 		var foot := stand.lerp(_ankle(q, hip, amp), go)
 		var sole := _curve(PITCH, q) * amp * go
 		# solve hip and knee so the ankle is exactly there
-		var to := Vector2(foot.x, hip - foot.y)
+		var to := Vector2(foot.x, hip - foot.y - 0.030 * easy)
 		var leg := clampf(to.length(), 0.25, (THIGH + SHIN) * 0.9985)
 		var a := atan2(to.x, to.y) + acos(clampf((THIGH * THIGH + leg * leg - SHIN * SHIN) / (2.0 * THIGH * leg), -1.0, 1.0))
 		var k := PI - acos(clampf((THIGH * THIGH + SHIN * SHIN - leg * leg) / (2.0 * THIGH * SHIN), -1.0, 1.0))
@@ -393,9 +398,10 @@ func pose(amp: float) -> void:
 		_bend("Toe" + n, -clampf(sole, 0.0, 0.75) * (1.0 - _air) if q < _mix(DUTY) + 0.06 else 0.0)
 		# arm: swings against its own leg, elbow closing as it comes forward
 		var swing := -cos(TAU * (q - 0.03))
-		var flex := deg_to_rad(_mix(ARM_MID) + _mix(ARM_SWING) * swing * amp) * go + 0.03 * idle
-		var bend := deg_to_rad(_mix(ELBOW) + _mix(ELBOW_SWING) * sin(TAU * (q - 0.03) - PI * 0.42)) * go + (0.30 + 0.03 * breath) * idle
-		var out := deg_to_rad(27.0 - _mix(ARM_OUT)) * go + 0.24 * idle
+		var rest: Vector4 = MANNERS[LOOSE if manner == ONE_POCKET and side > 0.0 or _aim > 0.0 else manner]
+		var flex := deg_to_rad(_mix(ARM_MID) + _mix(ARM_SWING) * swing * amp) * go + rest.x * idle
+		var bend := deg_to_rad(_mix(ELBOW) + _mix(ELBOW_SWING) * sin(TAU * (q - 0.03) - PI * 0.42)) * go + (rest.y + 0.03 * breath) * idle
+		var out := deg_to_rad(27.0 - _mix(ARM_OUT)) * go + rest.z * idle
 		flex = lerpf(flex, deg_to_rad(lerpf(35.0, 10.0 if lead else 55.0, rise * 0.5 + 0.5)), _air)
 		bend = lerpf(bend, 0.95, _air)
 		if d > 0.01:
@@ -422,7 +428,7 @@ func pose(amp: float) -> void:
 			flex = lerpf(flex, 1.30 + 0.5 * _low, out_there)
 			bend = lerpf(bend, 0.22, out_there)
 		out = lerpf(out, lerpf(-0.34, 0.0, rise * 0.5 + 0.5), _air)
-		var across_body := 0.0
+		var across_body := -side * rest.w * idle * (1.0 - _dance) * (1.0 - maxf(maxf(guard, over), lie)) * (1.0 - sin(reach * PI))
 		if _aim > 0.0:                                 # the right hand holds it, the left one steadies it
 			var long := _gun_kind == "shotgun"
 			var arm := Vector3(0.95 if long else 1.50 + 0.16 * kick, 1.30 + 0.25 * kick if long else 0.16 + 0.20 * kick, 0.42) if side < 0.0 else Vector3(1.22 if long else 1.36, 0.42 if long else 0.52, 0.47)
@@ -457,15 +463,15 @@ func pose(amp: float) -> void:
 		skel.set_bone_pose_rotation(_bone["Fingers" + n], Quaternion(knuckle, curl))
 		skel.set_bone_pose_rotation(_bone["Tips" + n], Quaternion(knuckle, curl * 1.15 + 0.1))
 		var shrug := 0.010 * swing * go
-		skel.set_bone_pose_position(_bone["Arm" + n], _rest["Arm" + n] + Vector3(0.028 * side, 0.014 + 0.003 * breath + shrug, 0.02 * swing * go))
+		skel.set_bone_pose_position(_bone["Arm" + n], _rest["Arm" + n] + Vector3(0.028 * side, 0.014 - 0.020 * idle + 0.004 * breath + shrug - 0.010 * shift * side, 0.02 * swing * go))
 
 	var sway := deg_to_rad(_mix(CHEST_YAW)) * cos(wave - 0.15) * go * amp
 	var jolt := deg_to_rad(1.6) * cos(2.0 * TAU * (p - 0.12)) * go * minf(_pace + 0.4, 1.0)      # the torso gives a little as each foot lands
 	skel.set_bone_pose_position(_bone.Hips, _rest.Hips + Vector3((0.020 * cos(wave - 1.4) * go * (1.0 - _pace * 0.4) + 0.022 * shift), sink, 0.0))
 	skel.position.y = lerpf(0.0, -0.80 - sink, lie)
 	_bend("Hips", lerpf(tilt * 0.45, -1.50 if on_back else 1.50, lie), yaw * (1.0 - lie), (roll + bank * 0.5) * (1.0 - lie))
-	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45 + jab * (-0.35 if left else 0.35), -roll * 0.7 + bank * 0.25)
-	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55 + jab * (-0.35 if left else 0.35), -roll * 0.5 + bank * 0.25)
+	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45 + jab * (-0.35 if left else 0.35), -roll * 0.9 + bank * 0.25)
+	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55 + jab * (-0.35 if left else 0.35), -roll * 0.75 + bank * 0.25)
 	var nod := dip * (0.16 if act in [DECKS, BOUNCE] else 0.07) * (1.0 if act < TALK else 0.0)
 	var gaze := 0.22 * sin(_t * 0.31) * sin(_t * 0.17) * idle
 	_bend("Neck", -_look.y * 0.35 - tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4 + _look.x * 0.40 + jab * (0.6 if left else -0.6), -bank * 0.35)

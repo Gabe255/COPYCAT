@@ -94,7 +94,6 @@ func _ready() -> void:
 	add_child(_box)
 	collision_layer = 4              # so he does not block the view of himself
 	collision_mask = 11              # walls, people and cars
-	body.layer = 3
 	add_child(body)
 	thief.player = self
 	thief.game = game

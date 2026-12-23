@@ -21,6 +21,8 @@ void fragment() {
 	vec3 room = texture(tex, (uv + vec2(mod(which, 2.0), floor(which * 0.5))) * vec2(0.5, 0.25)).rgb;
 	vec3 r = reflect(eye, n);
 	vec3 seen = textureLod(env, vec2(atan(r.x, -r.z) / TAU + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) / PI), 1.0).rgb;
+	// Keep the shop visible head-on and pick up more skyline at grazing angles.
+	seen *= mix(vec3(0.72, 0.78, 0.92), vec3(1.06, 1.12, 1.18), smoothstep(-0.12, 0.24, r.y));
 	float glance = pow(1.0 - clamp(-dot(eye, n), 0.0, 1.0), 3.0);
-	ALBEDO = room * 1.12 * (1.0 - glance * 0.6) + seen * mix(0.07, 0.85, glance);
+	ALBEDO = room * 1.12 * (1.0 - glance * 0.7) + seen * mix(0.14, 0.92, glance);
 }
