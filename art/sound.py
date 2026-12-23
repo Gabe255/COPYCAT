@@ -103,6 +103,7 @@ def engine():                          # idling; the game raises the pitch as it
 
 
 def skid(): x = noise(1.4); t = T(1.4); return looped((flt(x, (820, 1250), "band", 3) * 1.6 + flt(x, (1500, 2300), "band", 2) * .7) * (1 + .3 * np.sin(2 * np.pi * 21 * t)), .3)
+def chopper(): t = T(2.48); n_ = 28; beat = (t * n_ / 2.4) % 1; x = flt(noise(2.48), (60, 520), "band") * np.exp(-beat * 5.5) * 3.4 + .55 * np.sin(2 * np.pi * 46 * beat * 2.4 / n_) * np.exp(-beat * 6) + flt(noise(2.48), (900, 2600), "band") * (.10 + .22 * np.exp(-beat * 9)); return looped(x, .08)
 def siren(): t = T(4.0); f = 760 + 420 * np.sin(2 * np.pi * t / 4.0 - np.pi / 2) ; ph = np.cumsum(f) / SR; return flt(np.tanh((np.sin(2 * np.pi * ph) + .4 * np.sin(4 * np.pi * ph)) * 1.8), 3200)
 def rain(): x = noise(4.4); return looped(flt(x, (900, 7000), "band", 1) * .5 + flt(noise(4.4), 420) * .5, .4)
 def horn(): t = T(.55); return flt(sum(np.tanh(2 * np.sin(2 * np.pi * f * t)) for f in (392, 494)), 3400) * np.minimum(np.minimum(t * 60, (.55 - t) * 25), 1)
@@ -202,7 +203,7 @@ def snore():
     t = T(1.5); n = np.random.default_rng(3).normal(size=len(t)); buzz = np.maximum(np.sin(2 * np.pi * np.cumsum(38 + 6 * np.sin(t * 3)) / SR), 0) ** 6; return flt(n, 700) * (.25 + buzz) * np.sin(np.pi * np.minimum(t / 1.1, 1)) ** 1.3 * (t < 1.1)
 
 
-LOUD = dict(squeak=squeak, creak=creak, meow=meow, snore=snore, sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
+LOUD = dict(squeak=squeak, creak=creak, meow=meow, snore=snore, sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, chopper=chopper, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
 SOUNDS = LOUD | dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
 for name, f in SOUNDS.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue

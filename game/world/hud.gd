@@ -394,7 +394,7 @@ func _draw() -> void:
 		draw_rect(Rect2(w * 0.5 - 92, 68, 184, 5), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(w * 0.5 - 92, 68, 184 * (1.0 - cooling), 5), RED.lerp(CYAN, cooling))
 		var hidden := not game.known()
-		_text(Vector2(w * 0.5 - 150, 101), "Blending in" if game.player.blended() else ("They don't know this car" if game.player.car else "They don't know this face") if hidden else "Stay out of sight" if game.cool > 1.0 else "They see you!", 25, CYAN if hidden or game.player.blended() else Color.WHITE if game.cool > 1.0 else RED, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		_text(Vector2(w * 0.5 - 150, 101), "Blending in" if game.player.blended() else ("They don't know this car" if game.player.car else "They don't know this face") if hidden else ("Stay out of sight" if game.searched() else "Outside the search. Keep going") if game.cool > 1.0 else "They know this car!" if game.player.car else "They see you!", 25, CYAN if hidden or game.player.blended() else Color.WHITE if game.cool > 1.0 else RED, HORIZONTAL_ALIGNMENT_CENTER, 300)
 	_people()
 	_draw_mark()
 	_draw_place(w)
@@ -885,6 +885,17 @@ func _draw_map() -> void:
 			var at := Vector2(l.node.global_position.x, l.node.global_position.z)
 			var r := 0.5 if room else 2.1
 			_map.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), GOLD)
+	if game.heat > 0 and not room:                      # where they are looking for him
+		var last := Vector2(game.last_known.x, game.last_known.z)
+		_map.draw_circle(last, game.ring(), Color(RED, 0.10 + 0.05 * sin(_clock * 4.0)))
+		_map.draw_arc(last, game.ring(), 0.0, TAU, 48, Color(RED, 0.75), 0.9)
+		var up := game.traffic.chopper
+		if up.visible:
+			var over := Vector2(up.global_position.x, up.global_position.z)
+			_map.draw_circle(Vector2(up.at.x, up.at.z), Chopper.WIDE, Color(0.85, 0.94, 1.0, 0.6))
+			for k in 2:
+				var blade := Vector2(3.4, 0).rotated(_clock * 9.0 + k * PI / 2.0)
+				_map.draw_line(over - blade, over + blade, Color.WHITE, 1.0)
 	_map.draw_set_transform_matrix(Transform2D.IDENTITY)
 	if room:
 		var nose := Vector2(0, -10).rotated(p.yaw - p.body.rotation.y + PI)

@@ -13,6 +13,8 @@ static var _skid: AudioStreamPlayer
 static var _siren: AudioStreamPlayer
 static var _train: AudioStreamPlayer
 static var _alarm: AudioStreamPlayer
+static var _chop: AudioStreamPlayer
+static var chop := 999.0          # how far off the helicopter is
 static var quiet := 0.0           # 1 while he is somewhere he should not be: the tiptoe music
 static var beat := 0.0            # beats since the night began; everything that dances reads this
 static var _roof := 1.0
@@ -40,6 +42,7 @@ static func ready(on: Node) -> void:
 	_skid = _loop("skid", -60.0)
 	_siren = _loop("siren", -60.0)
 	_train = _loop("train", -60.0)
+	_chop = _loop("chopper", -60.0)
 	_alarm = _loop("alarm", -60.0)
 	_alarm.stop()
 	beat = 0.0
@@ -85,6 +88,7 @@ static func mix(on: bool, roof: float, car: Car, siren: float, train: float, dt:
 	_heist.volume_db = lerpf(_heist.volume_db, -11.0 if quiet > 0.5 and not on and not car else -60.0, 0.05)
 	_siren.volume_db = lerpf(_siren.volume_db, -14.0 - siren * 0.22 if siren < 130.0 else -60.0, 0.1)
 	_train.volume_db = lerpf(_train.volume_db, -13.0 - train * 0.35 if train < 120.0 else -60.0, 0.1)
+	_chop.volume_db = lerpf(_chop.volume_db, -7.0 - chop * 0.14 if chop < 200.0 else -60.0, 0.06)
 	if car and car.fit > 0.0:
 		var go := absf(car.speed())
 		var gear := fposmod(go / 7.5, 1.0) if go < 30.0 else 1.0                     # it changes up and starts again

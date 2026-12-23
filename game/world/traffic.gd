@@ -16,9 +16,12 @@ var cross := PackedVector3Array(City.at("cross"))          # the nine crossings
 var _hold := {}                    # crossing -> who is in it
 var _way := AStar3D.new()
 var _next_cop := 0.0
+var chopper := Chopper.new()
 
 
 func _ready() -> void:
+	chopper.game = game
+	add_child(chopper)
 	for i in cross.size():
 		_way.add_point(i, cross[i])
 	for a: int in ROADS:
@@ -269,7 +272,7 @@ func _wall(a: Vector3, b: Vector3) -> bool:
 
 ## Has a patrol car got him in front of it?
 func eyes() -> bool:
-	return patrol_cars().any(func(c: Car) -> bool: return c.driver != "" and c.global_position.distance_to(game.player.global_position) < 44.0 and not _wall(c.global_position, game.player.global_position))
+	return chopper.sees() or patrol_cars().any(func(c: Car) -> bool: return c.driver != "" and c.global_position.distance_to(game.player.global_position) < 44.0 and not _wall(c.global_position, game.player.global_position))
 
 
 func siren_near(at: Vector3) -> float:

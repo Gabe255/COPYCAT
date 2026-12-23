@@ -554,7 +554,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_backup(dt)
 	if heat > 0:
-		cool += dt * (1.0 if known() else 2.2)
+		cool += dt * (1.0 if known() else 2.2) * (1.0 if searched() else 1.6)
 		if cool > cool_for():
 			_calm()
 			note("Lost them!", "face", "the street forgot that face... mostly")
@@ -601,6 +601,15 @@ func _process(dt: float) -> void:
 
 func cool_for() -> float:
 	return 12.0 + 5.0 * heat
+
+
+## How far out they are looking for him, round where he was last seen. It widens while they find nothing.
+func ring() -> float:
+	return lerpf(14.0, 24.0 + 5.0 * heat, clampf(cool / cool_for(), 0.0, 1.0))
+
+
+func searched() -> bool:
+	return player.global_position.distance_to(last_known) < ring()
 
 
 ## Chatter gives way to whatever is happening; a story line waits its turn and is always heard.
