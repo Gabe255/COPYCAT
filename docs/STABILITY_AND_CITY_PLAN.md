@@ -12,3 +12,12 @@ The existing City definition references an approximately 248 by 206 world-unit m
 
 ## Release notes
 Local touch diagnostic counters, orphan joystick recovery, optional report preview, and regression coverage for canceled and duplicate touches. Automatic publishing is intended to run from the default branch after a trusted release branch signal. Runtime verification remains required.
+
+## Menu and save polish
+- Readable paginated menus, mouse wheel navigation, and canceling hold-to-confirm when selection changes.
+- Verify writes before replacing save files; preserve backups and recover from unreadable JSON.
+- Isolated save regression test and render-scaling regression exit status.
+- Release checks must pass before the live site changes.
+
+## Release recovery
+Record the deployed game commit from version.json. If a release regresses, restore the last known-good game content in a new reviewed release commit. Do not rewrite branch history or delete saves. Run the build and regression suite again before redeploying.
