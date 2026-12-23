@@ -79,6 +79,7 @@ func _run() -> void:
 	move.pressed = false
 	pad._input(move)
 	check(pad._move_id == -1, "Canceled touch retained ownership")
+	check(pad.diagnostic_events.touch_cancel == 1, "Canceled touch not counted")
 	pad.drop()
 	check(pad.take_look() == Vector2.ZERO, "Camera delta stuck after reset")
 	# Camera-first order must also allow a joystick to join.
@@ -124,6 +125,28 @@ func _run() -> void:
 	move.pressed = true
 	pad._input(move)
 	check(pad._home.is_equal_approx(move.position), "New touch reused the old origin")
+	pad.drop()
+	move.pressed = true
+	pad._input(move)
+	drag.position = move.position + Vector2(220, 0)
+	pad._input(drag)
+	pad.observe_run_state(true, true)
+	pad.observe_run_state(false, true)
+	pad.observe_run_state(false, true)
+	check(pad.diagnostic_events.run_state_drop == 1, "Run-state interruption not counted once")
+	pad.observe_run_state(true, true)
+	pad.observe_run_state(false, false)
+	check(pad.diagnostic_events.run_state_drop == 1, "Excluded state counted as interruption")
+	pad._sample_diagnostics(0.0)
+	pad.stick = Vector2.ZERO
+	pad._sample_diagnostics(0.0)
+	check(pad.diagnostic_events.movement_drop == 1, "Abrupt joystick drop not counted")
+	button.pressed = true
+	pad._input(button)
+	Input.action_release("jump")
+	pad._sample_diagnostics(0.0)
+	pad._sample_diagnostics(0.0)
+	check(pad.diagnostic_events.button_mismatch == 1, "Held action mismatch not counted once")
 	pad.drop()
 	pad.queue_free()
 	print("Touch regression failures: ", failures)
