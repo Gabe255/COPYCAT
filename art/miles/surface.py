@@ -44,7 +44,7 @@ for path in sys.argv[sys.argv.index("--") + 1:]:
             if bone == "Head":
                 if head is None and many > 2500: head, x = g, SKIN
                 elif hi - lo < .02 or many < 60: x = SKIN                       # chips of the lips
-                elif lo > 1.70: x = FLEECE if who == "kai" else CLOTH           # caps
+                elif lo > 1.70 and who != "dre": x = FLEECE if who == "kai" else CLOTH           # caps
                 else: x = HAIR
             elif bone[:4] == "Hand" or bone[:6] == "Finger": x = GLOVES.get(who, SKIN)
             elif bone[:4] in ("Foot", "Toe" + bone[3:4]): x = LEATHER

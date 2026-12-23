@@ -27,7 +27,9 @@ func _ready() -> void:
 		await get_tree().process_frame
 		a.set_process(false)
 		a.skel.reset_bone_poses()
-	for i in 12:
+	a.mood = OS.get_environment("MOOD").to_int()
+	a.feels = 99.0
+	for i in 12 if a.mood == 0 else 50:
 		await get_tree().process_frame
 	var n := 0
 	for v: String in OS.get_environment("VIEWS").split(";"):

@@ -171,7 +171,18 @@ def main(src, hsrc, out):
     Image.fromarray(np.clip(c, 0, 255).astype("u1")).save(out + "miles_loc.png")
 
 
+RESHAPE = None                       # points -> points: makes a finished body, bones and all, into somebody of another build
+
+
+def reshape(v, n):
+    """The points moved, and the way they face turned with them."""
+    e = .05; J = np.stack([(RESHAPE(v + d) - RESHAPE(v - d)) / (2 * e) for d in np.eye(3) * e], 2); n = np.stack([(np.cross(J[:, :, 1], J[:, :, 2]) * n[:, :1] + np.cross(J[:, :, 2], J[:, :, 0]) * n[:, 1:2] + np.cross(J[:, :, 0], J[:, :, 1]) * n[:, 2:])], 0)[0]
+    return RESHAPE(v), n / (np.linalg.norm(n, axis=1, keepdims=True) + 1e-9)
+
+
 def write(path, prims):
+    if RESHAPE:
+        for q in prims.values(): v, n = reshape(np.concatenate(q["v"]).astype(float), np.concatenate(q["n"]).astype(float)); q["v"], q["n"] = [v], [n]
     blob, views, acc = b"", [], []
     g = lambda a: np.asarray(a, float)[:, [0, 2, 1]] * [1, 1, -1]
     def put(a, kind, comp, target=34962, **k):
@@ -182,7 +193,7 @@ def write(path, prims):
         v = (g(np.concatenate(q["v"])) / 100).astype("f4"); w = np.concatenate(q["w"]); top = np.argsort(-w, 1)[:, :4]; tw = np.take_along_axis(w, top, 1); tw /= tw.sum(1, keepdims=True); c = np.c_[np.concatenate(q["c"]), np.ones(len(v))]
         P.append(dict(material=i, indices=put(np.concatenate(q["f"]).reshape(-1).astype("u4"), "SCALAR", 5125, 34963), attributes=dict(POSITION=put(v, "VEC3", 5126, min=v.min(0).tolist(), max=v.max(0).tolist()), NORMAL=put(g(np.concatenate(q["n"])).astype("f4"), "VEC3", 5126), TEXCOORD_0=put(np.concatenate(q["uv"]).astype("f4"), "VEC2", 5126),
                  COLOR_0=put((c * 65535).astype("u2"), "VEC4", 5123, normalized=True), JOINTS_0=put(top.astype("u2"), "VEC4", 5123), WEIGHTS_0=put(tw.astype("f4"), "VEC4", 5126))))
-    at = g(np.array([b[2] for b in BONES], float)) / 100; nodes = [dict(name=b[0], translation=(at[i] - (at[b[1]] if b[1] is not None else 0)).tolist()) for i, b in enumerate(BONES)]
+    at = np.array([b[2] for b in BONES], float); at = g(RESHAPE(at) if RESHAPE else at) / 100; nodes = [dict(name=b[0], translation=(at[i] - (at[b[1]] if b[1] is not None else 0)).tolist()) for i, b in enumerate(BONES)]
     for i, b in enumerate(BONES):
         if b[1] is not None: nodes[b[1]].setdefault("children", []).append(i)
     ibm = np.tile(np.eye(4, dtype="f4"), (len(BONES), 1, 1)); ibm[:, 3, :3] = -at

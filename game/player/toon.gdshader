@@ -12,6 +12,8 @@ uniform vec3 lamp_dir = vec3(0.0, 1.0, 0.0);      // the strongest lamps nearby,
 uniform vec3 lamp_col = vec3(0.0);
 uniform float shift = 0.0;                        // 0 himself, 1 torn between two shapes
 uniform vec3 loose = vec3(0.0);                   // how far the jaw hangs, or the hair is flung
+uniform vec4 mood = vec4(0.0);                    // corners of the mouth, brows, the inner ends of the brows, and how lopsided it all is
+uniform mat4 skull = mat4(1.0);                   // from the body to the head as it was sculpted
 uniform float eye = 0.0;                          // this is an eyeball: what follows is only for those
 uniform sampler2D skin : source_color, filter_linear;
 uniform float lid = 0.0;                          // 1 shut
@@ -25,6 +27,16 @@ varying vec3 at;
 #include "res://world/probes.gdshaderinc"
 void vertex() {
 	VERTEX += loose * (1.0 - COLOR.a);
+	if (mood != vec4(0.0)) {
+		vec3 q = (skull * vec4(VERTEX, 1.0)).xyz;
+		float ax = abs(q.x), way = sign(q.x), front = smoothstep(0.035, 0.060, q.z), uneven = mix(1.0, way * 0.5 + 0.5, mood.w);
+		float brow = smoothstep(1.711, 1.724, q.y) * smoothstep(1.785, 1.742, q.y) * smoothstep(0.085, 0.060, ax) * front;
+		vec2 to = vec2(ax - 0.032, q.y - 1.632), high = vec2(ax - 0.044, q.y - 1.668);
+		float corner = exp(-dot(to, to) / 0.00020) * front * uneven, cheek = exp(-dot(high, high) / 0.00028) * front * uneven;
+		vec3 go = vec3(0.0, brow * (mood.y * 0.0105 * uneven + mood.z * clamp(0.040 - ax, -0.02, 0.04) * 0.26), 0.0);
+		go += corner * mood.x * vec3(way * 0.0050, 0.0105, -0.0020) + cheek * max(mood.x, 0.0) * vec3(0.0, 0.0030, 0.0025);
+		VERTEX += transpose(mat3(skull)) * go;
+	}
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	probe_at = probe_spot(MODEL_MATRIX[3].xyz, at);
 	band = fract(sin(floor(VERTEX.y * 22.0) * 12.9898 + floor(TIME * 24.0) * 4.1) * 43758.5453);

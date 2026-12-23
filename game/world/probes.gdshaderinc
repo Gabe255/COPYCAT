@@ -16,7 +16,10 @@ vec3 probe_spot(vec3 feet, vec3 p) {
 }
 vec3 probe_look(vec2 uv) {
 	vec3 c = textureLod(probes, uv, 0.0).rgb;
-	return day.a > 0.99 ? c * c * 6.0 : c * c * 6.0 * day.a + daylight(textureLod(probes_day, uv, 0.0));
+	if (day.a > 0.99) {
+		return c * c * 6.0;
+	}
+	return c * c * 6.0 * lamps(probe_box.xy + fract(uv * vec2(6.0, 2.0)) * probe_box.zw, uv.y < 0.5 ? 0.0 : 9.0) + daylight(textureLod(probes_day, uv, 0.0));
 }
 vec3 probe_side(float side) {
 	return probe_look(vec2((probe_at.x + side) / 6.0, probe_at.y * 0.5 + probe_at.z));

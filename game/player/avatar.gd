@@ -92,6 +92,13 @@ var _saw := Vector2.ZERO
 var _glance_in := 1.0
 var _blink := randf() * 4.0
 var _jaw := 0.0
+const MOODS := [[Vector4.ZERO, 0.0, 0.0], [Vector4(1.0, 0.75, 0.0, 1.0), 0.16, 0.0], [Vector4(1.0, 0.45, 0.1, 0.0), 0.36, 0.30], [Vector4(-0.35, 0.8, -0.2, 0.8), 0.10, 0.0],
+	[Vector4(-0.35, 1.0, 0.45, 0.0), 0.0, 0.42], [Vector4(-0.45, -0.55, -0.9, 0.0), 0.20, 0.0]]      # calm, smirk, laugh, think, shock, focus: the face, the lids, the jaw
+var mood := 0                    # one of those, for as long as this lasts
+var feels := 0.0
+var _mood := Vector4.ZERO
+var _lids := 0.0
+var _hang := 0.0
 var _hair := Vector3.ZERO
 var _hair_v := Vector3.ZERO
 var _head_was := Vector3.INF
@@ -131,15 +138,15 @@ func wear(new_who: String, new_skin: String) -> void:
 	fresh = true
 	gun = null
 	bag = null
-	scale = Vector3.ONE * {"jade/jade": 0.92, "crew/lex": 0.92, "crew/elena": 0.95, "people/lady": 0.93, "people/sun": 0.93, "people/mom": 0.93}.get(who, 1.0) * (0.62 if young else 1.0)
+	scale = Vector3.ONE * {"jade/jade": 0.92, "crew/lex": 0.92, "crew/elena": 0.95, "crew/dre": 1.05, "people/lady": 0.93, "people/sun": 0.93, "people/mom": 0.93}.get(who, 1.0) * (0.62 if young else 1.0)
 	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	for i in skel.get_bone_count():
 		_bone[skel.get_bone_name(i)] = i
 		_rest[skel.get_bone_name(i)] = skel.get_bone_rest(i).origin
-	if young:
-		skel.set_bone_pose_scale(_bone.Head, Vector3.ONE * 1.48)
+	if young or who == "crew/dre":                             # a child's head, and one that has to match those shoulders
+		skel.set_bone_pose_scale(_bone.Head, Vector3.ONE * (1.48 if young else 1.07))
 	var mesh: MeshInstance3D = skel.find_children("*", "MeshInstance3D", true, false)[0]
 	if young:
 		mesh.mesh = _younger(mesh.mesh)
@@ -412,14 +419,26 @@ func _live(dt: float) -> void:
 	if _blink < 0.0:
 		_blink = randf_range(1.8, 5.5) if randf() < 0.85 else 0.30
 	var shut := 1.0 if down else smoothstep(0.0, 0.05, _blink) * (1.0 - smoothstep(0.08, 0.15, _blink))
+	feels = maxf(feels - dt, 0.0)
+	var m: Array = MOODS[mood if feels > 0.0 else {HANDS: 4, COWER: 4, GROOVE: 1, SWAY: 1, BOUNCE: 2}.get(act, 5 if aiming else 0)]
+	var ease_in := 1.0 - exp(-9.0 * dt)
+	_mood = _mood.lerp(m[0], ease_in)
+	_lids = lerpf(_lids, m[1], ease_in)
+	_hang = lerpf(_hang, m[2], ease_in)
 	if _part.has("eye"):
-		_part.eye.set_shader_parameter("lid", shut)
+		_part.eye.set_shader_parameter("lid", maxf(shut, _lids))
 	var word := (0.25 + 0.75 * absf(sin(_t * 10.7))) * clampf(0.62 + 0.55 * sin(_t * 3.9) + 0.2 * sin(_t * 17.0), 0.0, 1.0) if chat > 0.0 else 0.0
 	if self == speaker and chat > 0.0 and loud >= 0.0:
 		word = loud
 	_jaw = lerpf(_jaw, word, 1.0 - exp(-26.0 * dt))
 	var skull := skel.get_bone_global_pose(_bone.Head)
-	_part.body.set_shader_parameter("loose", (skull.basis.y * -1.0 - skull.basis.z * 0.25) * _jaw * 0.0095)
+	var face := _mood if _mood.length_squared() > 0.0004 else Vector4.ZERO
+	for k: String in ["body", "dark"]:
+		if _part.has(k):
+			_part[k].set_shader_parameter("mood", face)
+			if face:
+				_part[k].set_shader_parameter("skull", Projection(skel.get_bone_global_rest(_bone.Head) * skull.affine_inverse()))
+	_part.body.set_shader_parameter("loose", (skull.basis.y * -1.0 - skull.basis.z * 0.25) * maxf(_jaw, _hang * (1.0 if chat <= 0.0 else 0.5)) * 0.0095)
 	if _part.has("hair") and dt > 0.0:
 		var at := skel.global_transform * (skull * Vector3(0, 0.04, -0.05))
 		if _head_was == Vector3.INF or at.distance_to(_head_was) > 1.0:

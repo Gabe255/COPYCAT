@@ -181,6 +181,11 @@ func _mouth(secs: float) -> void:
 				Avatar.spoke = Avatar.speaker if is_instance_valid(Avatar.speaker) else null
 			Avatar.speaker = a
 			a.chat = secs
+			a.mood = Lines.ALL[now][2]
+			a.feels = secs + 0.9
+		elif _tale and a.is_visible_in_tree() and a.act == Avatar.STAND and a.global_position.distance_to(cam.global_position) < 9.0 and Lines.ALL[now][2] in [LAUGH, SHOCK]:
+			a.mood = SMIRK if Lines.ALL[now][2] == LAUGH else SHOCK          # whoever is listening feels it too
+			a.feels = secs + 0.4
 
 
 func _start(id: String, story: bool) -> void:

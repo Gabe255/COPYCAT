@@ -80,7 +80,7 @@ func _ready() -> void:
 	body.set_process(false)
 	body.rotation.y = facing
 	_habit = body.act
-	body.manner = {"crew/dre": Avatar.POCKETS, "crew/kai": Avatar.ONE_POCKET, "crew/lex": Avatar.ONE_POCKET, "crew/elena": Avatar.CROSSED, "people/vincent": Avatar.BELT, "people/rex": Avatar.CROSSED,
+	body.manner = {"crew/dre": Avatar.CROSSED, "crew/kai": Avatar.ONE_POCKET, "crew/lex": Avatar.ONE_POCKET, "crew/elena": Avatar.CROSSED, "people/vincent": Avatar.BELT, "people/rex": Avatar.CROSSED,
 		"people/officer": [Avatar.BELT, Avatar.LOOSE].pick_random(), "people/suit": [Avatar.BELT, Avatar.CROSSED, Avatar.LOOSE].pick_random()}.get(body.who, Avatar.LOOSE if crew else randi() % 5)
 	_blob.position.y = 0.03
 	add_child(_blob)

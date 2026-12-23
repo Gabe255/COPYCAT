@@ -1,4 +1,4 @@
-"""Dre and Kai, from Miles's sculpt: the same face, hands, shoes and bones, each with his own clothes, hair and colours.
+"""Dre and Kai, from Miles's sculpt: the same hands, shoes and bones, each with his own clothes, hair and colours. Dre is 33 and built like a door.
 Usage: crew.py <dre|kai> <all.npz from Miles's sculpt> <hair.npz> <output folder>"""
 import sys, time
 from concurrent.futures import ThreadPoolExecutor
@@ -65,17 +65,44 @@ def vest(p):
     return smax(smin(d, col, .8), np.where(ax < 24, 107.2 - z, -9), .3)
 
 
-def goggles(p, lens=False):
-    """Pushed up into the locs, head space."""
-    x, y, z = p; ax = np.abs(x); c, s = np.cos(.42), np.sin(.42); Y, Z = y + 9.6, z - 9.3; v, n = Z * c + Y * s, Y * c - Z * s; n = n + .045 * ax * ax - .5; e = np.hypot(np.maximum(np.abs(ax - 4.2 + .1 * v) - 1.9, 0), np.maximum(np.abs(v) - .9, 0)) - 1.75
-    if lens: return np.maximum(e + .5, np.abs(n + .55) - .22)
-    cup = smax(np.maximum(e, np.abs(n) - 1.0), -(e + .62), .15); bridge = np.maximum(np.maximum(ax - 1.2, np.abs(v) - .5), np.abs(n) - .5)
-    return np.minimum(cup, bridge)
+def heavy(p):
+    """Miles's head on a bigger man: a wide jaw and a broader nose, the eyes where they were. Head space."""
+    x, y, z = p; k = 1 + .15 * step(-1.5, -8.0, z) * step(-14.5, -11.5, z) + .18 * np.exp(-(x / 2.6) ** 2 - ((z + 2.7) / 1.7) ** 2) * (y < -6)
+    return [x / k, y, z]
 
 
-def strap_band(p):
-    x, y, z = p; zt = z - 6.9 - .24 * (-y); d = np.abs((np.sqrt((x / 9.6) ** 2 + ((y - .8) / 11.2) ** 2 + 1e-6) - 1) * 10.1) - .35
-    return np.maximum(np.maximum(d, np.abs(zt) - 1.0), -7.6 - y)
+def face(p):
+    q = heavy(p); w = head.loft(q); x, y, z = q; temple = np.maximum(np.abs(w + .30) - .32, ellipsoid([np.abs(x), y, z], (7.1, -3.6, 0), (1.05, 2.6, 2.6)))      # no locs to hide how thin it is beside the eye
+    return np.minimum(head.head(q), temple) * .92
+
+
+def beard(p):
+    """Full, cut close on the cheeks and long at the chin."""
+    x, y, z = heavy(p); ax = np.abs(x); r = z + head.shorten(z) * .30; zu, zm, zl = head.lip_curves(ax)
+    top = np.interp(ax, [0, 1.0, 3.2, 4.0, 5.2, 6.4, 7.2, 8.0], [-4.40, -4.25, -4.65, -5.0, -4.7, -3.2, -.6, 2.6]); back = np.interp(z, [-12, -9, -6, -4, 0, 3], [1.0, 1.6, .6, -1.4, -1.9, -2.2])
+    lips = np.maximum(ax - head.MOUTH - .30, np.maximum(r - zu - .22, zl - .26 - r)); b = np.minimum(np.minimum(top - r, back - y), np.minimum(z + 13.4, lips))
+    thick = step(0, .9, b) * (.42 + .30 * step(-7, -9.5, z)) + .85 * np.exp(-(ax / 4.2) ** 2 - ((z + 11.6) / 2.2) ** 2) * (y < -2) * step(0, 1.2, b)
+    curl = .12 * np.sin(x * 3.7 + 1.3 * np.sin(z * 2.9)) * np.sin(z * 3.9 + 1.1 * np.sin(y * 3.1)) * step(.2, 1.0, b)
+    return smax((head.head([x, y, z]) - thick - curl) * .8, -b * .8, .15)
+
+
+def hightop(p):
+    """Squared off by somebody who takes it seriously: faded sides, flat on top, a shade wider than it is at the root."""
+    x, y, z = p; W = np.interp(z, [4.5, 8, 13, 18.5], [6.95, 7.25, 7.55, 7.95]); f = np.interp(z, [4.5, 7, 12, 18.5], [-7.0, -7.75, -8.1, -8.6]); k = np.interp(z, [4.5, 8, 18.5], [9.6, 9.6, 9.2])
+    c, d = (f + k) / 2, (k - f) / 2; side = ((np.abs(x / W) ** 3.4 + np.abs((y - c) / d) ** 3.4 + 1e-6) ** (1 / 3.4) - 1) * 7.4
+    curl = .20 * np.sin(x * 2.9 + 1.4 * np.sin(z * 2.1 + y)) * np.sin(z * 2.7 + 1.2 * np.sin(x * 2.3)) * np.sin(y * 2.8 + 1.3 * np.sin(z * 1.9)) + .10 * np.sin(x * 6.1 + y * 2) * np.sin(y * 5.7 + z * 3)
+    d = smax(side, z - 15.4 + .06 * y, 1.5) - curl; low = 5.0 + 1.5 * step(-4.5, -6.6, y) - 1.0 * step(3, 8, y); return smax(d * .8, low - z, .35)
+
+
+def door(v):
+    """Built like one: shoulders and arms, a deep chest, a bit of lunch. World space; the bones go through it too."""
+    x, y, z = v.T; s, ax = np.sign(x), np.abs(x); p = [x, y, z]; t, r, _ = outfit.arm(p); side = step(-2.5, 2.5, outfit.section(p, outfit.TORSO) - (r - 6.5)) * step(-.2, .35, t)
+    long = lambda at: np.interp(z, *at); tall = long(([0, 88, 100, 118, 135, 147, 154, 160], [0, .10, .42, .72, 1, 1, .55, 0])); out = 3.9 * step(0, 17, ax) * (tall * (1 - side) + side)
+    deep = long(([86, 98, 106, 116, 132, 145, 153, 160], [.06, .16, .24, .24, .20, .15, .09, 0])) * (1 - side); belly = 1.7 * np.exp(-((z - 113) / 11) ** 2) * step(4, -8, y) * step(20, 8, ax) * (1 - side)
+    a = np.where(t[:, None] < 1, outfit.SH + (outfit.EL - outfit.SH) * t[:, None], outfit.EL + (outfit.WR - outfit.EL) * (t[:, None] - 1)) * np.stack([s, s * 0 + 1, s * 0 + 1], 1); big = np.interp(t, [-.4, 0, .4, .8, 1.05, 1.4, 1.9, 2.1, 3], [.10, .24, .27, .25, .24, .30, .19, .15, .14]) * side
+    lx = long(([0, 10.5, 51, 95], [14.4, 14.2, 12.2, 9.5])); leg = .14 * step(94, 78, z) * (1 - side) * (.5 + .5 * step(6, 26, z)); neck = .26 * step(143, 151, z) * step(163.5, 158, z) * step(10.5, 7.5, np.hypot(x, y - 1))
+    w = v + (v - a) * big[:, None]; w[:, 0] += s * out + x * neck + s * (ax - lx) * leg * step(-7, 1, ax - lx); w[:, 1] += (y - .5) * (deep + leg + neck) - belly
+    w[:, 2] += 2.4 * np.exp(-((ax - 9.5) / 4.6) ** 2) * step(141, 151, z) * step(163, 157, z); return w
 
 
 # ---- Kai: a soft beanie over the locs -----------------------------------------------------------------------------------
@@ -89,11 +116,10 @@ def beanie(p):
 def look(name, p):
     x, y, z = p.T; ax = np.abs(x); base = name[:-1] if name in ("handL", "shoeL", "pocketL", "lacesL") else name; flat = lambda c: np.tile(np.asarray(c, float), (len(p), 1)); q = (p - build.HO) / build.HS
     if base in ("head", "arms"):
-        c = build.colour("head", p) / paint.SKIN * SKIN if base == "head" else flat(SKIN)
+        c = build.colour("head", np.stack(heavy(q.T), 1) * build.HS + build.HO if DRE else p) / paint.SKIN * SKIN if base == "head" else flat(SKIN)
         if base == "arms": t = outfit.arm(p.T)[0]; return lay(lay(c, edge((t - 1.86) * 25), COAL), edge(.35 - np.abs(t - 1.875) * 25), ORANGE * .8)
-        c = lay(c, step(.30, .12, hair.cap(q.T)), INKS * .9)
-        if DRE:                                                       # a small goatee under the lip
-            r = q[:, 2] + head.shorten(q[:, 2]) * .30; g = np.exp(-((np.abs(q[:, 0]) / 1.5) ** 2 + ((r + 10.0) / .9) ** 2)) * (q[:, 1] < -4); return lay(c, g * .8, C(34, 22, 20))
+        grown = step(.30, .12, hair.cap(q.T)); c = lay(c, grown * (step(-3.5, 6.0, q[:, 2]) * .9 + .06 if DRE else 1), INKS * .9)      # Dre's is faded up the sides
+        if DRE: return lay(c, step(.75, .15, beard(q.T)) * .75, INKS)
         b = np.minimum(1.35 - np.abs((q[:, 0] + 4.7) * .96 + (q[:, 2] + 2.5) * .28), .62 - np.abs((q[:, 2] + 2.5) * .96 - (q[:, 0] + 4.7) * .28)) - 9 * (q[:, 1] > -3)   # the plaster on his cheek
         return lay(lay(c, edge(b, .08), C(224, 178, 132)), edge(np.minimum(b, .42 - np.abs(q[:, 0] + 4.7)), .08), C(200, 146, 104))
     if base == "hand":
@@ -119,6 +145,7 @@ def look(name, p):
     if base == "tee": c = flat(TEAL * .85); return lay(c, edge(.30 - np.abs(ax - 3.0 - .02 * (z - 140))) * (z > 128) * (z < 152), WHITE)
     if base == "hem": return flat(TEAL * .95) * (.97 + .03 * np.cos(z * 14))[:, None]
     if base == "hood": return flat(TEAL) * (.97 + .03 * np.cos(z * 14))[:, None]
+    if base in ("beard", "top"): return INKS * (.78 + .34 * (np.sin(q[:, 0] * 7 + 2 * np.sin(q[:, 2] * 5)) * np.sin(q[:, 2] * 8 + 2 * np.sin(q[:, 1] * 6)) * np.sin(q[:, 1] * 7 + q[:, 0] * 3)) + .10 * outfit.noise(q.T, 1.1, 3.0))[:, None]
     if base == "hat": s = paint.star(q[:, 0] - 3.2, q[:, 2] - .20 * q[:, 1] - 7.3, 2.2); a = np.arctan2(q[:, 0], q[:, 1]); c = flat(COAL * .85) * (.92 + .10 * np.cos(a * 38))[:, None]; return lay(c, edge(s) * (q[:, 1] < -3), WHITE)
     # the vest
     c = flat(OLIVE); front = y < 0; c = lay(c, .35 * outfit.noise(p.T, .15, 4.0), OLIVE * .8); st = lambda d: edge(.14 - np.abs(d), .06); o = ax - OPENS(z)
@@ -130,15 +157,9 @@ def look(name, p):
 
 
 def locs():
-    """Dre's are shorter and stick out more; Kai's come out from under the hat."""
+    """Kai's come out from under the hat."""
     from scipy.interpolate import CubicSpline
     O, W, r = [], [], np.random.default_rng(5)
-    if DRE:
-        h = np.load(HAIR); clear = lambda q: np.minimum(goggles(q), goggles(q, True) - .6)
-        for p, w in zip(h["P"], h["R"]):
-            s = CubicSpline(np.linspace(0, 1, len(p)), p); t = np.linspace(0, .70, 40); hit = np.nonzero(clear(s(t).T) < w * .8)[0]; end = t[hit[0]] if len(hit) else .70          # nothing grows through the goggles
-            if end > .22: O.append(s(np.linspace(0, end, 9))); W.append(w * 1.06)
-        return np.array(O, "f4"), np.array(W, "f4")
     for ring, n in ((0, 25), (1, 21)):                                  # two rows hanging from under the brim
         for a in (np.arange(n) + .5 * ring + r.uniform(-.2, .2, n)) / n * 2 * np.pi:
             f = abs((a + np.pi) % (2 * np.pi) - np.pi) / np.pi; o = np.array([np.sin(a), -np.cos(a), 0]); long = np.interp(f, [0, .10, .20, .30, .45, 1], [2.6, 4.4, 7.6, 11.0, 12.0, 9.6]) * r.uniform(.72, 1.14) + ring * .7
@@ -163,28 +184,29 @@ def ribbon(path, wide, thick=.18):
 def main():
     t0 = time.time(); src = np.load(SRC); d = {}
     P = dict(head=build.PARTS["head"], jeans=build.PARTS["jeans"], handL=build.PARTS["handL"], shoeL=build.PARTS["shoeL"], lacesL=build.PARTS["lacesL"], pocketL=(700, outfit.pocket, .9, 1))
-    if DRE: new = dict(jacket=(5200, tee, .9, 0), vest=(8000, vest, 1.1, 0), arms=(2600, arms, .8, 0)); B = dict(jacket=(-40, 40, -16, 17, 95, 162, .42), vest=(-24, 24, -19, 19, 104, 162, .32), arms=(-46, 46, -8, 9, 92, 142, .4))
+    if DRE: new = dict(jacket=(7200, tee, .9, 0), vest=(9500, vest, 1.1, 0), arms=(2600, arms, .8, 0), beard=(3400, sc(beard), 1.1, 0), top=(3800, sc(hightop), .9, 0)); B = dict(beard=(-10, 10, -16, 3, 154, 175, .17), top=(-10, 10, -13, 11, 173, 192, .24), jacket=(-40, 40, -16, 17, 95, 162, .32), vest=(-24, 24, -19, 19, 104, 162, .26), arms=(-46, 46, -8, 9, 92, 142, .4))
     else: P.update({k: build.PARTS[k] for k in ("jacket", "tee", "hem", "hood")}); new = dict(hat=(3000, sc(beanie), 1.2, 0)); B = dict(hat=(-13, 13, -14, 18, 168, 191, .22))
+    if DRE: P["head"] = (12000, sc(face), 2.0, 0)
     for k in P: a = "pocket" if k == "pocketL" else k; d[k + "_v"], d[k + "_f"] = src[a + "_v"], src[a + "_f"]
     grid = lambda b, h: (np.arange(b[i], b[i + 1] + h, h, np.float32) for i in (0, 2, 4))
     with ThreadPoolExecutor(3) as ex:
         for k, (v, f) in ex.map(lambda k: (k, mesh(new[k][1], *grid(B[k], B[k][-1]))), new): d[k + "_v"], d[k + "_f"] = v.astype("f4"), f; print(k, len(f), end=" ")
+    if DRE:                                                          # his own face, fine around the features
+        h = .17; xs = spaced(0, 11, h * 1.6, (0, 5.8, h)); v, f = mesh(face, np.r_[-xs[:0:-1], xs], spaced(-12, 11, h * 1.8, (-11, -7.0, h)), spaced(-19, 13, h * 1.7, (-7.8, 1.2, h * .75))); d["head_v"], d["head_f"] = (head.close_mouth(v) * build.HS + build.HO).astype("f4"), f; build.RESHAPE = door
     P.update(new); print("sculpted", round(time.time() - t0, 1), "s")
     def extras(add, smooth):
-        L, R = locs(); v, f, uv, _, _ = hair.tubes(L, R, 8, 11); v = v * build.HS + build.HO; add("hair", "hair", v, f, smooth(v, f), uv * [1, 3 if not DRE else 2.2]); print("locs", len(L))
-        for k, n, c in (("cap", 900, INKS * .8), ("lash", 700, (16, 11, 13))): v, f = build.thin(src[k + "_v"], src[k + "_f"], n); add("dark", k, v, f, smooth(v, f), None, (np.array(c) / 255) ** 2.2)
+        if not DRE: L, R = locs(); v, f, uv, _, _ = hair.tubes(L, R, 8, 11); v = v * build.HS + build.HO; add("hair", "hair", v, f, smooth(v, f), uv * [1, 3]); print("locs", len(L))
+        for k, n, c in (("cap", 900, INKS * .8), ("lash", 700, (16, 11, 13)))[DRE:]: v, f = build.thin(src[k + "_v"], src[k + "_f"], n); add("dark", k, v, f, smooth(v, f), None, (np.array(c) / 255) ** 2.2)
         for k in ("hoopL", "hoopR", "chain0" if not DRE else "chain1"): v, f = build.thin(src[k + "_v"], src[k + "_f"], 2400 if "chain" in k else 260); add("metal", k, v, f, smooth(v, f), None, (.42, .42, .48))
         solid = lambda fn, b, h, n: build.thin(*(lambda v, f: (v * build.HS + build.HO, f))(*mesh(fn, *grid(b, h))), n)
-        v, f = solid(lambda p: head.brow(p) + .11, (-6.9, 6.9, -10.5, -3, .9, 4.4), .12, 500); add("dark", "brow", v, f, smooth(v, f), None, (INKS / 255) ** 1.6)
+        v, f = solid(lambda p: head.brow(p) + (.15 if DRE else .11), (-6.9, 6.9, -10.5, -3, .9, 4.4), .12, 500); add("dark", "brow", v, f, smooth(v, f), None, (INKS / 255) ** 1.6)
         if DRE:
-            v, f = solid(goggles, (-9, 9, -15, -2, 4, 15), .13, 2600); add("dark", "goggles", v, f, smooth(v, f), None, (.030, .026, .030))
-            v, f = solid(lambda p: goggles(p, True), (-9, 9, -15, -2, 4, 15), .13, 700); add("metal", "lens", v, f, smooth(v, f), None, (.05, .10, .26))
-            v, f = solid(strap_band, (-11, 11, -12, 13, 3, 16), .2, 900); add("dark", "band", v, f, smooth(v, f), None, ORANGE / 255)
             for path in ([(9.0, -13.6, 101.5), (11.6, -14.6, 92), (15.6, -13.2, 83.5), (19.6, -8.0, 82), (21.2, -1.0, 89), (20.0, 2.0, 100)], [(8.0, -13.9, 101.5), (8.6, -14.9, 92), (8.8, -14.9, 82), (8.7, -14.6, 73)], [(-9.0, -13.6, 101.5), (-12.6, -14.4, 89), (-17.2, -11.6, 82), (-20.8, -4.0, 87), (-20.0, 2.0, 100)]):
                 v, f = ribbon(path, .75); add("dark", "strap", v, f, smooth(v, f), None, ORANGE / 255)
         else:                                                         # a silver star on the chain
             star = lambda p: np.maximum(-paint.star(p[0], p[2] - 131.0, 2.1) * .5, np.abs(p[1] + 13.3) - .28); v, f = mesh(star, *grid((-2.4, 2.4, -13.9, -12.7, 128.4, 133.6), .07)); v, f = build.thin(v, f, 400); add("metal", "tag", v, f, smooth(v, f), None, (.55, .55, .60))
     build.make(d, P, {"_body": look}, extras, OUT + WHO, 1536)
+    if DRE: print(WHO, round(time.time() - t0), "s"); return
     tone = INKS / C(27, 21, 24); t = np.asarray(Image.open(OUT + "../miles/miles_loc.png").convert("RGB"), float) * tone; Image.fromarray(np.clip(t, 0, 255).astype("u1")).save(OUT + WHO + "_loc.png"); print(WHO, round(time.time() - t0), "s")
 
 
