@@ -13,6 +13,7 @@ func _ready() -> void:
 			way.append_array([Vector2(7.4, 11.2), Vector2(7.4, 17.4), Vector2(6.28, 17.4)])
 	way.append_array([Vector2(7.4, 11.2), Vector2(7.4, 17.6), Vector2(6.28, 17.7), Vector2(6.28, 10.8), Vector2(6.2, 7.4), Vector2(14.1, 7.0), Vector2(14.1, -6.5), Vector2(17.4, -11.0), Vector2(19.2, -14.2)])
 	Game.intro = false
+	Game.alive = false
 	var game: Node3D = load("res://world/game.tscn").instantiate()
 	add_child(game)
 	var p: Player = game.player

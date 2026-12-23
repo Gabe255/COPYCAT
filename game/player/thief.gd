@@ -86,14 +86,32 @@ func _find() -> void:
 			target = {"kind": "loot", "verb": "TAKE", "name": l.name, "worth": l.worth, "node": l.node, "secs": l.secs, "it": l}
 	if target.is_empty() and not bag.is_empty() and at.distance_to(game.drop.global_position) < 2.3:
 		target = {"kind": "drop", "verb": "CASH IN", "name": "at Dre's", "worth": worth(), "node": game.drop, "secs": 0.7}
+	if player.car:
+		if absf(player.car.speed()) < 5.0:
+			target = {"kind": "out", "verb": "GET OUT", "name": Car.KINDS[player.car.kind].name, "worth": 0, "node": player.car, "secs": 0.12}
+		if target.get("node") != before:
+			hold = 0.0
+		return
 	best = 2.1
 	for q in game.people:
 		var d := at.distance_to(q.global_position)
-		if d < best and q.look() != look():
+		if d < best and q.look() != look() and not q.crew:
 			best = d
 			touching = q
 	if target.is_empty() and touching and best < 1.45 and touching.wallet > 0:
-		target = {"kind": "pocket", "verb": "PICKPOCKET", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8}
+		target = {"kind": "pocket", "verb": "PICKPOCKET" if touching.hands <= 0.0 else "TAKE IT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8}
+	if player.gun.aiming:                                               # his hands are full
+		target = target if target.get("verb", "") == "TAKE IT" else {}
+	elif target.is_empty() or target.kind == "pocket":                     # a car door is easier to find than a pocket
+		best = 1.55
+		for c in game.traffic.cars:
+			if c.fit <= 0.0 or c.global_position.distance_squared_to(at) > 16.0 or absf(c.speed()) > 6.0:
+				continue
+			var off := c.to_local(at)
+			var d := Vector2(maxf(absf(off.x) - 1.2, 0.0), maxf(absf(off.z) - 0.9, 0.0)).length()
+			if d < best and absf(off.y) < 1.6 and (target.is_empty() or d < 0.8):
+				best = d
+				target = {"kind": "car", "verb": "TAKE IT" if c.driver else "DRIVE", "name": Car.KINDS[c.kind].name, "worth": 0, "node": c, "secs": 0.35 if c.driver else 0.55}
 	if target.get("node") != before:
 		hold = 0.0
 
@@ -107,7 +125,7 @@ func _do(what: Dictionary) -> void:
 			Sound.play("take")
 		"pocket":
 			var q: Person = what.node
-			if q.sees(player) and not player.sneaking or q.alert > 0.6:
+			if q.hands <= 0.0 and q.down <= 0.0 and (q.sees(player) and not player.sneaking or q.alert > 0.6):
 				q.wallet = 0
 				q.say("Hey! Hands OFF!", 2.6)
 				game.accuse(look(), player.global_position)
@@ -116,6 +134,10 @@ func _do(what: Dictionary) -> void:
 			bag.append({"name": "Wallet", "worth": w})
 			game.note("+$%d" % w, "gold", "%s's wallet" % q.face_name)
 			Sound.play("take")
+		"car":
+			game.drive_off(what.node)
+		"out":
+			player.get_out()
 		"drop":
 			game.cash_in(worth())
 			bag.clear()
@@ -142,7 +164,7 @@ func copy(q: Person) -> void:
 		faces.append({"look": q.look(), "who": q.body.who, "skin": q.body.skin, "name": q.face_name})
 		n = faces.size() - 1
 		_first = true
-		if q.alert < 0.3:
+		if q.alert < 0.3 and q.down <= 0.0 and q.hands <= 0.0:
 			q.say(["Ow! Static.", "Huh? Do I know you?", "Personal space, man.", "...Weird. Got chills."].pick_random() if not q.cop else ["Hands off the uniform.", "Did you just POKE me?"].pick_random())
 	become(n)
 
@@ -159,7 +181,7 @@ func become(n: int, spent := false) -> void:
 	_worn = false
 	torn = 0.001
 	Sound.play("shift")
-	game.sparks(player.global_position)
+	Fx.torn(game, player.global_position)
 
 
 func reset() -> void:

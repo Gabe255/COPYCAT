@@ -48,6 +48,7 @@ var _stuck := 0.0
 var _honk := 0.0
 var _back := 0.0
 var _clear := 99.0
+var _dent := 0.0
 
 
 func _ready() -> void:
@@ -123,7 +124,7 @@ func shove(by: Vector3) -> void:
 			leg = Vector2i(-1, -1)
 		mode = LOOSE
 	velocity += by
-	hurt(by.length() * 1.2)
+	hurt(by.length() * 0.8)
 
 
 func hurt(by: float) -> void:
@@ -142,6 +143,7 @@ func hurt(by: float) -> void:
 
 func _physics_process(dt: float) -> void:
 	_tick += 1
+	_dent -= dt
 	hot = maxf(hot - dt, 0.0)
 	var far := global_position.distance_to(game.player.global_position)
 	match mode:
@@ -230,10 +232,36 @@ func _roll(dt: float) -> void:
 		_ground = want
 		_slope = lerpf(_slope, atan2(ends[1] - ends[0], _of.axles[1] - _of.axles[0]), 0.35)
 	global_position.y = lerpf(global_position.y, _ground, 1.0 - exp(-14.0 * dt))
+	if absf(go) > 3.0:
+		_bump()
+
+
+## Anyone who did not get out of the way in time.
+func _bump() -> void:
+	var here := global_position
+	var v := Vector3(velocity.x, 0, velocity.z)
+	for q in game.people:
+		if q.down > 0.0 or q.crew or q.global_position.distance_squared_to(here) > 9.0:
+			continue
+		var off := to_local(q.global_position)
+		if absf(off.x) < _of.half.x + 0.25 and absf(off.z) < _of.half.y + 0.2 and absf(off.y) < 1.3:
+			q.struck(100.0, v * 0.42 + right() * signf(off.z) * 2.0)
+			if mode == MINE:
+				game.player.shake(0.10)
+				if q.cop or game.witness(22.0):
+					game.accuse(game.player.thief.look(), here, 2)
+	var p := game.player
+	if mode != MINE and not p.car and p.health > 0.0 and p._hurt > 0.8:
+		var off := to_local(p.global_position)
+		if absf(off.x) < _of.half.x + 0.35 and absf(off.z) < _of.half.y + 0.3 and absf(off.y) < 1.3:
+			p.hurt(v.length() * 2.2, v * 0.5 + Vector3(0, 2.0, 0))
 
 
 func crash(hard: float, at: Vector3) -> void:
-	hurt(hard * (1.5 if mode == MINE else 1.0))
+	if _dent > 0.0:                                       # one bang at a time
+		return
+	_dent = 0.35
+	hurt(maxf(hard - 3.0, 0.0) * (1.1 if mode == MINE else 0.8))
 	_lean.x += hard * 0.004
 	Fx.sparks(game, at, Color(1.0, 0.7, 0.3), int(8 + hard))
 	if mode == MINE:
@@ -267,7 +295,7 @@ func _process(dt: float) -> void:
 		w.rotate_object_local(Vector3.UP * 0.0 + Vector3(0, 0, 1), _spin * (1.0 if i % 2 else -1.0))
 	if siren:
 		var t := Time.get_ticks_msec() * 0.001
-		var flash := Vector2(step(0.0, sin(t * 17.0)) * step(0.0, sin(t * 5.2)), step(0.0, sin(t * 17.0)) * step(0.0, -sin(t * 5.2)))
+		var flash := Vector2.ZERO if sin(t * 17.0) < 0.0 else Vector2(1, 0) if sin(t * 5.2) > 0.0 else Vector2(0, 1)
 		Motor.paint(_body, "siren", flash)
 		if flash.length() > 0.0:
 			Fx.shine(global_position + Vector3(0, 1.9, 0), Color(1.0, 0.10, 0.16) if flash.x > 0.0 else Color(0.14, 0.30, 1.0), 1.5, 15.0)

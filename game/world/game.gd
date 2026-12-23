@@ -28,9 +28,12 @@ const KAI := {
 const DROP := Vector3(23.3, 0.58, 16.6)
 
 static var intro := true           # tests skip the opening shots
+static var alive := true           # tests keep everybody where they were put
 
 var player := Player.new()
 var party := Party.new()
+var traffic := Traffic.new()
+var rides := Rides.new()
 var film := 4.8                    # seconds of opening left; nobody plays until it is over
 var _crane := Camera3D.new()
 var _deck: Array = []              # everyone who might be out tonight, shuffled
@@ -43,10 +46,14 @@ var target := 500
 var heat := 0
 var hot := {}                      # look -> seconds the police keep looking for it
 var cool := 0.0                    # seconds since an officer last had him in sight
+var last_known := Vector3.ZERO     # where the police last saw him, wherever he really is
+var pickups: Array[Dictionary] = []
 var hud := Hud.new()
 var _watch := 0.0
 var _out := 0.0                    # caught: the screen is dark and nobody moves
 var _said := {}
+var _more := 0.0
+var _hush := 0.0
 var _loot_scene: Node3D = load("res://assets/loot/loot.glb").instantiate()
 
 
@@ -59,6 +66,7 @@ func _ready() -> void:
 	ways.navigation_mesh = load(NAV)
 	add_child(ways)
 	Sound.ready(self)
+	Fx.ready(self)
 	player.position = Vector3(15.5, 17.5, -11.6)
 	player.game = self
 	add_child(player)
@@ -70,6 +78,10 @@ func _ready() -> void:
 	drop.position = DROP
 	drop.rotation.y = 0.5
 	_people()
+	traffic.game = self
+	add_child(traffic)
+	rides.game = self
+	add_child(rides)
 	party.game = self
 	add_child(party)
 	if intro:
@@ -166,12 +178,13 @@ func _person(who: String, n: int, named: String) -> Person:
 	return q
 
 
-func _officer(at: Vector2, n: int) -> void:
+func _officer(at: Vector2, n: int) -> Person:
 	var q := _person("people/officer", n % 3, COPS[n % 3])
 	q.cop = true
 	q.wallet = 0
 	q.position = Vector3(at.x, 0.15, at.y)
 	add_child(q)
+	return q
 
 
 func out_of_play() -> bool:
@@ -182,45 +195,130 @@ func is_hot(look: String) -> bool:
 	return hot.has(look)
 
 
+## Would the police know him if they saw him right now? On foot by the face, at the wheel by the car.
+func known() -> bool:
+	if player.car:
+		return player.car.hot > 0.0 or is_hot(player.thief.look()) and _cops().any(func(q: Person) -> bool: return q.down <= 0.0 and q.global_position.distance_to(player.global_position) < 9.0)
+	return is_hot(player.thief.look())
+
+
 func _cops() -> Array[Person]:
 	return people.filter(func(q: Person) -> bool: return q.cop)
 
 
 ## Is an officer who is after him looking at him right now?
 func watched() -> bool:
-	return _cops().any(func(q: Person) -> bool: return q.mood == Person.CHASE and q.sees(player))
+	return _cops().any(func(q: Person) -> bool: return q.mood == Person.CHASE and q.sees(player)) or heat > 0 and traffic.eyes()
 
 
 func in_sight() -> void:
 	cool = 0.0
+	last_known = player.global_position
 
 
-## Somebody saw this face steal.
-func accuse(look: String, at: Vector3) -> void:
+## Somebody saw this face do something. Stealing gets him to three eyes at most; guns go all the way up.
+func accuse(look: String, at: Vector3, least := 0) -> void:
 	var fresh := not hot.has(look) or heat == 0
-	hot[look] = 45.0
+	hot[look] = 45.0 + 8.0 * heat
+	if player.car:
+		player.car.hot = 80.0
 	cool = 0.0
-	if _watch <= 0.0 or fresh:
-		heat = mini(heat + 1, 3)
+	last_known = at
+	if _watch <= 0.0 or fresh or heat < least:
+		var was := heat
+		heat = maxi(heat, mini(maxi(heat + 1, least), 5 if least > 0 else 3))
 		_watch = 6.0
 		Sound.play("whistle")
-		if heat == 1:
+		if was == 0:
 			kai("made")
-		elif heat == 3:
+		elif was < 3 and heat >= 3:
 			kai("heat")
-	var near := _cops()
+	var near := _awake()
 	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 	for q in near.slice(0, heat + 1):
 		q.look_into(at)
-	if heat >= 2 and near.size() < 3 + heat - 1:                      # backup walks in from the far end of the street
-		_officer(Vector2(-60.0 if at.x > 0.0 else 60.0, -7.0), near.size())
-		people[-1].look_into(at)
+
+
+func _awake() -> Array[Person]:
+	return _cops().filter(func(q: Person) -> bool: return q.down <= 0.0)
+
+
+## Did anybody see that?
+func witness(reach := 14.0) -> bool:
+	return people.any(func(q: Person) -> bool: return not q.crew and q.global_position.distance_to(player.global_position) < reach + 6.0 and q.sees(player, reach))
+
+
+## A shot. Everybody who heard it does something about it.
+func bang(at: Vector3, loud: bool) -> void:
+	var seen := witness(26.0 if loud else 12.0)
+	if loud:
+		var ran := 0
+		for q in people:
+			var far := q.global_position.distance_to(at)
+			if q.down > 0.0 or q.crew:
+				continue
+			if q.cop or q.hostile:
+				if far < 70.0 and q.mood != Person.CHASE:
+					q.look_into(at)
+			elif far < 30.0:
+				q.panic(at)
+				ran += 1
+		if ran > 1 and _hush <= 0.0:
+			_hush = 9.0
+			Sound.play("panic", -10.0)
+	if seen:
+		accuse(player.thief.look(), at, 2)
+
+
+## He takes the wheel; if somebody was already sitting there, they are not any more.
+func drive_off(c: Car) -> void:
+	var seen := c.driver != "" or witness()
+	if c.driver:
+		var law := c.kind == "police"
+		var q := _officer(Vector2.ZERO, randi()) if law else stranger()
+		var at := c.door(-1.0)
+		q.temp = true
+		if not law:
+			add_child(q)
+		q.global_position = Vector3(at.x, 0.12, at.z)
+		q.reset_physics_interpolation()
+		q._shove = -c.right() * 2.5
+		q.say(["MY CAR!", "Hey! HEY! That's a RENTAL!", "Are you kidding me?!", "There's a cat in the back seat!"].pick_random() if not law else "That's a POLICE car!", 3.0)
+		if law:
+			q._chase(player)
+	player.get_in(c)
+	note(Car.KINDS[c.kind].name, "face")
+	if seen:
+		accuse(player.thief.look(), player.global_position, 2 if c.kind == "police" else 0)
+
+
+## Two feet out of a patrol car, already running.
+func get_out(c: Car) -> void:
+	for side: float in [1.0, -1.0]:
+		if side < 0.0 and heat < 3:
+			break
+		var at := c.door(side)
+		var q := _officer(Vector2(at.x, at.z), randi())
+		q.temp = true
+		q.look_into(last_known)
+	Sound.play("door", -8.0)
+
+
+func drop_rounds(at: Vector3) -> void:
+	var m := Motor.piece("crate")
+	m.scale = Vector3.ONE * 0.32
+	add_child(m)
+	m.global_position = at + Vector3(0, 0.02, 0)
+	Motor.light(m, at)
+	Motor.paint(m, "want", 1.0)
+	pickups.append({"node": m, "rounds": randi_range(4, 9), "left": 60.0})
 
 
 func trouble_at(at: Vector3) -> void:                                  # no face to look for, just a place
-	var near := _cops()
+	var near := _awake()
 	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
-	near[0].look_into(at)
+	if near:
+		near[0].look_into(at)
 
 
 func changed_face(old: String, seen: bool, first: bool) -> void:
@@ -266,10 +364,22 @@ func caught(by: Person) -> void:
 	_out = 2.6
 	by.say("Got you!", 2.0)
 	Sound.play("caught")
-	hud.busted(player.thief.worth())
+	hud.busted(player.thief.worth(), "CAUGHT")
+
+
+func knocked_out() -> void:
+	if _out > 0.0:
+		return
+	_out = 3.6
+	Sound.play("caught")
+	hud.busted(player.thief.worth(), "LIGHTS OUT")
 
 
 func _free() -> void:                                                    # Kai talks him out of it; the bag stays behind
+	if player.car:
+		player.get_out()
+	player.health = 100.0
+	player.body.down = false
 	player.thief.reset()
 	player.global_position = Vector3(19.2, 0.2, 13.4)
 	player.velocity = Vector3.ZERO
@@ -284,21 +394,86 @@ func _calm() -> void:
 	heat = 0
 	for q in _cops():
 		q.stand_down()
-	while _cops().size() > 3:                                             # backup goes home
-		var extra: Person = _cops()[-1]
-		people.erase(extra)
-		extra.queue_free()
+
+
+## The crowd follows him round the city: whoever is far behind him turns up somewhere ahead. Backup arrives the same way.
+func _bubble() -> void:
+	var me := player.global_position
+	var last := func(q: Person) -> bool: return not q._seen_by_camera.is_on_screen() and q.global_position.distance_to(me) > 45.0
+	for q in people.duplicate():
+		if q.temp and heat == 0 and last.call(q):
+			people.erase(q)
+			q.queue_free()
+	if not alive:
+		return
+	for q in people:
+		if q.post == Vector3.INF and not q.temp and not q.crew and q.mood == Person.CALM and q.down <= 0.0 and q.global_position.distance_to(me) > 78.0 and not q._seen_by_camera.is_on_screen():
+			var at := _nook(me, 32.0, 74.0)
+			if at != Vector3.INF:
+				q.global_position = at
+				q.reset_physics_interpolation()
+				q.stand_down()
+			return
+
+
+## Somewhere on the pavement this far from a place, out of his sight.
+func _nook(from: Vector3, least: float, most: float) -> Vector3:
+	for i in 14:
+		var s: Vector2 = Person.SPOTS.pick_random()
+		var at := Vector3(s.x, 0.15, s.y)
+		var far := at.distance_to(from)
+		if far > least and far < most and at.distance_to(player.global_position) > 24.0 and not (player.cam.is_position_in_frustum(at + Vector3(0, 1, 0)) and player.can_see(at + Vector3(0, 1.4, 0))):
+			return at
+	return Vector3.INF
+
+
+func _backup(dt: float) -> void:
+	_more -= dt
+	if heat < 2 or _more > 0.0:
+		return
+	_more = 4.0
+	var here := _awake().filter(func(q: Person) -> bool: return q.global_position.distance_to(last_known) < 70.0).size()
+	if here >= [0, 0, 3, 4, 5, 6][heat]:
+		return
+	var at := _nook(last_known, 24.0, 62.0)
+	if at == Vector3.INF:
+		return
+	for q in _awake():
+		if q.mood == Person.CALM and not q._seen_by_camera.is_on_screen() and q.global_position.distance_to(last_known) > 70.0:
+			q.global_position = at
+			q.reset_physics_interpolation()
+			q.look_into(last_known)
+			return
+	if _cops().size() < 12:
+		var q := _officer(Vector2(at.x, at.z), _cops().size())
+		q.temp = true
+		q.look_into(last_known)
 
 
 func _physics_process(dt: float) -> void:
 	_watch -= dt
+	_hush -= dt
+	if Engine.get_physics_frames() % 20 == 0:
+		_bubble()
+	for p: Dictionary in pickups.duplicate():
+		p.left -= dt
+		p.node.rotation.y += dt * 1.6
+		if p.node.global_position.distance_to(player.global_position) < 1.3 and not player.car:
+			player.gun.give("pistol", p.rounds)
+			note("+%d rounds" % p.rounds, "low")
+			Sound.play("reload", -8.0)
+			p.left = 0.0
+		if p.left <= 0.0:
+			p.node.queue_free()
+			pickups.erase(p)
 	if _out > 0.0:
 		_out -= dt
 		if _out <= 0.0:
 			_free()
 		return
+	_backup(dt)
 	if heat > 0:
-		cool += dt * (1.0 if is_hot(player.thief.look()) else 2.2)
+		cool += dt * (1.0 if known() else 2.2)
 		if cool > cool_for():
 			_calm()
 			note("Lost them!", "face", "the street forgot that face... mostly")
@@ -318,7 +493,8 @@ func _physics_process(dt: float) -> void:
 
 ## The opening, like a film: over the DJ's shoulder into the crowd, then down from the sky to Miles.
 func _process(dt: float) -> void:
-	Sound.mix(heat > 0, party.closeness(player.global_position), dt / Engine.time_scale)
+	Sound.mix(heat > 0, party.closeness(player.global_position), player.car, traffic.siren_near(player.cam.global_position), rides.train_near(player.cam.global_position), dt / Engine.time_scale)
+	Fx.pour(dt, player.cam.global_position)
 	if film <= 0.0:
 		return
 	film -= dt
@@ -349,40 +525,3 @@ func kai(line: String, once := false) -> void:
 
 func note(line: String, kind: String, under := "") -> void:
 	hud.note(line, kind, under)
-
-
-## A burst of torn light where he changes.
-func sparks(at: Vector3) -> void:
-	var p := CPUParticles3D.new()
-	p.one_shot = true
-	p.explosiveness = 0.85
-	p.amount = 46
-	p.lifetime = 0.8
-	p.mesh = QuadMesh.new()
-	p.mesh.size = Vector2(0.05, 0.16)
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.vertex_color_use_as_albedo = true
-	m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	p.mesh.material = m
-	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	p.emission_box_extents = Vector3(0.28, 0.85, 0.28)
-	p.direction = Vector3.UP
-	p.spread = 80.0
-	p.gravity = Vector3(0, 0.6, 0)
-	p.initial_velocity_min = 0.6
-	p.initial_velocity_max = 2.4
-	p.scale_amount_curve = Curve.new()
-	p.scale_amount_curve.add_point(Vector2(0, 1))
-	p.scale_amount_curve.add_point(Vector2(1, 0))
-	p.color_initial_ramp = Gradient.new()
-	p.color_initial_ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
-	p.color_initial_ramp.set_color(0, Color(0.62, 0.25, 1.0))
-	p.color_initial_ramp.set_color(1, Color(0.62, 0.25, 1.0))
-	p.color_initial_ramp.add_point(0.5, Color(0.15, 0.9, 1.0))
-	add_child(p)
-	p.global_position = at + Vector3(0, 0.95, 0)
-	p.emitting = true
-	p.finished.connect(p.queue_free)

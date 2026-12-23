@@ -1,5 +1,5 @@
 class_name Player extends CharacterBody3D
-## Miles on foot: keys, controller or touch; the camera follows over his shoulder.
+## Miles on foot and at the wheel: keys, controller or touch; the camera follows over his shoulder.
 
 const WALK := 1.6
 const JOG := 3.5
@@ -8,10 +8,13 @@ const JUMP := 5.4
 const GRAVITY := 15.0
 const STEP := 0.32        # tallest curb or ledge he walks straight up
 const KEYS := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "run": [KEY_SHIFT], "jump": [KEY_SPACE],
-	"sneak": [KEY_C, KEY_CTRL], "act": [KEY_E], "copy": [KEY_F], "face1": [KEY_1], "face2": [KEY_2], "face3": [KEY_3], "face4": [KEY_4]}
-const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "forward": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0]}
+	"sneak": [KEY_C, KEY_CTRL], "act": [KEY_E], "copy": [KEY_F], "face1": [KEY_1], "face2": [KEY_2], "face3": [KEY_3], "face4": [KEY_4],
+	"swap": [KEY_Q], "reload": [KEY_R], "gas": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "drift": [KEY_SPACE], "horn": [KEY_H], "fire": [], "aim": [], "pause": [KEY_ESCAPE, KEY_P], "map": [KEY_M, KEY_TAB]}
+const MOUSE := {"fire": MOUSE_BUTTON_LEFT, "aim": MOUSE_BUTTON_RIGHT}
+const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "forward": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0], "fire": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "aim": [JOY_AXIS_TRIGGER_LEFT, 1.0], "gas": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "brake": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
 const PAD := {"run": [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_SHOULDER], "jump": [JOY_BUTTON_A], "sneak": [JOY_BUTTON_B], "act": [JOY_BUTTON_X], "copy": [JOY_BUTTON_Y],
-	"face1": [JOY_BUTTON_DPAD_UP], "face2": [JOY_BUTTON_DPAD_LEFT], "face3": [JOY_BUTTON_DPAD_DOWN], "face4": [JOY_BUTTON_DPAD_RIGHT]}
+	"face1": [JOY_BUTTON_DPAD_UP], "face2": [JOY_BUTTON_DPAD_LEFT], "face3": [JOY_BUTTON_DPAD_DOWN], "face4": [JOY_BUTTON_DPAD_RIGHT],
+	"swap": [JOY_BUTTON_LEFT_SHOULDER], "drift": [JOY_BUTTON_A], "horn": [JOY_BUTTON_B], "pause": [JOY_BUTTON_START], "map": [JOY_BUTTON_BACK]}
 
 var yaw := 0.0
 var pitch := -0.12
@@ -20,6 +23,9 @@ var touch: TouchPad
 var body := Avatar.new()
 var game: Game
 var thief := Thief.new()
+var gun := Gun.new()
+var car: Car                      # what he is driving
+var health := 100.0
 var sneaking := false
 var slow := false                 # hands are busy
 var cam := Camera3D.new()
@@ -39,6 +45,13 @@ var _room := 1.0
 var _swing := 0.0
 var _ball := SphereShape3D.new()
 var _steps := 0
+var _shake := 0.0
+var _sights := 0.0                # 1 with the camera drawn in for a shot
+var _hurt := 9.0                  # seconds since something last hit him
+var _box := CollisionShape3D.new()
+static var look_speed := 1.0       # settings
+static var look_flip := false
+static var shaky := true
 
 
 static func bind_keys() -> void:
@@ -59,6 +72,10 @@ static func bind_keys() -> void:
 			var p := InputEventJoypadButton.new()
 			p.button_index = b
 			InputMap.action_add_event(a, p)
+		if MOUSE.has(a):
+			var m := InputEventMouseButton.new()
+			m.button_index = MOUSE[a]
+			InputMap.action_add_event(a, m)
 
 
 func _ready() -> void:
@@ -69,17 +86,19 @@ func _ready() -> void:
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.28
 	shape.height = 1.8
-	var col := CollisionShape3D.new()
-	col.shape = shape
-	col.position.y = 0.9
-	add_child(col)
+	_box.shape = shape
+	_box.position.y = 0.9
+	add_child(_box)
 	collision_layer = 4              # so he does not block the view of himself
-	collision_mask = 3               # walls and people
+	collision_mask = 11              # walls, people and cars
 	body.layer = 3
 	add_child(body)
 	thief.player = self
 	thief.game = game
 	add_child(thief)
+	gun.player = self
+	gun.game = game
+	add_child(gun)
 	cam.near = 0.08
 	cam.far = 600.0
 	cam.top_level = true
@@ -95,20 +114,29 @@ func _ready() -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not touch.active:
-		_aim(e.relative * 0.0030)
+	if touch.active:
+		return
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_aim(e.relative * (0.0016 if gun.aiming else 0.0030))
+	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and not game.out_of_play():      # the first click takes hold of the mouse
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		Input.action_release("fire")
 
 
 func _process(dt: float) -> void:
-	_aim(touch.take_look() * 0.0050)
+	_aim(touch.take_look() * (0.0034 if gun.aiming else 0.0050))
 	var s := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if s.length() > 0.12:
-		_aim(s.normalized() * pow((s.length() - 0.12) / 0.88, 1.8) * dt * Vector2(3.4, 2.3))
+		_aim(s.normalized() * pow((s.length() - 0.12) / 0.88, 1.8) * dt * Vector2(3.4, 2.3) * (0.5 if gun.aiming else 1.0))
 	_idle_look += dt
+	_shake = move_toward(_shake, 0.0, dt * (0.25 + _shake * 3.0))
+	if car:
+		_ride(dt)
+		return
 	var here := get_global_transform_interpolated().origin
 	var going := Vector2(velocity.x, velocity.z).length()
 	# hands off the camera for a moment while moving: it swings round behind him by itself
-	if _idle_look > 0.9 and going > 1.0:
+	if _idle_look > 0.9 and going > 1.0 and not gun.aiming:
 		var ease := smoothstep(0.9, 2.4, _idle_look) * clampf(going / RUN, 0.25, 1.0)
 		var off := wrapf(atan2(-velocity.x, -velocity.z) - _yaw_to, -PI, PI)
 		if absf(off) < 2.4:                       # running straight at the camera does not spin it
@@ -126,19 +154,20 @@ func _process(dt: float) -> void:
 	_time += dt
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	_low = lerpf(_low, 0.42 if sneaking else 0.0, 1.0 - exp(-7.0 * dt))
+	_sights = lerpf(_sights, 1.0 if gun.aiming else 0.0, 1.0 - exp(-13.0 * dt))
 	var head := _follow + Vector3(0.0, 1.50 - 0.10 * _fast - _low, 0.0)
-	var pivot := head + Basis(Vector3.UP, yaw) * Vector3(lerpf(0.46, 0.34, _fast), 0.0, 0.0)
+	var pivot := head + Basis(Vector3.UP, yaw) * Vector3(lerpf(lerpf(0.46, 0.34, _fast), 0.78, _sights), 0.12 * _sights, 0.0)
 	var space := get_world_3d().direct_space_state
 	pivot = head + (pivot - head) * _clear(space, head, pivot - head)
-	var back := turn * Vector3(0.0, 0.0, lerpf(2.9, 3.9, _fast))
+	var back := turn * Vector3(0.0, 0.0, lerpf(lerpf(2.9, 3.9, _fast), 2.35, _sights))
 	var room := _clear(space, pivot, back)
 	_room = room if room < _room else lerpf(_room, room, 1.0 - exp(-4.5 * dt))         # in at once, out gently
 	# a person is holding this camera
 	var hand := Vector3(sin(_time * 0.83) + 0.5 * sin(_time * 1.71), sin(_time * 1.07) + 0.5 * sin(_time * 2.03), 0.0) * 0.0022
 	var beat := sin(body.stride_phase * TAU * 2.0) * _fast * 0.0035
-	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02)), pivot + back * _room)
+	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02) + _jolt()), pivot + back * _room)
 	_swing = lerpf(_swing, clampf(wrapf(_yaw_to - yaw, -PI, PI) * 6.0, -1.0, 1.0), 1.0 - exp(-5.0 * dt))
-	cam.fov = lerpf(58.0, 70.0, _fast)
+	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), 50.0, _sights)
 	body.visible = (back * _room).length() > 0.75
 
 
@@ -153,9 +182,128 @@ func _clear(space: PhysicsDirectSpaceState3D, from: Vector3, by: Vector3) -> flo
 	return space.cast_motion(q)[0]
 
 
+## The camera behind the car: lags in the corners, drops back and opens up with speed.
+func _ride(dt: float) -> void:
+	var at := car.get_global_transform_interpolated()
+	var go := car.speed()
+	var fast := clampf(absf(go) / 30.0, 0.0, 1.0)
+	if _idle_look > 0.7:
+		var behind := atan2(-at.basis.x.x, -at.basis.x.z)
+		_yaw_to = lerp_angle(_yaw_to, behind + (PI if go < -2.5 else 0.0), 1.0 - exp(-(1.6 + 3.4 * fast) * dt))
+		_pitch_to = lerpf(_pitch_to, -0.15, 1.0 - exp(-2.0 * dt))
+	yaw += wrapf(_yaw_to - yaw, -PI, PI) * (1.0 - exp(-14.0 * dt))
+	pitch = lerpf(pitch, _pitch_to, 1.0 - exp(-14.0 * dt))
+	_fast = lerpf(_fast, fast, 1.0 - exp(-2.2 * dt))
+	_follow = Vector3(at.origin.x, lerpf(_follow.y, at.origin.y, 1.0 - exp(-7.0 * dt)), at.origin.z)
+	var pivot := _follow + Vector3(0.0, 1.20, 0.0)
+	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, minf(pitch, 0.10))
+	var back := turn * Vector3(0.0, 0.42, 5.3 + 1.5 * _fast)
+	var room := _clear(get_world_3d().direct_space_state, pivot, back)
+	_room = room if room < _room else lerpf(_room, room, 1.0 - exp(-4.5 * dt))
+	_time += dt
+	cam.global_transform = Transform3D(turn * Basis.from_euler(_jolt() + Vector3(sin(_time * 31.0), cos(_time * 27.0), 0.0) * 0.0016 * _fast), pivot + back * _room)
+	cam.fov = lerpf(62.0, 82.0, _fast)
+	body.visible = false
+
+
+func _jolt() -> Vector3:
+	return Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * _shake * 0.25 if shaky else Vector3.ZERO
+
+
+func shake(by: float) -> void:
+	_shake = clampf(maxf(_shake, by), 0.0, 0.4)
+
+
+## Recoil up, or a helping hand toward whoever is in the sights.
+func nudge(side: float, up: float, much: float) -> void:
+	_yaw_to = wrapf(_yaw_to + side * much, -PI, PI)
+	_pitch_to = clampf(_pitch_to + up * much, -1.15, 0.7)
+
+
+func can_see(at: Vector3) -> bool:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.5, 0), at, 1)).is_empty()
+
+
+func get_in(c: Car) -> void:
+	car = c
+	c.mode = Car.MINE
+	c.driver = ""
+	c._stuck = 0.0
+	c.lamps(c.fit > 0.0)
+	gun.draw("")
+	sneaking = false
+	_run_on = false
+	_box.disabled = true
+	collision_layer = 0
+	body.visible = false
+	velocity = Vector3.ZERO
+	_idle_look = 9.0
+	Sound.play("door")
+
+
+func get_out() -> void:
+	var c := car
+	car = null
+	c.mode = Car.LOOSE
+	c.siren = false
+	c.gas = 0.0
+	var out := c.global_position + Vector3(0, 1.9, 0)
+	for side: float in [1.0, -1.0]:                       # whichever door opens
+		var way := PhysicsShapeQueryParameters3D.new()
+		way.shape = _box.shape
+		way.transform.origin = c.door(side) + Vector3(0, 1.25, 0)
+		way.collision_mask = 11
+		if get_world_3d().direct_space_state.intersect_shape(way, 1).is_empty():
+			out = c.door(side) + Vector3(0, 0.3, 0)
+			break
+	global_position = out
+	velocity = c.velocity * 0.6
+	reset_physics_interpolation()
+	_follow = global_position
+	_box.disabled = false
+	collision_layer = 4
+	body.rotation.y = c.rotation.y + PI / 2.0
+	body.visible = true
+	Fx.beams = Projection(Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO)
+	Sound.play("door", -8.0)
+
+
+func hurt(by: float, push := Vector3.ZERO) -> void:
+	if game.out_of_play():
+		return
+	health -= by
+	_hurt = 0.0
+	shake(0.12)
+	velocity += push
+	Sound.play("thud", -4.0)
+	if health <= 0.0:
+		body.down = true
+		gun.draw("")
+		game.knocked_out()
+
+
+func _drive(dt: float) -> void:
+	var s := Input.get_axis("left", "right")
+	if absf(touch.stick.x) > 0.06:
+		s = signf(touch.stick.x) * pow(absf(touch.stick.x), 1.4)
+	var busy := game.out_of_play()
+	car.steer = 0.0 if busy else clampf(s, -1.0, 1.0)
+	car.gas = 0.0 if busy else Input.get_action_strength("gas") - Input.get_action_strength("brake")
+	car.brake = busy or Input.is_action_pressed("drift")
+	if Input.is_action_just_pressed("horn"):
+		car.honk()
+	global_position = car.global_position + Vector3(0, 0.15, 0)
+	velocity = car.velocity
+	body.velocity = Vector3.ZERO
+	var f := car.fwd()
+	var nose := car.global_position + f * 2.2 + Vector3(0, 0.75, 0)
+	Fx.beams = Projection(Vector4(nose.x, nose.y, nose.z, 4.0 if car.fit > 0.0 else 0.0), Vector4(f.x, -0.10, f.z, 0.0), Vector4.ZERO, Vector4.ZERO)
+
+
 func _aim(by: Vector2) -> void:
 	if by == Vector2.ZERO:
 		return
+	by *= look_speed * Vector2(1.0, -1.0 if look_flip else 1.0)
 	_idle_look = 0.0
 	_yaw_to = wrapf(_yaw_to - by.x, -PI, PI)
 	_pitch_to = clampf(_pitch_to - by.y, -1.15, 0.7)
@@ -177,10 +325,16 @@ func turn_to(at: Vector3) -> void:
 
 
 func _physics_process(dt: float) -> void:
+	_hurt += dt
+	if _hurt > 4.0 and not body.down:
+		health = minf(health + 16.0 * dt, 100.0)
+	if car:
+		_drive(dt)
+		return
 	var want := Input.get_vector("left", "right", "forward", "back")
 	if touch.stick.length() > 0.05:
 		want = touch.stick
-	if slow or game.out_of_play():
+	if slow or game.out_of_play() or body.down:
 		want = Vector2.ZERO
 	if Input.is_action_just_pressed("sneak"):
 		sneaking = not sneaking
@@ -194,7 +348,9 @@ func _physics_process(dt: float) -> void:
 	# stand still on the dance floor and he dances: one more face in the crowd
 	_still = _still + dt if want.length() < 0.1 and not slow and not sneaking and game.party.on_floor(global_position) and thief.torn == 0.0 else 0.0
 	body.act = Avatar.GROOVE if _still > 0.7 else Avatar.STAND
-	var top := RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
+	if gun.aiming:
+		_run_on = false
+	var top := 2.5 if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)).normalized() * minf(want.length() / 0.55, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var grip := (13.0 if want.length() > 0.1 else 17.0) if is_on_floor() else 5.0         # metres per second, per second: he has weight
@@ -219,7 +375,19 @@ func _physics_process(dt: float) -> void:
 		_steps = body.steps
 		if not sneaking:
 			Sound.play("step", lerpf(-26.0, -15.0, clampf(flat.length() / RUN, 0.0, 1.0)), randf_range(0.85, 1.15))
-	if want.length() > 0.1:
+	body.backward = false
+	body.twist = 0.0
+	if gun.aiming:                                        # chest to the target, legs wherever they are going
+		var ahead := yaw + PI
+		var hips := ahead + 0.30
+		if want.length() > 0.1:
+			var going := wrapf(atan2(dir.x, dir.z) - ahead, -PI, PI)
+			body.backward = absf(going) > 1.75
+			hips = ahead + clampf(wrapf(going + (PI if body.backward else 0.0), -PI, PI), -1.25, 1.25)
+		body.rotation.y = lerp_angle(body.rotation.y, hips, 1.0 - exp(-14.0 * dt))
+		body.twist = wrapf(ahead - body.rotation.y, -PI, PI)
+		body.aim_pitch = pitch + 0.04
+	elif want.length() > 0.1:
 		var off := wrapf(atan2(dir.x, dir.z) - body.rotation.y, -PI, PI)
 		body.rotation.y += clampf(off * (1.0 - exp(-9.0 * dt)), -9.0 * dt, 9.0 * dt)
 	if global_position.y < -8.0:

@@ -15,12 +15,14 @@ const GOLD := Color(1.0, 0.76, 0.30)
 const RED := Color(1.0, 0.27, 0.30)
 const MAP := Rect2(22, 22, 176, 176)
 const PER_M := 2.6
+const PAUSE := Vector2(232, 48)
 static var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/westbrook/map.json"))      # the town from above
 
 var game: Game
 var _map := Control.new()
 var _split := ColorRect.new()
 var _faces := {}
+var _guns := {}
 var _kai_mood := 0
 var _kai_for := 0.0
 var _kai_in := 0.0                # 0 off the bottom of the screen, 1 settled
@@ -37,6 +39,8 @@ var _kai_queue: Array = []
 var _notes: Array = []
 var _dark := 0.0
 var _lost := 0
+var _word := ""
+var _ouch := 0.0
 var _shown_money := 0.0
 var _typed := 0.0
 var _pace := 40.0                 # letters a second, so they land as he says them
@@ -80,6 +84,8 @@ func _ready() -> void:
 	add_child(_kai_voice)
 	for id: String in Game.KAI:
 		_voices[id] = load("res://assets/voice/kai_%s.ogg" % id)
+	for g: String in Gun.KINDS:
+		_guns[g] = load("res://assets/ui/gun_%s.png" % g)
 	var small := (_papers.night as StyleBoxTexture).duplicate() as StyleBoxTexture
 	small.set_texture_margin_all(17)
 	_papers.tag = small
@@ -120,9 +126,10 @@ func became(f: Dictionary, first: bool) -> void:
 	_slow = 0.55 if first else 0.0
 
 
-func busted(lost: int) -> void:
+func busted(lost: int, word: String) -> void:
 	_dark = 3.4
 	_lost = lost
+	_word = word
 
 
 func _process(dt: float) -> void:
@@ -151,7 +158,9 @@ func _process(dt: float) -> void:
 	touch.whose = _faces[t.touching.look().get_file()] if t.touching else null
 	touch.visible = game.film <= 0.0
 	_map.visible = game.film <= 0.0
-	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on}
+	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on, "aim": game.player.gun.aiming}
+	touch.driving = game.player.car != null
+	touch.spots = {"swap": [_plate_at(), 40.0], "pause": [PAUSE, 24.0]}
 	touch.progress = t.hold
 	touch.faces.clear()
 	for i in t.faces.size():
@@ -161,7 +170,11 @@ func _process(dt: float) -> void:
 
 
 func _face_at(i: int) -> Vector2:
-	return Vector2(58, 246 + 70 * i)
+	return Vector2(58, 262 + 70 * i)
+
+
+func _plate_at() -> Vector2:
+	return Vector2(size.x - 82.0, 176.0)
 
 
 func _text(at: Vector2, line: String, px: int, tone := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, wide := -1.0, font: Font = HAND) -> void:
@@ -212,6 +225,12 @@ func _draw() -> void:
 	frame.border_color = RED if game.heat > 0 and fmod(Time.get_ticks_msec() * 0.002, 1.0) < 0.5 else VIOLET
 	frame.set_corner_radius_all(6)
 	draw_style_box(frame, MAP.grow(1.5))
+	_draw_health()
+	_draw_gun(w)
+	if not game.player.touch.pad:
+		_plate(Rect2(PAUSE - Vector2(20, 20), Vector2(40, 40)))
+		draw_rect(Rect2(PAUSE + Vector2(-9, -9), Vector2(6, 18)), Color(1, 1, 1, 0.85))
+		draw_rect(Rect2(PAUSE + Vector2(3, -9), Vector2(6, 18)), Color(1, 1, 1, 0.85))
 	# faces: his own and the ones he has copied, with what is left in him around the one he wears
 	for i in Thief.SLOTS:
 		var c := _face_at(i)
@@ -241,14 +260,13 @@ func _draw() -> void:
 		_text(Vector2(w - 330, 116), "$%d in the bag. Dre's garage!" % t.worth(), 25, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	# heat: how many eyes are open
 	if game.heat > 0:
-		var x := w * 0.5 - 62.0
-		for i in 3:
-			_eye(Vector2(x + i * 62, 44), i < game.heat)
+		for i in 5:
+			_eye(Vector2(w * 0.5 + (i - 2) * 54, 44), i < game.heat)
 		var cooling := clampf(game.cool / game.cool_for(), 0.0, 1.0)
 		draw_rect(Rect2(w * 0.5 - 92, 68, 184, 5), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(w * 0.5 - 92, 68, 184 * (1.0 - cooling), 5), RED.lerp(CYAN, cooling))
-		var hidden := not game.is_hot(t.look())
-		_text(Vector2(w * 0.5 - 150, 101), "Blending in" if game.player.blended() else "They don't know this face" if hidden else "Stay out of sight" if game.cool > 1.0 else "They see you!", 25, CYAN if hidden or game.player.blended() else Color.WHITE if game.cool > 1.0 else RED, HORIZONTAL_ALIGNMENT_CENTER, 300)
+		var hidden := not game.known()
+		_text(Vector2(w * 0.5 - 150, 101), "Blending in" if game.player.blended() else ("They don't know this car" if game.player.car else "They don't know this face") if hidden else "Stay out of sight" if game.cool > 1.0 else "They see you!", 25, CYAN if hidden or game.player.blended() else Color.WHITE if game.cool > 1.0 else RED, HORIZONTAL_ALIGNMENT_CENTER, 300)
 	_people()
 	_prompt(t)
 	for i in _notes.size():
@@ -266,9 +284,9 @@ func _draw() -> void:
 		var big := 1.0 + 0.6 * (1.0 - _slap(3.2 - _dark, 0.3))
 		draw_set_transform(Vector2(w * 0.5, size.y * 0.44), -0.05, Vector2(big, big))
 		draw_texture_rect(WIDE, Rect2(-330, -86, 720, 168), false, Color(RED, k))
-		draw_string(MARKER, Vector2(-330, 40), "CAUGHT", HORIZONTAL_ALIGNMENT_CENTER, 640, 112, Color(1, 1, 1, k))
+		draw_string(MARKER, Vector2(-330, 40), _word, HORIZONTAL_ALIGNMENT_CENTER, 640, 112, Color(1, 1, 1, k))
 		draw_set_transform(Vector2.ZERO)
-		_text(Vector2(0, size.y * 0.44 + 134), "They kept the bag.  -$%d" % _lost if _lost else "Nothing on you. Lucky.", 34, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, w)
+		_text(Vector2(0, size.y * 0.44 + 134), ("They kept the bag.  -$%d" % _lost if _lost else "Nothing on you. Lucky.") if _word == "CAUGHT" else ("Dre carried you home. The bag did not make it.  -$%d" % _lost if _lost else "Dre carried you home. Your head hurts."), 34, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, w)
 
 
 ## Kai in his ear: his face, his name in paint, the words arriving as he says them.
@@ -332,6 +350,56 @@ func _draw_card(w: float) -> void:
 	draw_circle(Vector2.ZERO, 84.0, Color(1, 1, 1, a))
 	draw_texture_rect(_faces[_card.face], Rect2(-78, -78, 156, 156), false, Color(1, 1, 1, a))
 	draw_set_transform(Vector2.ZERO)
+
+
+## What is left of him, under the map. Only there when it matters.
+func _draw_health() -> void:
+	var p := game.player
+	_ouch = 1.0 if p._hurt < 0.05 else move_toward(_ouch, 0.0, get_process_delta_time() * 1.6)
+	if p.health < 99.0:
+		var at := MAP.position + Vector2(0, MAP.size.y + 9)
+		var left := p.health / 100.0
+		draw_rect(Rect2(at, Vector2(MAP.size.x, 9)), INK)
+		draw_rect(Rect2(at, Vector2(MAP.size.x * left, 9)), RED if left < 0.35 else Color(0.40, 0.95, 0.60))
+	var red := maxf(_ouch * 0.55, smoothstep(45.0, 5.0, p.health) * (0.40 + 0.12 * sin(_clock * 7.0)))
+	if red > 0.01:                                                       # the edges of the picture close in
+		var in_by := 190.0
+		var none := Color(RED, 0.0)
+		var some := Color(0.75, 0.03, 0.08, red)
+		for side: Array in [[Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, in_by * 0.7), Vector2(0, in_by * 0.7)], [Vector2(0, size.y), Vector2(size.x, size.y), Vector2(size.x, size.y - in_by * 0.7), Vector2(0, size.y - in_by * 0.7)],
+				[Vector2.ZERO, Vector2(0, size.y), Vector2(in_by, size.y), Vector2(in_by, 0)], [Vector2(size.x, 0), Vector2(size.x, size.y), Vector2(size.x - in_by, size.y), Vector2(size.x - in_by, 0)]]:
+			draw_polygon(PackedVector2Array(side), PackedColorArray([some, some, none, none]))
+
+
+## The gun in his hand, what is in it, and where it is pointing.
+func _draw_gun(w: float) -> void:
+	var g := game.player.gun
+	if game.player.car:
+		return
+	if g.now == "":
+		if game.player.touch.active:
+			draw_circle(_plate_at(), 34.0, INK)
+			draw_arc(_plate_at(), 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.25), 2.0, true)
+			draw_texture_rect(_guns[g._last], Rect2(_plate_at() - Vector2(27, 18), Vector2(54, 36)), false, Color(1, 1, 1, 0.45))
+		return
+	var at := _plate_at()
+	var k: Dictionary = Gun.KINDS[g.now]
+	draw_texture_rect(_guns[g.now], Rect2(at + Vector2(-66, -44), Vector2(126, 84)), false)
+	if g.now == "zapper":
+		_text(at + Vector2(-260, 62), "charging" if g.loading > 0.0 else "ready", 24, CYAN, HORIZONTAL_ALIGNMENT_RIGHT, 312)
+	else:
+		_text(at + Vector2(-260, 64), "%d / %d" % [g.clip[g.now], g.spare[g.now]], 30, RED if g.clip[g.now] == 0 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 312, MARKER)
+	if g.aiming:
+		var c := size * 0.5
+		var tone := RED if g.mark else Color.WHITE
+		var wide: float = 9.0 + 260.0 * k.loose + 14.0 * game.player.body.kick
+		draw_circle(c, 2.2, tone)
+		for i in 4:
+			var d := Vector2.from_angle(i * PI / 2.0)
+			draw_line(c + d * wide, c + d * (wide + 9.0), Color(0, 0, 0, 0.6), 5.0)
+			draw_line(c + d * wide, c + d * (wide + 9.0), tone, 2.5)
+		if g.loading > 0.0:
+			draw_arc(c, 24.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - g.loading / k.load), 40, CYAN, 4.0, true)
 
 
 func _eye(c: Vector2, open: bool) -> void:
@@ -398,7 +466,7 @@ func _bubble(q: Person, at: Vector2, far: float) -> void:
 func _prompt(t: Thief) -> void:
 	var touch := game.player.touch
 	var line := ""
-	if t.target:
+	if t.target and t.target.kind != "out":
 		var at := _on_screen(t.target.node.global_position + Vector3(0, 1.35 if t.target.kind != "pocket" else 1.15, 0))
 		if at != Vector2.INF:
 			line = t.target.name + ("   $%d" % t.target.worth if t.target.worth else "")
@@ -439,6 +507,11 @@ func _draw_map() -> void:
 			var ahead := Vector2(sin(q.body.rotation.y), cos(q.body.rotation.y))
 			_map.draw_colored_polygon(PackedVector2Array([at, at + ahead.rotated(-0.9) * 11.0, at + ahead * 14.0, at + ahead.rotated(0.9) * 11.0]), Color(tone, 0.22))
 			_map.draw_circle(at, 1.7, tone)
+	for c in game.traffic.cars:
+		var at := Vector2(c.global_position.x, c.global_position.z)
+		if at.distance_squared_to(me) < 3000.0 and c != p.car:
+			var f := Vector2(c.fwd().x, c.fwd().z) * 2.2
+			_map.draw_line(at - f, at + f, (RED if fmod(_clock, 0.5) < 0.25 else Color(0.3, 0.5, 1.0)) if c.siren else Color(0.72, 0.70, 0.78, 0.75), 2.2)
 	for l in game.loot:
 		if l.there:
 			var at := Vector2(l.node.global_position.x, l.node.global_position.z)

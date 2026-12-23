@@ -6,14 +6,19 @@ const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
 const FONT := preload("res://assets/fonts/PermanentMarker-Regular.ttf")
 ## action: where from the bottom right corner, and how big
-const BUTTONS := {"jump": [Vector2(100, 112), 52.0], "run": [Vector2(212, 70), 42.0], "sneak": [Vector2(82, 226), 38.0], "copy": [Vector2(222, 194), 60.0], "act": [Vector2(348, 112), 48.0]}
+const FOOT := {"jump": [Vector2(100, 104), 50.0], "run": [Vector2(210, 66), 40.0], "sneak": [Vector2(70, 208), 34.0], "copy": [Vector2(204, 184), 58.0], "act": [Vector2(338, 108), 48.0], "fire": [Vector2(92, 318), 50.0], "aim": [Vector2(206, 300), 34.0]}
+const WHEEL := {"gas": [Vector2(98, 130), 66.0], "brake": [Vector2(250, 84), 50.0], "drift": [Vector2(236, 206), 42.0], "act": [Vector2(384, 96), 44.0], "horn": [Vector2(86, 268), 34.0]}
+
+const TONES := {"act": Color(1.0, 0.76, 0.30), "fire": Color(1.0, 0.30, 0.34), "gas": Color(0.30, 0.90, 0.55), "brake": Color(1.0, 0.42, 0.36)}
 
 var active := DisplayServer.is_touchscreen_available()
 var pad := false                  # the last thing pressed was a controller
 var stick := Vector2.ZERO
-var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY"}
+var driving := false
+var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY", "fire": "FIRE", "aim": "AIM", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "horn": "HONK"}
 var whose: Texture2D              # the face COPY would give him; null when nobody is in reach
 var faces: Array[Vector2] = []    # where the HUD draws his faces, so they can be tapped
+var spots := {}                   # other things on the glass he can tap: action -> [where, how big]
 var progress := 0.0
 var lit := {}
 var _down := {}                   # finger -> action it is holding
@@ -28,9 +33,17 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
+func _set_now() -> Dictionary:
+	return WHEEL if driving else FOOT
+
+
 func _hit(at: Vector2) -> String:
-	for a: String in BUTTONS:
-		if labels[a] != "" and at.distance_to(size - BUTTONS[a][0]) < BUTTONS[a][1] + 9.0:
+	var set_now := _set_now()
+	for a: String in set_now:
+		if labels[a] != "" and at.distance_to(size - set_now[a][0]) < set_now[a][1] + 9.0:
+			return a
+	for a: String in spots:
+		if at.distance_to(spots[a][0]) < spots[a][1] + 6.0:
 			return a
 	for i in faces.size():
 		if at.distance_to(faces[i]) < 36.0:
@@ -63,7 +76,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag:
 		if e.index == _move_id:
 			stick = ((e.position - _home) / R).limit_length(1.0)
-		elif e.index == _look_id:
+		elif e.index == _look_id or _down.get(e.index, "") in ["fire", "aim"]:      # the shooting thumb can still look around
 			_look += e.relative
 	elif e is InputEventJoypadButton or e is InputEventKey or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
 		active = false
@@ -82,21 +95,23 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	if not active:
-		_draw_copy(size - Vector2(104, 104), 60.0, "Y" if pad else "F")
+		if not driving:
+			_draw_copy(size - Vector2(104, 104), 60.0, "Y" if pad else "F")
 		return
 	var home := _home if _move_id >= 0 else Vector2(150.0, size.y - 128.0)
 	draw_circle(home, R, INK)
 	draw_arc(home, R, 0.0, TAU, 48, GLOW, 2.5, true)
 	draw_circle(home + stick * R * 0.72, 30.0, Color(0.95, 0.90, 0.82, 0.85))
-	for a: String in BUTTONS:
+	var set_now := _set_now()
+	for a: String in set_now:
 		if a == "copy":
-			_draw_copy(size - BUTTONS.copy[0], BUTTONS.copy[1], "")
+			_draw_copy(size - FOOT.copy[0], FOOT.copy[1], "")
 			continue
 		if labels[a] == "":
 			continue
-		var c: Vector2 = size - BUTTONS[a][0]
-		var r: float = BUTTONS[a][1]
-		var tone: Color = Color(1.0, 0.76, 0.30) if a == "act" else GLOW
+		var c: Vector2 = size - set_now[a][0]
+		var r: float = set_now[a][1]
+		var tone: Color = TONES.get(a, GLOW)
 		var on: bool = lit.get(a, false) or a in _down.values()
 		draw_circle(c, r, Color(tone, 0.45) if on else INK)
 		draw_arc(c, r, 0.0, TAU, 48, tone, 2.5, true)

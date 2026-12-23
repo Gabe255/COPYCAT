@@ -10,7 +10,6 @@ const CRUISE := 8.6
 const PARKED := [[-52.0, 4.0, 0.0, "sedan"], [-26.0, 4.0, 0.0, "van"], [34.0, 4.0, 0.0, "sedan"], [62.0, 4.0, 0.0, "sports"], [-38.0, -4.0, PI, "sedan"], [21.0, -4.0, PI, "taxi"], [50.0, -4.0, PI, "sedan"],
 	[82.9, -40.0, PI / 2, "sedan"], [82.9, 32.0, PI / 2, "sports"], [-82.9, 26.0, -PI / 2, "sedan"], [-82.9, -36.0, -PI / 2, "van"], [30.0, 68.9, 0.0, "sedan"], [-34.0, 68.9, 0.0, "sports"], [58.0, 61.1, PI, "van"],
 	[36.0, -27.4, 0.0, "van"], [-36.0, 30.0, PI / 2, "sedan"], [146.0, 11.0, PI / 2, "van"], [-60.0, 28.0, 0.0, "sedan"]]
-const NAMES := ["driver"]
 
 var game: Game
 var cars: Array[Car] = []
@@ -98,7 +97,7 @@ func _open(c: Car, look: float) -> float:
 			spots.append([q.global_position, 0.5])
 	for s: Array in spots:
 		var to: Vector3 = s[0] - c.global_position
-		var ahead := to.dot(f) - 2.2 - s[1]
+		var ahead: float = to.dot(f) - 2.2 - s[1]
 		if ahead > -1.0 and absf(to.dot(r)) < 1.0 + minf(s[1], 1.0) and ahead < best and absf(to.y) < 3.0:
 			best = ahead
 	return best
@@ -268,12 +267,27 @@ func _wall(a: Vector3, b: Vector3) -> bool:
 	return not get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
+## Has a patrol car got him in front of it?
+func eyes() -> bool:
+	return patrol_cars().any(func(c: Car) -> bool: return c.driver != "" and c.global_position.distance_to(game.player.global_position) < 44.0 and not _wall(c.global_position, game.player.global_position))
+
+
+func siren_near(at: Vector3) -> float:
+	var best := 999.0
+	for c in cars:
+		if c.siren:
+			best = minf(best, c.global_position.distance_to(at))
+	return best
+
+
 func patrol_cars() -> Array[Car]:
 	return cars.filter(func(c: Car) -> bool: return c.mode == Car.POLICE)
 
 
 func _physics_process(dt: float) -> void:
 	_next_cop -= dt
+	if game.heat > 0 and Engine.get_physics_frames() % 10 == 0 and game.known() and eyes():
+		game.in_sight()
 	var want: int = [0, 0, 1, 2, 3, 4][game.heat]
 	if _next_cop <= 0.0 and patrol_cars().size() < want:               # they come from out of sight, never out of thin air
 		_next_cop = 5.0

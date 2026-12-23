@@ -5,6 +5,7 @@ extends Node3D
 func _ready() -> void:
 	seed(4)
 	Game.intro = OS.get_environment("FILM") == "1"
+	Game.alive = false
 	var game: Game = load("res://world/game.tscn").instantiate()
 	add_child(game)
 	var p := game.player

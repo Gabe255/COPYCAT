@@ -47,10 +47,22 @@ var skel: Skeleton3D
 var stride_phase := 0.0
 var steps := 0                   # counts footfalls, for sounds
 var sneaking := false
-enum { STAND, GROOVE, SWAY, BOUNCE, DECKS, TALK, CUP }
+enum { STAND, GROOVE, SWAY, BOUNCE, DECKS, TALK, CUP, HANDS, COWER }
 var act := STAND                 # what he does when he is not going anywhere
 var _dance := 0.0
 var reach := 0.0                 # set to 1 to put a hand out and take it back
+var aiming := false              # both hands on a gun, pointing it
+var aim_pitch := 0.0             # up is positive
+var twist := 0.0                 # how far his chest is turned from his hips
+var backward := false            # walking backwards
+var down := false                # knocked off his feet
+var on_back := true
+var kick := 0.0                  # recoil, set to 1 by a shot
+var gun: MeshInstance3D
+var _gun_kind := ""
+var _aim := 0.0
+var _down := 0.0
+var _turn := 0.0
 var _low := 0.0
 var _mats: Array[ShaderMaterial] = []
 var _bone := {}
@@ -81,6 +93,7 @@ func wear(new_who: String, new_skin: String) -> void:
 		old.queue_free()
 	_mats.clear()
 	fresh = true
+	gun = null
 	scale = Vector3.ONE * {"jade/jade": 0.92, "people/lady": 0.93}.get(who, 1.0)
 	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
@@ -89,6 +102,28 @@ func wear(new_who: String, new_skin: String) -> void:
 		_bone[skel.get_bone_name(i)] = i
 		_rest[skel.get_bone_name(i)] = skel.get_bone_rest(i).origin
 	dress(skel.find_children("*", "MeshInstance3D", true, false)[0])
+	if _gun_kind:
+		hold(_gun_kind)
+
+
+## Put this gun in the right hand; nothing for empty hands.
+func hold(kind: String) -> void:
+	_gun_kind = kind
+	if gun:
+		gun.queue_free()
+	gun = null
+	if kind:
+		gun = Motor.piece(kind)
+		add_child(gun)
+
+
+func muzzle() -> Vector3:
+	return gun.global_transform * Vector3({"pistol": 0.24, "shotgun": 0.61, "zapper": 0.19}[_gun_kind], 0.065, 0.0) if gun else global_position + Vector3(0, 1.4, 0)
+
+
+func steady() -> bool:                # the gun is up and pointing where he looks
+	return _aim > 0.75
+
 
 
 func dress(mesh: MeshInstance3D) -> void:
@@ -197,12 +232,16 @@ func _process(dt: float) -> void:
 	_land = move_toward(_land, 0.0, dt * 2.6)
 	_low = lerpf(_low, 1.0 if sneaking and grounded else 0.0, 1.0 - exp(-10.0 * dt))
 	reach = move_toward(reach, 0.0, dt * 1.9)
+	kick = move_toward(kick, 0.0, dt * 6.0)
+	_aim = move_toward(_aim, 1.0 if aiming and gun else 0.0, dt * (7.0 if aiming else 3.5))
+	_down = move_toward(_down, 1.0 if down else 0.0, dt * (2.4 if down else 0.8))
+	_turn = lerpf(_turn, twist, 1.0 - exp(-16.0 * dt))
 	_dance = lerpf(_dance, 0.0 if act == STAND else 1.0, 1.0 - exp(-6.0 * dt))
 	var amp := clampf(sqrt(_smooth / PACE[0]), 0.35, 1.0)
 	var stride := (_mix(LANDS) - _mix(LEAVES)) * amp / _mix(DUTY)
 	var before := stride_phase
-	stride_phase = fposmod(stride_phase + speed * dt / stride, 1.0)
-	if grounded and _go > 0.5 and (stride_phase < before or before < 0.5 and stride_phase >= 0.5):
+	stride_phase = fposmod(stride_phase + speed * dt / stride * (-1.0 if backward else 1.0), 1.0)
+	if grounded and _go > 0.5 and int(before * 2.0) != int(stride_phase * 2.0):
 		steps += 1
 	pose(amp)
 
@@ -220,12 +259,17 @@ func pose(amp: float) -> void:
 	var moving := d if act in [GROOVE, SWAY, BOUNCE] else 0.0
 	var groove := sin(Sound.beat * PI) * moving             # side to side, one side a beat
 	var dip := (0.5 + 0.5 * cos(Sound.beat * TAU)) * d      # knees give on the beat
-	sink -= dip * [0.0, 0.05, 0.035, 0.075, 0.018, 0.0, 0.0][act]
+	sink -= dip * [0.0, 0.05, 0.035, 0.075, 0.018, 0.0, 0.0, 0.0, 0.0][act]
+	var lie := _down * _down if down else smoothstep(0.35, 1.0, _down)       # flat out, or on the way back up
+	var rise_up := 0.0 if down else sin(clampf(_down * 1.25, 0.0, 1.0) * PI)
+	if act == COWER:
+		sink -= 0.34 * d
+	sink -= 0.36 * rise_up * (1.0 - lie)
 	var hip := 0.93 + sink
 	var yaw := -deg_to_rad(_mix(HIP_YAW)) * cos(wave) * go * amp + (0.16 if act == GROOVE else 0.08) * groove
 	var roll := deg_to_rad(_mix(HIP_ROLL)) * cos(wave - 1.25) * go * amp + 0.045 * shift + (0.10 if act == SWAY else 0.03) * groove
 	var push := _push * (1.0 - _air)
-	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16) + 0.62 * _low
+	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16) + 0.62 * _low + (0.75 * d if act == COWER else 0.0) + 0.5 * rise_up * (1.0 - lie)
 	var bank := clampf(push.x * -0.020, -0.24, 0.24)
 	var rise := clampf(velocity.y / 5.0, -1.0, 1.0)
 
@@ -248,6 +292,9 @@ func pose(amp: float) -> void:
 		a = lerpf(a, lerpf(down, up, rise * 0.5 + 0.5), _air)
 		k = lerpf(k, deg_to_rad(lerpf(40.0 if lead else 32.0, 92.0 if lead else 48.0, rise * 0.5 + 0.5)), _air)
 		sole = lerpf(sole, deg_to_rad(lerpf(8.0, 34.0, rise * 0.5 + 0.5)), _air)
+		a = lerpf(a, (0.42 if lead else 0.05) * (1.0 if on_back else 0.3), lie)
+		k = lerpf(k, 0.85 if lead else 0.12, lie)
+		sole = lerpf(sole, a - k + 0.5, lie)
 		var thigh := -(a - 0.010)
 		var shin := k - 0.082
 		var width := side * lerpf(0.035, -0.062 - 0.02 * _pace, go) * (1.0 - _air * 0.6) - 0.02 * shift
@@ -272,6 +319,8 @@ func pose(amp: float) -> void:
 				BOUNCE: arm = Vector3(2.55 - 0.22 * dip, 0.55 + 0.35 * dip, 0.05)
 				DECKS: arm = Vector3(2.5 - 0.2 * dip, 0.5, 0.1) if hail else Vector3(0.62 + 0.05 * say, 0.80 + 0.10 * say * side, 0.20)
 				TALK: arm = Vector3(0.40 + 0.28 * say, 1.35 + 0.35 * say, 0.12) if side < 0.0 else arm
+				HANDS: arm = Vector3(2.62 + 0.03 * sin(_t * 19.0), 0.75, 0.02)
+				COWER: arm = Vector3(2.30, 2.05, 0.30)
 				CUP: arm = Vector3(lerpf(0.45, 1.05, _sip()), lerpf(1.35, 2.05, _sip()), 0.20) if side < 0.0 else arm
 			flex = lerpf(flex, arm.x, d)
 			bend = lerpf(bend, arm.y, d)
@@ -283,26 +332,49 @@ func pose(amp: float) -> void:
 			flex = lerpf(flex, 1.30 + 0.5 * _low, out_there)
 			bend = lerpf(bend, 0.22, out_there)
 		out = lerpf(out, lerpf(-0.34, 0.0, rise * 0.5 + 0.5), _air)
-		_bend("Arm" + n, -flex, 0.0, -side * (out + 0.010 * breath))
+		var across_body := 0.0
+		if _aim > 0.0:                                 # the right hand holds it, the left one steadies it
+			var long := _gun_kind == "shotgun"
+			var arm := Vector3(0.95 if long else 1.50 + 0.16 * kick, 1.30 + 0.25 * kick if long else 0.16 + 0.20 * kick, 0.42) if side < 0.0 else Vector3(1.22 if long else 1.36, 0.42 if long else 0.52, 0.47)
+			flex = lerpf(flex, arm.x + aim_pitch * 0.75, _aim)
+			bend = lerpf(bend, arm.y, _aim)
+			out = lerpf(out, arm.z, _aim)
+			across_body = (0.20 if side < 0.0 else -0.62) * _aim
+		if lie > 0.0:
+			flex = lerpf(flex, 0.35 if lead else 1.9, lie)
+			bend = lerpf(bend, 0.5 if lead else 0.9, lie)
+			out = lerpf(out, -0.55, lie)
+		_bend("Arm" + n, -flex, across_body, -side * (out + 0.010 * breath))
 		var along := Vector3(0.454 * side, -0.891, 0.0)
 		var hinge := Vector3(0.891, 0.454 * side, 0.0)
 		var across := side * (0.12 + 0.30 * _pace * 0.5 * (1.0 + swing) * go)
 		skel.set_bone_pose_rotation(_bone["ForeArm" + n], Quaternion(along, across) * Quaternion(hinge, -bend))
 		_bend("Hand" + n, 0.08 * swing * go - 0.05, 0.0, side * 0.05)
 		var curl := lerpf(0.40, 1.12, clampf(_pace, 0.0, 1.0) * go) * (1.0 - 0.5 * _air)
+		if gun and side < 0.0:
+			curl = 1.15
 		var knuckle := Vector3(KNUCKLE.x, KNUCKLE.y * side, KNUCKLE.z * side)
 		skel.set_bone_pose_rotation(_bone["Fingers" + n], Quaternion(knuckle, curl))
 		skel.set_bone_pose_rotation(_bone["Tips" + n], Quaternion(knuckle, curl * 1.15 + 0.1))
 		var shrug := 0.010 * swing * go
 		skel.set_bone_pose_position(_bone["Arm" + n], _rest["Arm" + n] + Vector3(0.028 * side, 0.014 + 0.003 * breath + shrug, 0.02 * swing * go))
 
-	var twist := deg_to_rad(_mix(CHEST_YAW)) * cos(wave - 0.15) * go * amp
+	var sway := deg_to_rad(_mix(CHEST_YAW)) * cos(wave - 0.15) * go * amp
 	var jolt := deg_to_rad(1.6) * cos(2.0 * TAU * (p - 0.12)) * go * minf(_pace + 0.4, 1.0)      # the torso gives a little as each foot lands
 	skel.set_bone_pose_position(_bone.Hips, _rest.Hips + Vector3((0.020 * cos(wave - 1.4) * go * (1.0 - _pace * 0.4) + 0.022 * shift), sink, 0.0))
-	_bend("Hips", tilt * 0.45, yaw, roll + bank * 0.5)
-	_bend("Spine", tilt * 0.30 + squat * 0.9 + 0.012 * breath, (twist - yaw) * 0.45, -roll * 0.7 + bank * 0.25)
-	_bend("Chest", tilt * 0.25 + squat * 0.6 + jolt + 0.014 * breath, (twist - yaw) * 0.55, -roll * 0.5 + bank * 0.25)
+	skel.position.y = lerpf(0.0, -0.80 - sink, lie)
+	_bend("Hips", lerpf(tilt * 0.45, -1.50 if on_back else 1.50, lie), yaw * (1.0 - lie), (roll + bank * 0.5) * (1.0 - lie))
+	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45, -roll * 0.7 + bank * 0.25)
+	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55, -roll * 0.5 + bank * 0.25)
 	var nod := dip * (0.16 if act in [DECKS, BOUNCE] else 0.07) * (1.0 if act < TALK else 0.0)
 	var gaze := 0.22 * sin(_t * 0.31) * sin(_t * 0.17) * idle
-	_bend("Neck", -tilt * 0.40 - squat * 0.5 - jolt * 0.5, -twist * 0.45 + gaze * 0.4, -bank * 0.35)
-	_bend("Head", nod - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath, -twist * 0.45 + gaze * 0.6 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
+	_bend("Neck", -tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4, -bank * 0.35)
+	_bend("Head", nod - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath - (aim_pitch * 0.35 * _aim) + (0.35 * lie if on_back else -0.2 * lie) + (0.35 * d if act == COWER else 0.0), -sway * 0.45 + gaze * 0.6 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
+	if gun:
+		var wrist := skel.transform * skel.get_bone_global_pose(_bone.HandR).origin
+		var elbow := skel.transform * skel.get_bone_global_pose(_bone.ForeArmR).origin
+		var along := elbow.direction_to(wrist)
+		var ahead := Basis(Vector3.UP, _turn) * Vector3(0.0, sin(aim_pitch + 0.10 * kick), cos(aim_pitch + 0.10 * kick))
+		var point := along.slerp(ahead, smoothstep(0.0, 1.0, _aim)).normalized() if along.dot(ahead) > -0.98 else ahead
+		var across := point.cross(Vector3.UP if absf(point.y) < 0.9 else Basis(Vector3.UP, _turn) * Vector3(0, 0, 1)).normalized()
+		gun.transform = Transform3D(Basis(point, across.cross(point), across), wrist + along * 0.085)

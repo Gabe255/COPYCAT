@@ -11,6 +11,13 @@ var post := Vector3.INF            # stall keepers and party guests stay here
 var guest := false                 # at the party: stays put, watches nobody's stall
 var facing := 0.0                  # which way the post looks
 var wallet := 0
+var crew := false                  # on his side: never scared, never robbed
+var hostile := false               # a guard who is after him
+var temp := false                  # stepped out of a car; goes home when nobody is looking
+var hp := 100.0
+var down := 0.0                    # knocked out: seconds until they get up again
+var fear := 0.0                    # seconds of running left
+var hands := 0.0                   # hands up
 var mood := CALM
 var alert := 0.0                   # 0 has not noticed, 1 is sure
 var body := Avatar.new()
@@ -33,6 +40,16 @@ var _glance := 0.0
 var _robbed := -1.0
 var _hush := 0.0
 var _blob := StreetLight.blob()
+var _habit := 0                    # what the body does when nothing is wrong
+var _shove := Vector3.ZERO
+var _tell := -1.0                  # about to call the police
+var _told := ""                    # on whom
+var _fled := false
+var _huddle := false
+var _leapt := 0.0
+var _aimed := 0.0
+var _fire_in := 1.0
+var _drag := 0.0
 var _seen_by_camera := VisibleOnScreenNotifier3D.new()
 
 
@@ -48,6 +65,7 @@ func _ready() -> void:
 	add_child(body)
 	body.set_process(false)
 	body.rotation.y = facing
+	_habit = body.act
 	_blob.position.y = 0.03
 	add_child(_blob)
 	_seen_by_camera.aabb = AABB(Vector3(-0.8, -0.1, -0.8), Vector3(1.6, 2.2, 1.6))
@@ -65,12 +83,18 @@ func look() -> String:
 	return body.who + body.skin
 
 
+func chest() -> Vector3:
+	return global_position + Vector3(0, 1.28, 0)
+
+
 ## Can this person see Miles right now? Eyes, not radar: distance, direction and walls all count, and crouching helps him.
-func sees(p: Player) -> bool:
+func sees(p: Player, reach := 0.0) -> bool:
+	if down > 0.0:
+		return false
 	var to := p.global_position - global_position
-	var far := (17.0 if cop else 11.0) * (0.55 if p.sneaking else 1.0)
+	var far := maxf((17.0 if cop or hostile else 11.0) * (0.55 if p.sneaking else 1.0), reach)
 	if mood == CHASE:
-		far = 26.0
+		far = 30.0
 	if to.length() > far or absf(to.y) > 5.0:
 		return false
 	var flat := Vector3(to.x, 0.0, to.z)
@@ -93,6 +117,37 @@ func _physics_process(dt: float) -> void:
 		says = ""
 	var p := game.player
 	var near := global_position.distance_to(p.global_position)
+	if down > 0.0:
+		down -= dt
+		if down <= 0.0:
+			_wake()
+		_walk(0.0, dt)
+		return
+	if _tell > 0.0 and hands <= 0.0:
+		_tell -= dt
+		if _tell <= 0.0:
+			say(["Police! POLICE!", "Yeah, 911? He's got a GUN!", "Somebody call the cops!"].pick_random(), 3.0)
+			game.accuse(_told, global_position, 2)
+	if _tick % 6 == get_index() % 6 and not p.car == null or _tick % 12 == 0:
+		_dodge()
+	_leapt -= dt
+	body.act = Avatar.HANDS if hands > 0.0 else Avatar.COWER if fear > 0.0 and _huddle else _habit
+	if hands > 0.0:
+		hands -= dt
+		_turn(p.global_position - global_position, dt)
+		if hands <= 0.0:
+			panic(p.global_position)
+		_walk(0.0, dt)
+		return
+	if fear > 0.0:
+		fear -= dt
+		if fear <= 0.0:
+			_goal = Vector3.INF
+			_way.clear()
+		elif _done() and not _huddle:
+			_run_from(p.global_position)
+		_walk(0.0 if _huddle else 4.9, dt)
+		return
 	if _tick % 3 == 0 and (near < 27.0 or mood != CALM):
 		_notice(p, near, dt * 3.0)
 	if _robbed > 0.0:
@@ -105,6 +160,13 @@ func _physics_process(dt: float) -> void:
 		pace = _police(p, near, dt)
 	elif post == Vector3.INF:
 		pace = _stroll(dt)
+	elif _fled:                                    # back to the stall, looking over their shoulder
+		if _goal != post:
+			_go(post)
+		if _done():
+			_fled = false
+			_goal = Vector3.INF
+		pace = 1.5
 	else:
 		_glance -= dt
 		if _glance <= 0.0:                        # looks out at the street most of the time, then fusses with the stall
@@ -126,8 +188,10 @@ func _notice(p: Player, near: float, dt: float) -> void:
 		alert = 0.0
 	elif t.stealing():
 		wrong = "steal"
-	elif cop and game.is_hot(t.look()) and not p.blended():
+	elif cop and game.known() and not p.blended():
 		wrong = "hot"
+	elif cop and p.gun.aiming and "officer" not in t.look():
+		wrong = "gun"
 	elif not cop and t.now > 0 and near < 5.0 and t.look() == look():
 		wrong = "double"
 	if wrong != "" and sees(p):
@@ -138,7 +202,7 @@ func _notice(p: Player, near: float, dt: float) -> void:
 				say(["Is that... ME?!", "Hold on. That's MY face.", "Mom only had ONE of me."].pick_random(), 3.0)
 			elif cop:
 				_chase(p)
-				game.accuse(t.look(), p.global_position)
+				game.accuse(t.look(), p.global_position, 2 if wrong == "gun" else 0)
 			else:
 				say(["HEY! Put that back!", "THIEF! Somebody!", "I SAW that!", "Yo! He's stealing!"].pick_random(), 3.0)
 				game.accuse(t.look(), p.global_position)
@@ -151,6 +215,103 @@ func _may_shout(wrong: String) -> bool:            # one shout at a time
 		return false
 	_hush = 9.0 if wrong == "double" else 4.0
 	return true
+
+
+## Something hit them: a rubber round, a car, a bad night.
+func struck(by: float, push: Vector3, p: Player = null) -> void:
+	if down > 0.0 or crew:
+		return
+	hp -= by
+	_shove = push
+	if hp <= 0.0:
+		down = 45.0 if cop or hostile else 26.0
+		body.down = true
+		body.aiming = false
+		body.on_back = push.dot(body.global_basis.z) < 0.0
+		collision_layer = 0
+		hands = 0.0
+		fear = 0.0
+		_tell = -1.0
+		alert = 0.0
+		mood = CALM
+		says = ""
+		if cop or hostile:
+			body.hold("")
+			game.drop_rounds(global_position + push.normalized() * 0.6)
+	elif cop and p:
+		_chase(p)
+	elif p:
+		panic(p.global_position)
+
+
+func _wake() -> void:
+	body.down = false
+	hp = 100.0
+	collision_layer = 2
+	stand_down()
+	_wait = 3.0
+	_habit = Avatar.STAND if not guest else _habit
+	say(["Ohh... what year is it?", "My head. My HAT. Where's my hat?", "I'm telling my mom.", "Did anybody get his face?"].pick_random(), 3.0)
+
+
+## Bang. Most people run; some just get very small.
+func panic(from: Vector3) -> void:
+	if cop or crew or hostile or down > 0.0 or hands > 0.0:
+		return
+	if fear <= 0.0:
+		_huddle = guest or randf() < 0.22
+		if randf() < 0.5:
+			say(["RUN!", "Oh no no no!", "He's got a GUN!", "I'm too pretty for this!", "Not tonight!"].pick_random(), 1.8)
+		if not _huddle:
+			_run_from(from)
+	fear = randf_range(7.0, 11.0)
+	_fled = post != Vector3.INF and not guest
+	alert = 0.0
+
+
+func _run_from(from: Vector3) -> void:
+	var best := Vector3.ZERO
+	var most := -999.0
+	for i in 5:
+		var s: Vector2 = SPOTS.pick_random()
+		var at := Vector3(s.x, 0.15, s.y)
+		var good := minf(at.distance_to(from), 60.0) - at.distance_to(global_position) * 0.6
+		if good > most:
+			most = good
+			best = at
+	_go(best)
+
+
+## Somebody is pointing something at them.
+func stick_up(p: Player) -> void:
+	if crew or cop or hostile or down > 0.0 or global_position.distance_to(p.global_position) > 11.0:
+		return
+	if hands <= 0.0:
+		say(["Whoa whoa WHOA!", "Take it! Take whatever!", "Okay! Okay! Hands are up!"].pick_random(), 2.2)
+		fear = 0.0
+		_told = p.thief.look()
+		_tell = randf_range(4.0, 7.0)
+	hands = 1.3
+
+
+## A car is coming, fast, right at them.
+func _dodge() -> void:
+	if _leapt > 0.0:
+		return
+	for c in game.traffic.cars:
+		if c.mode == Car.PARKED or c.mode == Car.TRAFFIC:
+			continue
+		var go := Vector3(c.velocity.x, 0, c.velocity.z)
+		var off := global_position - c.global_position
+		if go.length() < 5.0 or off.length() > 16.0 or absf(off.y) > 1.5:
+			continue
+		var way := go.normalized()
+		var side := off.dot(Vector3(-way.z, 0, way.x))
+		if off.dot(way) > 0.0 and off.dot(way) < go.length() * 0.75 and absf(side) < 1.8:
+			_leapt = 1.6
+			_shove = Vector3(-way.z, 0, way.x) * (5.4 if side > 0.0 else -5.4)
+			say(["WATCH IT!", "Are you CRAZY?!", "I'm WALKING here!", "Learn to drive!"].pick_random(), 1.8)
+			return
 
 
 func rob() -> int:
@@ -191,25 +352,68 @@ func stand_down() -> void:
 	mood = CALM
 	alert = 0.0
 	_hush = 0.0
+	body.aiming = false
+	if cop:
+		body.hold("")
 	_goal = Vector3.INF
 	_way.clear()
+
+
+## Weapons out: stands his ground, takes aim, and is not a very good shot at somebody who keeps moving.
+func _shoot(p: Player, near: float, dt: float) -> bool:
+	var ready := game.heat >= 3 and _lost < 0.4 and near < 26.0 and near > 2.6 and fposmod(_tick / 60.0 + get_index() * 0.7, 4.4) < 2.7
+	if ready and body.gun == null:
+		body.hold("pistol")
+	body.aiming = ready
+	if not ready:
+		_aimed = 0.0
+		return false
+	var at := p.global_position + Vector3(0, 1.0 if p.car or p.sneaking else 1.25, 0)
+	_turn(at - global_position, dt * 1.6)
+	body.aim_pitch = atan2(at.y - chest().y - 0.1, Vector2(at.x - global_position.x, at.z - global_position.z).length())
+	_aimed += dt
+	if _aimed > 0.75 and _aimed > _fire_in:
+		_fire_in = _aimed + randf_range(0.65, 1.15)
+		body.kick = 1.0
+		Sound.play("shot", clampf(-8.0 - near * 0.25, -18.0, -8.0), randf_range(0.86, 0.95))
+		var good := clampf(0.62 - near * 0.012 - Vector2(p.velocity.x, p.velocity.z).length() * 0.055, 0.08, 0.6)
+		var hit := randf() < good
+		var end := at if hit else at + Vector3(randf_range(-0.9, 0.9), randf_range(-0.3, 0.9), randf_range(-0.9, 0.9))
+		if not hit:
+			end += body.muzzle().direction_to(end) * 9.0
+		Fx.shot(game, body.muzzle(), end, Color(1.0, 0.72, 0.34))
+		if hit and p.car:
+			p.car.hurt(6.0)
+			Fx.sparks(game, end, Color(1.0, 0.75, 0.4), 8)
+			if randf() < 0.3:
+				p.hurt(7.0)
+		elif hit:
+			p.hurt(8.0 + 1.5 * game.heat, body.muzzle().direction_to(end) * 0.8)
+	if _aimed < 0.1:
+		_fire_in = randf_range(0.8, 1.2)
+	return true
 
 
 func _police(p: Player, near: float, dt: float) -> float:
 	match mood:
 		CHASE:
-			if game.is_hot(p.thief.look()) and sees(p):
+			if game.known() and sees(p):
 				_lost = 0.0
 				game.in_sight()
 			else:
 				_lost += dt
 			if _lost < 1.3:                           # he can guess where a man went for a second or so
 				last_seen = p.global_position
+			else:
+				last_seen = game.last_known             # it goes out over the radio
+			if _shoot(p, near, dt):
+				return 0.0
 			_plan -= dt
 			if _plan <= 0.0:
 				_plan = 0.25
 				_go(last_seen)
-			_hold = _hold + dt if near < 1.15 and _lost < 0.3 else 0.0
+			var grab := near < 1.15 or p.car and near < 2.7 and absf(p.car.speed()) < 2.5
+			_hold = _hold + dt * (0.25 if p.car else 1.0) if grab and _lost < 0.3 else 0.0
 			if _hold > 0.22:
 				_hold = 0.0
 				body.reach = 1.0
@@ -275,6 +479,12 @@ func _walk(pace: float, dt: float) -> void:
 	var want := to.normalized() * pace if _at < _way.size() else Vector3.ZERO
 	_vel = _vel.move_toward(want, 12.0 * dt)
 	var moved := _vel * dt
+	if _shove.length_squared() > 0.05:
+		var stop := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.6, 0), global_position + Vector3(0, 0.6, 0) + _shove * dt + _shove.normalized() * 0.4, 1)
+		if get_world_3d().direct_space_state.intersect_ray(stop):
+			_shove = Vector3.ZERO
+		moved += _shove * dt
+		_shove = _shove.move_toward(Vector3.ZERO, 9.0 * dt)
 	if pace > 0.0 and _tick % 2 == 0:                    # keep out of each other's way
 		for o in game.people:
 			var off := global_position - o.global_position

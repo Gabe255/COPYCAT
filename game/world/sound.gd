@@ -6,6 +6,13 @@ static var _calm: AudioStreamPlayer
 static var _hunt: AudioStreamPlayer
 static var _party: AudioStreamPlayer
 static var _crowd: AudioStreamPlayer
+static var _drive: AudioStreamPlayer
+static var _heist: AudioStreamPlayer
+static var _engine: AudioStreamPlayer
+static var _skid: AudioStreamPlayer
+static var _siren: AudioStreamPlayer
+static var _train: AudioStreamPlayer
+static var quiet := 0.0           # 1 while he is somewhere he should not be: the tiptoe music
 static var beat := 0.0            # beats since the night began; everything that dances reads this
 static var _roof := 1.0
 static var _spare: Array[AudioStreamPlayer] = []
@@ -15,16 +22,22 @@ static var _all := {}             # loaded up front, so nothing stutters the fir
 static func ready(on: Node) -> void:
 	_on = on
 	_spare.clear()
-	for i in 8:
+	for i in 14:
 		var p := AudioStreamPlayer.new()
 		on.add_child(p)
 		_spare.append(p)
-	for named: String in ["step", "take", "cash", "shift", "whistle", "caught", "clear"]:
+	for named: String in ["step", "take", "cash", "shift", "whistle", "caught", "clear", "horn", "crash", "dead", "shot", "boom", "zap", "empty", "reload", "thud", "door", "glass", "sticker", "win", "tick", "panic"]:
 		_all[named] = load("res://assets/sound/%s.ogg" % named)
 	_calm = _loop("night", -13.0)
 	_hunt = _loop("chase", -60.0)
 	_party = _loop("party", -60.0)
 	_crowd = _loop("crowd", -60.0)
+	_drive = _loop("drive", -60.0)
+	_heist = _loop("heist", -60.0)
+	_engine = _loop("engine", -60.0)
+	_skid = _loop("skid", -60.0)
+	_siren = _loop("siren", -60.0)
+	_train = _loop("train", -60.0)
 	beat = 0.0
 
 
@@ -49,12 +62,26 @@ static func play(named: String, db := -6.0, pitch := 1.0) -> void:
 
 
 ## Fades between the loops; they share a tempo, so the drums come in on the beat. roof: how close he is to the party.
-static func mix(on: bool, roof: float, dt: float) -> void:
+static func mix(on: bool, roof: float, car: Car, siren: float, train: float, dt: float) -> void:
 	beat += dt * 1.6
 	if _party.playing:
 		beat += wrapf(_party.get_playback_position() * 1.6 - beat, -16.0, 16.0) * 0.05
 	_roof = lerpf(_roof, roof, 0.05)
 	_party.volume_db = lerpf(-46.0, -7.0, sqrt(_roof)) - (7.0 if on else 0.0)
 	_crowd.volume_db = lerpf(-60.0, -15.0, sqrt(_roof))
-	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-26.0 if on else -13.0, -50.0, _roof), 0.04)
+	var wheel := car != null and not on
+	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-60.0 if wheel or quiet > 0.5 else -26.0 if on else -13.0, -50.0, _roof), 0.04)
+	_drive.volume_db = lerpf(_drive.volume_db, -14.0 if wheel else -60.0, 0.06)
+	_heist.volume_db = lerpf(_heist.volume_db, -11.0 if quiet > 0.5 and not on and not car else -60.0, 0.05)
+	_siren.volume_db = lerpf(_siren.volume_db, -14.0 - siren * 0.22 if siren < 130.0 else -60.0, 0.1)
+	_train.volume_db = lerpf(_train.volume_db, -13.0 - train * 0.35 if train < 120.0 else -60.0, 0.1)
+	if car and car.fit > 0.0:
+		var go := absf(car.speed())
+		var gear := fposmod(go / 7.5, 1.0) if go < 30.0 else 1.0                     # it changes up and starts again
+		_engine.pitch_scale = lerpf(_engine.pitch_scale, 0.85 + 0.85 * gear + 0.012 * go + 0.25 * maxf(car.gas, 0.0), 0.12)
+		_engine.volume_db = lerpf(_engine.volume_db, -19.0 + 5.0 * absf(car.gas), 0.15)
+		_skid.volume_db = lerpf(_skid.volume_db, lerpf(-46.0, -15.0, car.slip) if go > 4.0 else -60.0, 0.25)
+	else:
+		_engine.volume_db = lerpf(_engine.volume_db, -60.0, 0.12)
+		_skid.volume_db = lerpf(_skid.volume_db, -60.0, 0.2)
 	_hunt.volume_db = lerpf(_hunt.volume_db, -11.0 if on else -60.0, 0.08 if on else 0.012)

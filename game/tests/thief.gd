@@ -9,6 +9,7 @@ var fails := 0
 func _ready() -> void:
 	seed(4)
 	Game.intro = false
+	Game.alive = false
 	game = load("res://world/game.tscn").instantiate()
 	add_child(game)
 	p = game.player

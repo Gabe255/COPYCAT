@@ -89,7 +89,68 @@ def cash(): x = seq((79, 84, 88, 91), .075, .5); x[:3000] += snare()[:3000] * .3
 def caught(): x = seq((57, 56, 52, 45), .17, .8, .4); x[:len(kick())] += kick() * .8; return x
 
 
-SOUNDS = dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
+saw = lambda f, t: 2 * ((f * t) % 1) - 1
+noise = lambda s: rng.normal(size=int(SR * s))
+
+
+def looped(x, over=.12):              # blend the end into the start so it can go round for ever
+    n = int(SR * over); k = np.linspace(0, 1, n); y = x[:-n].copy(); y[:n] = x[:n] * np.sqrt(k) + x[-n:] * np.sqrt(1 - k); return y
+
+
+def engine():                          # idling; the game raises the pitch as it revs
+    t = T(1.0); f = 44; fire = sum(np.sin(2 * np.pi * f * k * t + k * k) / k ** .8 for k in range(1, 15)); lope = 1 + .16 * np.sin(2 * np.pi * f / 4 * t) + .08 * np.sin(2 * np.pi * f / 2 * t + 1)
+    return np.tanh(flt(fire * lope, 1500) * .8) + .05 * np.tile(flt(noise(1.0), (200, 1800), "band"), 1)
+
+
+def skid(): x = noise(1.4); t = T(1.4); return looped((flt(x, (820, 1250), "band", 3) * 1.6 + flt(x, (1500, 2300), "band", 2) * .7) * (1 + .3 * np.sin(2 * np.pi * 21 * t)), .3)
+def siren(): t = T(4.0); f = 760 + 420 * np.sin(2 * np.pi * t / 4.0 - np.pi / 2) ; ph = np.cumsum(f) / SR; return flt(np.tanh((np.sin(2 * np.pi * ph) + .4 * np.sin(4 * np.pi * ph)) * 1.8), 3200)
+def rain(): x = noise(4.4); return looped(flt(x, (900, 7000), "band", 1) * .5 + flt(noise(4.4), 420) * .5, .4)
+def horn(): t = T(.55); return flt(sum(np.tanh(2 * np.sin(2 * np.pi * f * t)) for f in (392, 494)), 3400) * np.minimum(np.minimum(t * 60, (.55 - t) * 25), 1)
+def crash(): t = T(.9); return flt(noise(.9), 2600) * np.exp(-t * 9) * 1.6 + np.sin(2 * np.pi * 62 * t) * np.exp(-t * 12) * 1.4 + sum(np.sin(2 * np.pi * f * t) * np.exp(-t * (7 + f / 300)) * .16 for f in (410, 673, 1130, 1790)) + flt(noise(.9), 5000, "high") * np.exp(-((t - .16) / .09) ** 2) * .35
+def dead(): t = T(1.6); return flt(noise(1.6), (200, 2600), "band") * np.exp(-t * 2.2) * (.6 + .4 * np.sin(2 * np.pi * 13 * t)) + saw(60 * np.exp(-t * 1.6), t) * np.exp(-t * 2.4) * .4
+
+
+def shot(): t = T(.75); return flt(noise(.75), 6500) * np.exp(-t * 34) * 2.2 + np.sin(2 * np.pi * (150 * np.exp(-t * 22) + 52) * t) * np.exp(-t * 15) * 1.6 + flt(noise(.75), 900) * np.exp(-t * 7) * .5
+def boom(): t = T(1.1); return flt(noise(1.1), 4200) * np.exp(-t * 19) * 2.4 + np.sin(2 * np.pi * (120 * np.exp(-t * 16) + 40) * t) * np.exp(-t * 8) * 2.0 + flt(noise(1.1), 700) * np.exp(-t * 4.5) * .7 + np.concatenate([np.zeros(int(SR * .5)), flt(noise(.6), (1200, 3800), "band") * (np.exp(-T(.6) * 60) + .8 * np.exp(-np.abs(T(.6) - .16) * 80))])[:len(t)] * .5
+def zap(): t = T(.5); return (np.sign(np.sin(2 * np.pi * 62 * t)) * flt(noise(.5), (1500, 8000), "band") * .9 + np.sin(2 * np.pi * (1900 - 2600 * t) * t) * .3) * np.exp(-t * 6)
+def empty(): t = T(.09); return flt(noise(.09), (1800, 6000), "band") * np.exp(-t * 90)
+def reload(): x = np.zeros(int(SR * .5)); [x.__setitem__(slice(int(a * SR), int(a * SR) + int(.09 * SR)), empty()[:int(.09 * SR)] * g) for a, g in ((0, .7), (.17, 1), (.24, .6), (.4, .9))]; return x
+def thud(): t = T(.3); return np.sin(2 * np.pi * (110 * np.exp(-t * 14) + 45) * t) * np.exp(-t * 14) * 1.3 + flt(noise(.3), 1300) * np.exp(-t * 28)
+def door(): t = T(.32); return flt(noise(.32), 900) * np.exp(-t * 26) * 1.5 + np.sin(2 * np.pi * 78 * t) * np.exp(-t * 20) + flt(noise(.32), (1500, 4000), "band") * np.exp(-np.abs(t - .05) * 70) * .5
+def glass(): t = T(.9); return sum(np.sin(2 * np.pi * f * t) * np.exp(-np.maximum(t - d, 0) * r) * (t > d) for f, d, r in zip(rng.uniform(2200, 7800, 22), rng.uniform(0, .35, 22), rng.uniform(9, 30, 22))) * .3 + flt(noise(.9), 3500, "high") * np.exp(-t * 16)
+def alarm(): t = T(2.5); return looped(np.sign(np.sin(2 * np.pi * np.where((t * 4) % 2 < 1, 880, 1175) * t)) * .5 + .5 * np.sin(2 * np.pi * 587 * t), .02)
+def sticker(): return seq((88, 91, 95), .06, .35)
+def win(): x = seq((60, 64, 67, 72, 76, 79), .09, 1.6, .35); x[:len(kick())] += kick() * .8; return x
+def tick(): t = T(.07); return np.sin(2 * np.pi * 1250 * t) * np.exp(-t * 60)
+def train(): t = T(2.5); x = flt(noise(2.5), 340) * 1.2; [x.__setitem__(slice(int(a * SR), int(a * SR) + len(thud())), x[int(a * SR):int(a * SR) + len(thud())] + thud() * .9) for a in (.1, .28, 1.35, 1.53)]; return looped(x, .1)
+def panic():                           # a street full of people drawing breath and running
+    t = T(1.3); x = np.zeros(len(t))
+    for k in range(11): f = rng.uniform(330, 760) * (1 + .25 * np.sin(np.pi * np.clip((t - .1) / 1.0, 0, 1))); ph = np.cumsum(f) / SR + rng.random(); x += np.roll(np.tanh(2 * np.sin(2 * np.pi * ph)), int(rng.uniform(0, .25) * SR)) * np.minimum(t * 12, 1) * np.exp(-np.maximum(t - .5, 0) * 4)
+    return flt(x, (700, 3200), "band") + .5 * flt(x, (900, 1500), "band")
+
+
+def drive():                           # windows down, nowhere to be
+    p = []; lead = {0: 76, 1.5: 79, 2.5: 81, 3: 79}; lick = {0: 83, .75: 84, 1.5: 81, 2.75: 79}
+    for b, (root, ch) in enumerate(CHORDS):
+        o = b * 4; p += [(o + k, kick(), .66) for k in (0, 1.75, 2.5)] + [(o + k, snare(), .30) for k in (1, 3)] + [(o + k, clap(), .22) for k in (1, 3)] + [(o + k * .25 + (.03 if k % 2 else 0), hat(.02 if k % 4 != 2 else .08), .07) for k in range(16)]
+        for k, n in ((0, 0), (.75, 0), (1.25, 12), (1.75, 0), (2.5, 7), (3.25, 10), (3.5, 12)): p.append((o + k, bass(root + n, BEAT * .42, .9), .30))
+        for k in (.5, 1.5, 2.5, 3.5): p += [(o + k, keys(m, BEAT * .3, 2.4), .075) for m in ch]
+        for m in ch: t = T(BEAT * 4.2); p.append((o, flt(sum(saw(hz(m) * d, t) for d in (.994, 1, 1.006)), 1500) * np.minimum(t * 2, 1) * np.minimum((BEAT * 4.2 - t) * 6, 1), .020))
+        for k, m in (lead if b % 2 == 0 else lick).items(): t = T(BEAT * .7); p.append((o + k, flt(np.sign(np.sin(2 * np.pi * hz(m) * (t + .0006 * np.sin(2 * np.pi * 5.5 * t)))), 2600) * env(t, .01, .28), .050))
+    return np.tanh(flt(song(p), 10500) * 1.1)
+
+
+def heist():                           # tiptoe: plucked strings, a clock, and a bass that knows something
+    p = []
+    for b, (root, ch) in enumerate(CHORDS):
+        o = b * 4; p += [(o + k, bass(root + n, BEAT * .5, .3), .26) for k, n in ((0, 0), (1.5, 7), (2, 12), (3, 10), (3.5, 8))] + [(o + k * .5, tick(), .05 if k % 2 else .09) for k in range(8)] + [(o + 3, snare(), .07), (o, kick(), .26), (o + 2, kick(), .18)]
+        for k, i in ((.5, 0), (1, 2), (1.25, 1), (2.5, 3), (2.75, 2), (3.5, 0)): t = T(.4); f = hz(ch[i] + 12); p.append((o + k, (np.sin(2 * np.pi * f * t) + .5 * np.sin(4 * np.pi * f * t) + .25 * np.sin(6 * np.pi * f * t)) * np.exp(-t * 15), .11))
+        if b % 4 == 3: p += [(o + 2 + k * .25, keys(83 + k, BEAT * .3, 1.5), .05) for k in range(8)]
+    return flt(song(p), 7500)
+
+
+LOUD = dict(drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
+SOUNDS = LOUD | dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
 for name, f in SOUNDS.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
     x = f(); x = x / np.abs(x).max() * .85
