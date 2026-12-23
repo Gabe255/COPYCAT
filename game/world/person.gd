@@ -84,6 +84,7 @@ func say(line: String, secs := 2.4) -> void:
 	says = line
 	said = 0.0
 	_say_for = secs
+	body.chat = secs * 0.8
 
 
 func law() -> bool:
@@ -541,6 +542,8 @@ func _walk(pace: float, dt: float) -> void:
 
 func _process(dt: float) -> void:                       # far away or off screen, the body moves less often
 	_late += dt
+	var him := game.player.body
+	body.watch = him.head() if him.visible and him.global_position.distance_to(global_position) < (12.0 if mood != CALM or hands > 0.0 else 3.2) else Vector3.INF
 	var far := global_position.distance_squared_to(game.player.cam.global_position)
 	if not _seen_by_camera.is_on_screen() or (_tick + get_index()) % (3 if far > (110.0 if guest else 700.0) else 2 if guest and far > 25.0 else 1) != 0:
 		_late = minf(_late, 0.2)

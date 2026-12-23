@@ -154,6 +154,7 @@ func _process(dt: float) -> void:
 	_fast = lerpf(_fast, fast, 1.0 - exp(-3.0 * dt))
 	_time += dt
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	body.watch = body.head() + turn * Vector3(0, 0, -20.0) if not game.scene else Vector3.INF      # he looks where you look
 	_low = lerpf(_low, 0.42 if sneaking else 0.0, 1.0 - exp(-7.0 * dt))
 	_sights = lerpf(_sights, 1.0 if gun.aiming else 0.0, 1.0 - exp(-13.0 * dt))
 	var head := _follow + Vector3(0.0, 1.50 - 0.10 * _fast - _low, 0.0)

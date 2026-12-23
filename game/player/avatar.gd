@@ -64,6 +64,19 @@ var _aim := 0.0
 var _down := 0.0
 var _turn := 0.0
 var _low := 0.0
+static var speaker: Avatar       # whoever is talking in a scene; everyone near turns to them
+static var spoke: Avatar         # and who it was before
+var watch := Vector3.INF         # what his eyes are on
+var chat := 0.0                  # seconds of talking left
+var _look := Vector2.ZERO
+var _saw := Vector2.ZERO
+var _glance_in := 1.0
+var _blink := randf() * 4.0
+var _jaw := 0.0
+var _hair := Vector3.ZERO
+var _hair_v := Vector3.ZERO
+var _head_was := Vector3.INF
+var _part := {}
 var _mats: Array[ShaderMaterial] = []
 var _bone := {}
 var _rest := {}
@@ -83,6 +96,7 @@ const CUP_AT := Vector3(-0.09, -0.06, 0.05)
 func _ready() -> void:
 	wear(who, skin)
 	_dance = 0.0 if act == STAND else 1.0
+	add_to_group("avatars")
 
 
 ## Become this body, in the middle of whatever he was doing.
@@ -92,6 +106,8 @@ func wear(new_who: String, new_skin: String) -> void:
 	for old in get_children():
 		old.queue_free()
 	_mats.clear()
+	_part.clear()
+	_head_was = Vector3.INF
 	fresh = true
 	gun = null
 	scale = Vector3.ONE * {"jade/jade": 0.92, "crew/lex": 0.92, "crew/elena": 0.95, "people/lady": 0.93, "people/sun": 0.93}.get(who, 1.0)
@@ -133,7 +149,11 @@ func dress(mesh: MeshInstance3D) -> void:
 		m.shader = load("res://player/toon.gdshader")
 		m.set_shader_parameter("tex", load({"body": "res://assets/%s%s.png" % [who, skin], "hair": "res://assets/%s_loc.png" % who, "eye": "res://assets/miles/miles_eye.png"}.get(kind, "res://assets/westbrook/plain.png")))
 		m.set_shader_parameter("gloss", {"metal": 0.55}.get(kind, 0.0))
+		if kind == "eye":
+			m.set_shader_parameter("eye", 1.0)
+			m.set_shader_parameter("skin", load("res://assets/%s%s.png" % [who, skin]))
 		mesh.set_surface_override_material(i, m)
+		_part[kind] = m
 		_mats.append(m)
 	mesh.layers = layer
 
@@ -243,7 +263,61 @@ func _process(dt: float) -> void:
 	stride_phase = fposmod(stride_phase + speed * dt / stride * (-1.0 if backward else 1.0), 1.0)
 	if grounded and _go > 0.5 and int(before * 2.0) != int(stride_phase * 2.0):
 		steps += 1
+	_notice(dt)
 	pose(amp)
+	_live(dt)
+
+
+func head() -> Vector3:
+	return global_position + Vector3(0, 1.68 * scale.y, 0)
+
+
+## Where the head turns: to the one who is talking, to whatever the owner points out, or nowhere.
+func _notice(dt: float) -> void:
+	var at := watch
+	if is_instance_valid(speaker) and speaker.chat > 0.0 and speaker.head().distance_to(head()) < 7.0:
+		at = speaker.head() if speaker != self else spoke.head() if is_instance_valid(spoke) and spoke != self else watch
+	var aim := Vector2.ZERO
+	if at != Vector3.INF and _down == 0.0 and act != COWER:
+		var to := global_basis.inverse() * (at - head())
+		aim = Vector2(wrapf(atan2(to.x, to.z) - _turn, -PI, PI), atan2(to.y, Vector2(to.x, to.z).length()))
+		aim = Vector2.ZERO if absf(aim.x) > 1.9 else Vector2(clampf(aim.x, -1.05, 1.05), clampf(aim.y, -0.5, 0.5)) * (1.0 - 0.4 * minf(_pace, 1.0))
+	_look = _look.lerp(aim, 1.0 - exp(-5.5 * dt))
+	_glance_in -= dt
+	if _glance_in < 0.0:                             # eyes never rest
+		_glance_in = randf_range(0.4, 2.6)
+		_saw = Vector2(randf_range(-0.05, 0.05), randf_range(-0.025, 0.025)) if randf() < 0.75 else Vector2(randf_range(-0.12, 0.12), 0.0)
+		if absf(_saw.x) > 0.08:
+			_blink = minf(_blink, 0.13)
+	var ahead := aim - _look                         # and they get there before the head does
+	if _part.has("eye"):
+		_part.eye.set_shader_parameter("gaze", -Vector2(clampf(_saw.x + ahead.x * 0.30, -0.15, 0.15), -clampf(_saw.y + ahead.y * 0.2, -0.08, 0.08)))
+
+
+## The small things: lids, lips and hair.
+func _live(dt: float) -> void:
+	chat = maxf(chat - dt, 0.0)
+	_blink -= dt
+	if _blink < 0.0:
+		_blink = randf_range(1.8, 5.5) if randf() < 0.85 else 0.30
+	var shut := 1.0 if down else smoothstep(0.0, 0.05, _blink) * (1.0 - smoothstep(0.08, 0.15, _blink))
+	if _part.has("eye"):
+		_part.eye.set_shader_parameter("lid", shut)
+	var word := (0.25 + 0.75 * absf(sin(_t * 10.7))) * clampf(0.62 + 0.55 * sin(_t * 3.9) + 0.2 * sin(_t * 17.0), 0.0, 1.0) if chat > 0.0 else 0.0
+	_jaw = lerpf(_jaw, word, 1.0 - exp(-26.0 * dt))
+	var skull := skel.get_bone_global_pose(_bone.Head)
+	_part.body.set_shader_parameter("loose", (skull.basis.y * -1.0 - skull.basis.z * 0.25) * _jaw * 0.0095)
+	if _part.has("hair") and dt > 0.0:
+		var at := skel.global_transform * (skull * Vector3(0, 0.04, -0.05))
+		if _head_was == Vector3.INF or at.distance_to(_head_was) > 1.0:
+			_head_was = at
+		var moved := at - _head_was
+		_head_was = at
+		var h := minf(dt, 0.033)                     # a soft spring hanging off the head
+		_hair_v += (moved / dt * Vector3(-0.18, -0.5, -0.18) - _hair * 26.0) * h * 6.0
+		_hair_v *= exp(-11.0 * h)
+		_hair = (_hair + _hair_v * h).limit_length(0.05)
+		_part.hair.set_shader_parameter("loose", global_basis.inverse() * _hair)
 
 
 func pose(amp: float) -> void:
@@ -373,8 +447,8 @@ func pose(amp: float) -> void:
 	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55, -roll * 0.5 + bank * 0.25)
 	var nod := dip * (0.16 if act in [DECKS, BOUNCE] else 0.07) * (1.0 if act < TALK else 0.0)
 	var gaze := 0.22 * sin(_t * 0.31) * sin(_t * 0.17) * idle
-	_bend("Neck", -tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4, -bank * 0.35)
-	_bend("Head", nod - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath - (aim_pitch * 0.35 * _aim) + (0.35 * lie if on_back else -0.2 * lie) + (0.35 * d if act == COWER else 0.0), -sway * 0.45 + gaze * 0.6 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
+	_bend("Neck", -_look.y * 0.35 - tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4 + _look.x * 0.40, -bank * 0.35)
+	_bend("Head", nod - _look.y * 0.65 - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath - (aim_pitch * 0.35 * _aim) + (0.35 * lie if on_back else -0.2 * lie) + (0.35 * d if act == COWER else 0.0), -sway * 0.45 + gaze * 0.6 + _look.x * 0.60 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
 	if gun:
 		var wrist := skel.transform * skel.get_bone_global_pose(_bone.HandR).origin
 		var elbow := skel.transform * skel.get_bone_global_pose(_bone.ForeArmR).origin

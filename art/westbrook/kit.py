@@ -138,6 +138,7 @@ class Kit:
         for a in (0.0, width - .5): self.box("concrete", o + hu * (a + .25) - n * .05, (.5, .5, h), yaw, np.asarray(frame) * 1.1)
         self.quad("plain", o + hu * .5 + Z * top, hu * (width - 1), Z * (h - top), col=np.asarray(frame) * .8)
         spans = [(.5, dx), (dx + dw, width - .5)] if doors else [(.5, width - .5)]
+        view = dict(pizza=7, barber=6, surf=5, kicks=5, gelato=4, bodega=0, conch=7, noodle=7, diner=7, pawn=3).get(name, view)      # nobody sells pizza in a library
         see, x, y, w, hh = ("lobby", 0, 0, 2048, 2048) if view == "lobby" else ("rooms", 0, view, 1, 1)
         for a, b in spans:
             self.box("wood", o + hu * (a + b) / 2 - n * .12, (b - a, .24, .55), yaw, np.asarray(frame) * 1.25)

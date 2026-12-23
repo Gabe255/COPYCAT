@@ -136,6 +136,8 @@ func hush() -> void:
 	skip = false
 	_talk_for = 0.0
 	_voice.stop()
+	if is_instance_valid(Avatar.speaker):
+		Avatar.speaker.chat = 0.0
 
 
 ## White, then the picture again.
@@ -157,6 +159,17 @@ func quiet() -> bool:
 	return _talk_for <= 0.0 and _queue.is_empty()
 
 
+## Give the line to the body that is saying it, if that one is standing here and not just on the radio.
+func _mouth(secs: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	for a: Avatar in get_tree().get_nodes_in_group("avatars"):
+		if a.is_visible_in_tree() and (a.layer == 3 if _who == "miles" else a.layer != 3 and _who == ("margot" if a.who + a.skin == "people/blazer_4" else a.who.get_file())) and a.global_position.distance_to(cam.global_position) < 14.0:
+			if Avatar.speaker != a:
+				Avatar.spoke = Avatar.speaker
+			Avatar.speaker = a
+			a.chat = secs
+
+
 func _start(id: String, story: bool) -> void:
 	_who = Lines.ALL[id][0]
 	_mood = Lines.ALL[id][2]
@@ -170,6 +183,7 @@ func _start(id: String, story: bool) -> void:
 		_voice.play()
 	_talk_for = secs + (0.45 if story else 1.1)
 	_pace = line.length() / secs * 1.1
+	_mouth(secs)
 	var bits := line.split("*")
 	_line.text = ""
 	for i in bits.size():
