@@ -1,6 +1,18 @@
 /* Local version checks only. Never reload a running game automatically. */
 (() => {
   "use strict";
+  // Keep iPad browser pinch/scroll gestures from taking over the game canvas.
+  const canvas = document.querySelector("canvas");
+  if (canvas) {
+    canvas.style.touchAction = "none";
+    canvas.style.userSelect = "none";
+    canvas.style.webkitUserSelect = "none";
+    for (const type of ["touchstart", "touchmove", "gesturestart", "gesturechange"]) {
+      canvas.addEventListener(type, event => {
+        if (event.cancelable) event.preventDefault();
+      }, {passive:false});
+    }
+  }
   const running = document.querySelector('meta[name="copycat-version"]')?.content;
   if (!running) return;
   let notified = false;
