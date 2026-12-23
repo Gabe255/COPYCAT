@@ -18,6 +18,7 @@ var hold := 0.0
 var torn := 0.0                   # how far through a change of face
 var _to := -1
 var _worn := true
+var _first := false             # never been this person before
 var _reach := 0.0
 
 
@@ -64,7 +65,7 @@ func _physics_process(dt: float) -> void:
 	if now > 0:
 		stamina = maxf(stamina - WEAR * dt, 0.0)
 		if stamina <= 0.0 and _to < 0:
-			game.kai("That's all you got. You're you again, move!")
+			game.kai("spent")
 			become(0, true)
 	else:
 		stamina = minf(stamina + REST * dt, 100.0)
@@ -81,7 +82,7 @@ func _find() -> void:
 			best = at.distance_to(l.node.global_position)
 			target = {"kind": "loot", "verb": "TAKE", "name": l.name, "worth": l.worth, "node": l.node, "secs": l.secs, "it": l}
 	if target.is_empty() and not bag.is_empty() and at.distance_to(game.drop.global_position) < 2.3:
-		target = {"kind": "drop", "verb": "CASH IN", "name": "the bag", "worth": worth(), "node": game.drop, "secs": 0.7}
+		target = {"kind": "drop", "verb": "CASH IN", "name": "at Dre's", "worth": worth(), "node": game.drop, "secs": 0.7}
 	best = 1.45
 	for q in game.people:
 		var d := at.distance_to(q.global_position)
@@ -99,7 +100,7 @@ func _do(what: Dictionary) -> void:
 		"loot":
 			game.take(what.it)
 			bag.append({"name": what.name, "worth": what.worth})
-			game.note("+$%d  %s" % [what.worth, what.name], "gold")
+			game.note("+$%d" % what.worth, "gold", what.name)
 			Sound.play("take")
 		"pocket":
 			var q: Person = what.node
@@ -110,7 +111,7 @@ func _do(what: Dictionary) -> void:
 				return
 			var w := q.rob()
 			bag.append({"name": "Wallet", "worth": w})
-			game.note("+$%d  %s's wallet" % [w, q.face_name], "gold")
+			game.note("+$%d" % w, "gold", "%s's wallet" % q.face_name)
 			Sound.play("take")
 		"drop":
 			game.cash_in(worth())
@@ -137,7 +138,7 @@ func copy(q: Person) -> void:
 			now -= 1 if oldest < now else 0
 		faces.append({"look": q.look(), "who": q.body.who, "skin": q.body.skin, "name": q.face_name})
 		n = faces.size() - 1
-		game.note("Copied %s" % q.face_name, "face")
+		_first = true
 		if q.alert < 0.3:
 			q.say(["Ow! Static.", "Huh? Do I know you?", "Personal space, man.", "...Weird. Got chills."].pick_random() if not q.cop else ["Hands off the uniform.", "Did you just POKE me?"].pick_random())
 	become(n)
@@ -178,7 +179,8 @@ func _process(dt: float) -> void:
 			var old := look()
 			now = _to
 			player.body.wear(faces[now].who, faces[now].skin)
-			game.changed_face(old, seen)
+			game.changed_face(old, seen, _first)
+			_first = false
 		if torn >= 1.0:
 			torn = 0.0
 			_to = -1

@@ -1,4 +1,4 @@
-"""Every sound in the game, made from scratch. Usage: sound.py <output folder>"""
+"""Every sound in the game, made from scratch. Usage: sound.py <output folder> [only these...]"""
 import subprocess, sys
 import numpy as np
 from scipy.signal import butter, sosfilt
@@ -53,6 +53,27 @@ def chase():
     return flt(song(p), 9000)
 
 
+clap = lambda: sum(np.concatenate([np.zeros(int(SR * d)), flt(rng.normal(size=int(SR * .22)), (900, 4200), "band") * np.exp(-T(.22) * (60 if d < .02 else 16)), np.zeros(int(SR * (.03 - d)))])[:int(SR * .22)] for d in (0, .011, .022))
+
+
+def hey():                             # a whole roof shouting one syllable
+    t = T(.42); x = np.zeros(len(t))
+    for k in range(14): f = rng.uniform(140, 330) * (1 + .10 * np.sin(np.pi * t / .42) - .22 * t); ph = np.cumsum(f) / SR + rng.random(); x += np.roll(2 * (ph % 1) - 1, int(rng.uniform(0, .035) * SR))
+    return (flt(x, (420, 780), "band") + .7 * flt(x, (1700, 2500), "band") + .1 * flt(rng.normal(size=len(t)), (2000, 6000), "band")) * np.minimum(t * 40, 1) * np.exp(-np.maximum(t - .16, 0) * 11) * .3
+
+
+def party():
+    p = []; riff = (0, 0, 12, 0, 7, 0, 10, 12)
+    for b, (root, ch) in enumerate(CHORDS):
+        o = b * 4; p += [(o + k, kick(), .74) for k in range(4)] + [(o + 3.5, kick(), .36)] * (b % 2) + [(o + k, clap(), .50) for k in (1, 3)] + [(o + k + .5, hat(.075), .11) for k in range(4)] + [(o + k * .25, hat(.018), .05) for k in range(16)]
+        p += [(o + k * .5 + (0 if k % 2 else .02), bass(root + riff[(k + b) % 8] % 13, BEAT * .40, .7), .27) for k in range(8) if k != 6]
+        for k in (.5, 1.25, 2.5, 3.25): p += [(o + k, keys(m, BEAT * .26, 3.0), .085) for m in ch]
+        if b >= 4: p += [(o + k * .5, keys(ch[(3, 1, 2, 0, 3, 2, 1, 3)[k]] + 12, BEAT * .5, 2.2), .060) for k in range(8)]
+        if b % 4 == 3: p += [(o + 3 + k * .25, snare(), .12 + .05 * k) for k in range(4)]
+        if b in (1, 3, 5, 7): p += [(o + 2, hey(), .55), (o + 3, hey(), .62)]
+    return np.tanh(flt(song(p), 11000) * 1.15)
+
+
 def seq(notes, gap, s, g=.3): x = np.zeros(int(SR * (gap * len(notes) + s))); [x.__setitem__(slice(int(i * gap * SR), int(i * gap * SR) + int(SR * s)), x[int(i * gap * SR):int(i * gap * SR) + int(SR * s)] + keys(m, s, 1.8)[:int(SR * s)] * g) for i, m in enumerate(notes)]; return x
 
 
@@ -68,7 +89,8 @@ def cash(): x = seq((79, 84, 88, 91), .075, .5); x[:3000] += snare()[:3000] * .3
 def caught(): x = seq((57, 56, 52, 45), .17, .8, .4); x[:len(kick())] += kick() * .8; return x
 
 
-SOUNDS = dict(night=night, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
+SOUNDS = dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
 for name, f in SOUNDS.items():
+    if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
     x = f(); x = x / np.abs(x).max() * .85
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "3", f"{sys.argv[1]}/{name}.ogg"], input=x.astype("f4").tobytes(), check=True); print(name, round(len(x) / SR, 2), "s")

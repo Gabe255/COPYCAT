@@ -3,6 +3,7 @@ extends Node3D
 
 
 func _ready() -> void:
+	Game.intro = false
 	var game: Game = load("res://world/game.tscn").instantiate()
 	add_child(game)
 	for s: Array in [["roof", Vector3(15.5, 17.5, -11.6)], ["street", Vector3(6.0, 0.3, 2.0)]]:

@@ -8,6 +8,7 @@ var fails := 0
 
 func _ready() -> void:
 	seed(4)
+	Game.intro = false
 	game = load("res://world/game.tscn").instantiate()
 	add_child(game)
 	p = game.player
@@ -132,14 +133,14 @@ func _ready() -> void:
 		q.global_position = q.post
 		await _wait(0.1)
 		await _tap("copy")
-		await _wait(0.8)
+		await _wait(1.1)                                 # the first time is in slow motion
 		worn.append(q.look())
 		right = right and p.thief.look() == q.look() and p.body.who + p.body.skin == q.look() and p.thief.faces.size() <= Thief.SLOTS
 		q.global_position.x += 25.0
 		q.post = q.global_position
 		if n == 8:                                       # step back into an earlier one before taking a fourth
 			await _tap("face3")
-			await _wait(0.8)
+			await _wait(1.1)
 			right = right and p.thief.look() == worn[1]
 	_ok(right and p.thief.faces[0].look == "miles/miles_body", "six faces through four slots, always the right one")
 	print("RESULT ", "PASS" if fails == 0 else "FAIL %d" % fails)

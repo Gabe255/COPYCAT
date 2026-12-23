@@ -3,17 +3,38 @@ class_name Game extends Node3D
 ## The police look for a face, not for Miles. Change it where nobody can see and they are chasing a man who no longer exists.
 
 const NAV := "res://assets/westbrook/nav.res"
-const GUYS := ["Marcus", "Theo", "Big Lou", "Andre", "Sal", "Petey"]
-const LADIES := ["Nina", "Rosa", "Dee", "Imani", "Trish", "Coral"]
+const GUYS := ["Marcus", "Theo", "Big Lou", "Andre", "Sal", "Petey", "Dez", "Winston", "Rico", "Omar", "Jules", "Hank"]
+const LADIES := ["Nina", "Rosa", "Dee", "Imani", "Trish", "Coral", "Kiki", "June", "Maya", "Tasha", "Vic", "Priya"]
 const COPS := ["Officer Pruitt", "Officer Dale", "Officer Okafor"]
 ## name in loot.glb, what it is called, worth, seconds to lift, where (x, height, z), which way it faces, where its keeper stands
 const LOOT := [
 	["shoes", "Star 72s", 140, 1.1, Vector3(31.0, 0.15, -8.1), PI, Vector3(33.0, 0.15, -8.2)], ["token", "Jackpot Token", 220, 1.6, Vector3(42.0, 0.15, -8.1), PI, Vector3(44.2, 0.15, -8.2)],
 	["records", "Gold Record", 110, 1.0, Vector3(-17.5, 0.15, 8.1), 0.0, Vector3(-19.7, 0.15, 8.2)], ["tips", "Tip Jar", 45, 0.6, Vector3(-16.0, 0.15, -8.2), PI, Vector3(-18.0, 0.15, -8.2)],
 	["boombox", "Boombox", 95, 1.0, Vector3(43.5, 0.15, 21.6), PI, Vector3(41.0, 0.15, 21.4)], ["chain", "DJ's Gold Chain", 80, 0.9, Vector3(15.5, 17.4, -20.2), PI, Vector3(18.0, 17.4, -20.4)]]
+## Everything Kai says over the earpiece. art/voice.py reads this list, so the words and the voice always match.
+const KAI := {
+	"party": ["Party's full of free faces. *Touch* somebody, and you're them.", Hud.SMIRK],
+	"made": ["They made your face. So, *lose* the face.", Hud.SHOCK],
+	"heat": ["That's the *whole precinct!* Get off the street!", Hud.SHOCK],
+	"first": ["New face, clean record. Don't run into the *original.*", Hud.SMIRK],
+	"watched": ["They *watched* you do that! Get out of sight first!", Hud.SHOCK],
+	"lost": ["They're looking for *somebody else* now. Walk. Don't run.", Hud.SMIRK],
+	"bag": ["It's in the bag. Get it to *Dre's garage* before you spend it.", Hud.FOCUS],
+	"target": ["Ha! That's the *number!* Dre wants a bigger one next.", Hud.LAUGH],
+	"more": ["Good start. Not enough. *Keep going.*", Hud.THINK],
+	"freed": ["I told them you were with me. The bag's *gone,* though.", Hud.CALM],
+	"spent": ["That's all you got! You're *you* again. Move!", Hud.SHOCK],
+}
 const DROP := Vector3(23.3, 0.58, 16.6)
 
+static var intro := true           # tests skip the opening shots
+
 var player := Player.new()
+var party := Party.new()
+var film := 4.8                    # seconds of opening left; nobody plays until it is over
+var _crane := Camera3D.new()
+var _deck: Array = []              # everyone who might be out tonight, shuffled
+var _dealt := 0
 var people: Array[Person] = []
 var loot: Array[Dictionary] = []
 var drop: Node3D
@@ -49,13 +70,22 @@ func _ready() -> void:
 	drop.position = DROP
 	drop.rotation.y = 0.5
 	_people()
+	party.game = self
+	add_child(party)
+	if intro:
+		_crane.fov = 58.0
+		_crane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(_crane)
+		_crane.make_current()
+	else:
+		film = 0.0
 	var layer := CanvasLayer.new()
 	hud.game = self
 	layer.add_child(hud)
 	add_child(layer)
 	get_window().size_changed.connect(_fit)
 	_fit()
-	kai("Party's a room full of free faces. Touch somebody, and you're them.", 6.0)
+	kai("party")
 
 
 func _fit() -> void:          # very sharp screens draw the 3D a little smaller to stay smooth
@@ -98,15 +128,15 @@ func _put(l: Array) -> Dictionary:
 
 
 func _people() -> void:
-	var guys := range(6)
-	var ladies := range(6)
+	var guys := range(GUYS.size())
+	var ladies := range(LADIES.size())
 	guys.shuffle()
 	ladies.shuffle()
-	for i in 13:                                                    # nobody on the street shares a face; the party up top repeats some
-		var lady := i % 2 == 1
-		var n: int = (ladies if lady else guys)[(i / 2) % 6]
+	for i in GUYS.size():
+		_deck.append_array([["people/guy", guys[i], GUYS[guys[i]]], ["people/lady", ladies[i], LADIES[ladies[i]]]])
+	for i in 15:                                                    # nobody on the street shares a face; the party up top repeats some
 		var keeper: Array = LOOT[i] if i < LOOT.size() else []
-		var q := _person("people/lady" if lady else "people/guy", n, (LADIES if lady else GUYS)[n])
+		var q := stranger()
 		if keeper:
 			q.post = keeper[6]
 			q.facing = keeper[5]
@@ -115,15 +145,14 @@ func _people() -> void:
 			var s: Vector2 = Person.SPOTS[(i * 5 + 1) % Person.SPOTS.size()]
 			q.position = Vector3(s.x, 0.15, s.y)
 		add_child(q)
-	for k: Array in [[Vector3(14.4, 17.46, -15.9), 0.6, 0], [Vector3(16.8, 17.46, -16.4), -0.9, 1], [Vector3(15.3, 17.46, -18.0), 2.6, 3], [Vector3(17.2, 17.46, -18.6), 3.6, 4], [Vector3(21.3, 17.4, -13.4), 1.6, 2]]:
-		var q := _person("people/lady" if k[2] % 2 else "people/guy", k[2], (LADIES if k[2] % 2 else GUYS)[k[2]])
-		q.post = k[0]
-		q.position = k[0]
-		q.facing = k[1]
-		q.body.dancing = k[0].x < 20.0
-		add_child(q)
 	for i in 3:
 		_officer(Person.SPOTS[[7, 11, 18][i]], i)
+
+
+func stranger() -> Person:
+	var c: Array = _deck[_dealt % _deck.size()]
+	_dealt += 1
+	return _person(c[0], c[1], c[2])
 
 
 func _person(who: String, n: int, named: String) -> Person:
@@ -146,7 +175,7 @@ func _officer(at: Vector2, n: int) -> void:
 
 
 func out_of_play() -> bool:
-	return _out > 0.0
+	return _out > 0.0 or film > 0.0
 
 
 func is_hot(look: String) -> bool:
@@ -176,9 +205,9 @@ func accuse(look: String, at: Vector3) -> void:
 		_watch = 6.0
 		Sound.play("whistle")
 		if heat == 1:
-			kai("They made your face. So lose the face.")
+			kai("made")
 		elif heat == 3:
-			kai("That's the whole precinct. Get off the street!")
+			kai("heat")
 	var near := _cops()
 	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 	for q in near.slice(0, heat + 1):
@@ -194,10 +223,11 @@ func trouble_at(at: Vector3) -> void:                                  # no face
 	near[0].look_into(at)
 
 
-func changed_face(old: String, seen: bool) -> void:
+func changed_face(old: String, seen: bool, first: bool) -> void:
+	hud.became(player.thief.faces[player.thief.now], first)
 	if heat == 0:
 		if player.thief.now > 0:
-			kai("New face, clean record. Try not to meet the original.", 3.5, true)
+			kai("first", true)
 		return
 	if seen:
 		hot[player.thief.look()] = 45.0
@@ -205,29 +235,29 @@ func changed_face(old: String, seen: bool) -> void:
 			if q.mood == Person.CHASE:
 				q.say(["His FACE just changed!", "What the... that's still him!"].pick_random(), 3.0)
 				break
-		kai("They WATCHED you do that. Break their line of sight first.")
+		kai("watched")
 	elif old != player.thief.look() and not hot.has(player.thief.look()):
 		for q in _cops():
 			q.baffled()
-		kai("They're looking for somebody else now. Walk, don't run.")
+		kai("lost")
 
 
 func take(l: Dictionary) -> void:
 	l.there = false
 	l.back = 100.0
 	l.node.visible = false
-	kai("In the bag. Get it to Dre's garage before you spend it.", 4.0, true)
+	kai("bag", true)
 
 
 func cash_in(worth: int) -> void:
 	money += worth
-	note("$%d on the table" % worth, "gold")
+	note("$%d" % worth, "gold", "on the table")
 	Sound.play("cash")
 	if money >= target:
 		target += 500 if target < 1500 else 1000
-		kai("That's the number! Dre says next one's $%d." % target)
+		kai("target")
 	else:
-		kai("$%d to go tonight." % (target - money))
+		kai("more")
 
 
 func caught(by: Person) -> void:
@@ -247,7 +277,7 @@ func _free() -> void:                                                    # Kai t
 	player.face(0.0)
 	hot.clear()
 	_calm()
-	kai("Told them you were with me. Bag's gone, though.")
+	kai("freed")
 
 
 func _calm() -> void:
@@ -271,7 +301,7 @@ func _physics_process(dt: float) -> void:
 		cool += dt * (1.0 if is_hot(player.thief.look()) else 2.2)
 		if cool > cool_for():
 			_calm()
-			note("Lost them", "face")
+			note("Lost them!", "face", "the street forgot that face... mostly")
 			Sound.play("clear")
 	else:
 		for k: String in hot.keys():
@@ -284,22 +314,41 @@ func _physics_process(dt: float) -> void:
 			if l.back <= 0.0 and player.global_position.distance_to(l.node.global_position) > 12.0:
 				l.there = true
 				l.node.visible = true
-	Sound.chase(heat > 0)
+
+
+## The opening, like a film: over the DJ's shoulder into the crowd, then down from the sky to Miles.
+func _process(dt: float) -> void:
+	Sound.mix(heat > 0, party.closeness(player.global_position), dt / Engine.time_scale)
+	if film <= 0.0:
+		return
+	film -= dt
+	var t := 4.8 - film
+	if t < 2.3:
+		_crane.global_position = Vector3(13.6, 19.35, -21.5).lerp(Vector3(16.6, 19.15, -21.2), t / 2.3)
+		_crane.look_at(Vector3(15.6, 18.3, -16.0))
+	else:
+		var k := smoothstep(0.0, 1.0, (t - 2.3) / 2.5)
+		_crane.global_position = Vector3(17.4, 23.4, -5.4)
+		_crane.look_at(Vector3(15.5, 17.6, -16.5))
+		_crane.global_transform = _crane.global_transform.interpolate_with(player.cam.global_transform, k)
+	if film <= 0.0:
+		player.cam.make_current()
+		_crane.queue_free()
 
 
 func cool_for() -> float:
 	return 12.0 + 5.0 * heat
 
 
-func kai(line: String, secs := 4.2, once := false) -> void:
+func kai(line: String, once := false) -> void:
 	if once and _said.has(line):
 		return
 	_said[line] = true
-	hud.kai(line, secs)
+	hud.kai(line)
 
 
-func note(line: String, kind: String) -> void:
-	hud.note(line, kind)
+func note(line: String, kind: String, under := "") -> void:
+	hud.note(line, kind, under)
 
 
 ## A burst of torn light where he changes.

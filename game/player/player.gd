@@ -23,6 +23,7 @@ var thief := Thief.new()
 var sneaking := false
 var slow := false                 # hands are busy
 var cam := Camera3D.new()
+var _still := 0.0
 var _coyote := 0.0
 var _early := 0.0
 var _fall := 0.0
@@ -166,6 +167,11 @@ func face(to: float) -> void:
 	body.rotation.y = to + PI
 
 
+## Dancing with everyone else: an officer looking for him sees a crowd.
+func blended() -> bool:
+	return body.act == Avatar.GROOVE
+
+
 func turn_to(at: Vector3) -> void:
 	body.rotation.y = lerp_angle(body.rotation.y, atan2(at.x - global_position.x, at.z - global_position.z), 0.25)
 
@@ -185,6 +191,9 @@ func _physics_process(dt: float) -> void:
 	if want.length() < 0.1 or Input.is_action_just_released("run") and not Input.is_key_pressed(KEY_SHIFT) and Input.get_connected_joypads().is_empty() and not touch.active:
 		_run_on = false
 	body.sneaking = sneaking
+	# stand still on the dance floor and he dances: one more face in the crowd
+	_still = _still + dt if want.length() < 0.1 and not slow and not sneaking and game.party.on_floor(global_position) and thief.torn == 0.0 else 0.0
+	body.act = Avatar.GROOVE if _still > 0.7 else Avatar.STAND
 	var top := RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)).normalized() * minf(want.length() / 0.55, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)

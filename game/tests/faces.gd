@@ -19,7 +19,7 @@ func _ready() -> void:
 	var looks: Array = [["miles/miles", "_body"], ["jade/jade", "_body"]]
 	for i in 3:
 		looks.append(["people/officer", "_%d" % i])
-	for i in 6:
+	for i in 12:
 		looks.append_array([["people/guy", "_%d" % i], ["people/lady", "_%d" % i]])
 	for l: Array in looks:
 		var a := Avatar.new()
@@ -38,11 +38,11 @@ func _ready() -> void:
 		im.convert(Image.FORMAT_RGBA8)
 		var n := im.get_height()
 		im = im.get_region(Rect2i((im.get_width() - n) / 2, 0, n, n))
-		im.resize(160, 160, Image.INTERPOLATE_LANCZOS)
-		for y in 160:
-			for x in 160:
+		im.resize(280, 280, Image.INTERPOLATE_LANCZOS)
+		for y in 280:
+			for x in 280:
 				var c := im.get_pixel(x, y)
-				c.a = clampf(79.5 - Vector2(x - 79.5, y - 79.5).length(), 0.0, 1.0)
+				c.a = clampf(139.5 - Vector2(x - 139.5, y - 139.5).length(), 0.0, 1.0)
 				im.set_pixel(x, y, c)
 		im.save_png("res://assets/faces/%s.png" % (l[0] + l[1]).get_file())
 		a.queue_free()

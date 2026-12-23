@@ -4,7 +4,7 @@ class_name TouchPad extends Control
 const R := 78.0
 const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
-const FONT := preload("res://assets/fonts/BebasNeue-Regular.ttf")
+const FONT := preload("res://assets/fonts/PermanentMarker-Regular.ttf")
 ## action: where from the bottom right corner, and how big
 const BUTTONS := {"jump": [Vector2(100, 112), 52.0], "run": [Vector2(212, 70), 42.0], "sneak": [Vector2(82, 226), 38.0], "act": [Vector2(218, 184), 54.0], "copy": [Vector2(330, 112), 42.0]}
 
@@ -97,5 +97,5 @@ func _draw() -> void:
 		draw_arc(c, r, 0.0, TAU, 48, tone, 2.5, true)
 		if a == "act" and progress > 0.0:
 			draw_arc(c, r - 5.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 48, Color.WHITE, 7.0, true)
-		var fit := minf(24.0, 24.0 * (r * 1.75) / FONT.get_string_size(labels[a], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+		var fit := minf(20.0, 24.0 * (r * 1.62) / FONT.get_string_size(labels[a], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
 		draw_string(FONT, c + Vector2(-r, fit * 0.36), labels[a], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(fit), Color.WHITE)

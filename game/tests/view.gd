@@ -2,6 +2,7 @@ extends Node3D
 ## What the player sees at a few spots. OUT = folder.
 
 func _ready() -> void:
+	Game.intro = false
 	var game: Node3D = load("res://world/game.tscn").instantiate()
 	add_child(game)
 	var p: Player = game.player

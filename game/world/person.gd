@@ -9,12 +9,14 @@ var game: Game
 var cop := false
 var face_name := ""
 var post := Vector3.INF            # stall keepers and party guests stay here
+var guest := false                 # at the party: stays put, watches nobody's stall
 var facing := 0.0                  # which way the post looks
 var wallet := 0
 var mood := CALM
 var alert := 0.0                   # 0 has not noticed, 1 is sure
 var body := Avatar.new()
 var says := ""
+var said := 0.0                    # how long ago they started saying it
 var last_seen := Vector3.ZERO
 var _say_for := 0.0
 var _way := PackedVector3Array()
@@ -56,6 +58,7 @@ func _ready() -> void:
 
 func say(line: String, secs := 2.4) -> void:
 	says = line
+	said = 0.0
 	_say_for = secs
 
 
@@ -85,6 +88,7 @@ func sees(p: Player) -> bool:
 func _physics_process(dt: float) -> void:
 	_tick += 1
 	_say_for -= dt
+	said += dt
 	_hush -= dt
 	if _say_for <= 0.0:
 		says = ""
@@ -107,10 +111,10 @@ func _physics_process(dt: float) -> void:
 		if _glance <= 0.0:                        # looks out at the street most of the time, then fusses with the stall
 			_looks += 1
 			_glance = randf_range(4.0, 6.5) if _looks % 2 else randf_range(2.6, 4.0)
-		if body.dancing:
-			pass
-		elif alert > 0.25:
+		if alert > 0.25:
 			_turn(p.global_position - global_position, dt)
+		elif guest:
+			_turn(Vector3(sin(facing), 0.0, cos(facing)), dt * 0.4)
 		else:
 			_turn(Basis(Vector3.UP, facing + (0.0 if _looks % 2 else PI * 0.9)) * Vector3(0, 0, 1), dt * 0.4)
 	_walk(pace, dt)
@@ -123,7 +127,7 @@ func _notice(p: Player, near: float, dt: float) -> void:
 		alert = 0.0
 	elif t.stealing():
 		wrong = "steal"
-	elif cop and game.is_hot(t.look()):
+	elif cop and game.is_hot(t.look()) and not p.blended():
 		wrong = "hot"
 	elif not cop and t.now > 0 and near < 5.0 and t.look() == look():
 		wrong = "double"
@@ -287,7 +291,7 @@ func _walk(pace: float, dt: float) -> void:
 func _process(dt: float) -> void:                       # far away or off screen, the body moves less often
 	_late += dt
 	var far := global_position.distance_squared_to(game.player.cam.global_position)
-	if not _seen_by_camera.is_on_screen() or far > 700.0 and _tick % 3 != 0:
+	if not _seen_by_camera.is_on_screen() or (_tick + get_index()) % (3 if far > (110.0 if guest else 700.0) else 2 if guest and far > 25.0 else 1) != 0:
 		_late = minf(_late, 0.2)
 		return
 	body._process(_late)

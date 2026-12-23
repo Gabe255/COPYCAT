@@ -20,6 +20,13 @@ window/handheld/orientation=0
 
 common/physics_interpolation=true
 
+[shader_globals]
+
+party={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
