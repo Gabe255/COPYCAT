@@ -315,6 +315,8 @@ func witness(reach := 14.0) -> bool:
 ## A shot. Everybody who heard it does something about it.
 func bang(at: Vector3, loud: bool) -> void:
 	var seen := witness(26.0 if loud else 12.0)
+	if doors.now and loud:
+		doors.now.bang()
 	if loud:
 		var ran := 0
 		for q in people:

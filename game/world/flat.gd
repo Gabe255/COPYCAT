@@ -24,7 +24,7 @@ func _open_up() -> void:
 	rooms = [[Rect2(box.position.x, box.position.z, box.size.x, box.size.z), place[2], []]]
 	marks.take = marks.take.filter(func(t: Array) -> bool: return absi(hash(place[0] + t[0])) % 7 > 1)      # not everybody plays the guitar
 	_things()
-	use("LEAVE", "by the front door", spot([marks.door[0], 0.1], 0.9), 1.25, 0.3, game.doors.leave)
+	use("LEAVE", "by the front door", spot([marks.door[0], 0.1], 0.9), 1.7, 0.3, game.doors.leave)
 	use("CLIMB OUT", "the window", spot([marks.back[0], marks.back[1] + 0.6], 1.0), 1.5, 0.3, game.doors.leave.bind(true))
 
 

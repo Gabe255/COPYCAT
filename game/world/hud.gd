@@ -254,6 +254,7 @@ func _process(dt: float) -> void:
 	touch.labels.act = t.target.get("verb", "")
 	if game.doors.now and game.doors.now.ask:
 		touch.labels.act = game.doors.now.ask
+	touch.labels.fire = "SMASH" if game.doors.now is Gems and game.doors.now.near_glass >= 0 else "FIRE"
 	touch.labels.throw = "COIN" if game.shadows.can_toss() else ""
 	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
 	touch.visible = game.film <= 0.0 and not game.title and not game.scene
@@ -433,10 +434,9 @@ func _draw_inside(r: Inside, w: float) -> void:
 	var c := Vector2(w * 0.5, 0)
 	if r.coming > 0.0:
 		var hurry := r.coming < 10.0 and fmod(r.coming, 0.5) < 0.25
-		c.y = 112.0 if game.heat > 0 else 0.0
-		_plate(Rect2(c.x - 150, c.y + 20, 300, 74), Color(0.30, 0.03, 0.07, 0.86) if hurry else INK)
-		_text(Vector2(c.x - 150, c.y + 48), "POLICE IN", 22, Color(1, 0.75, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 300)
-		_text(Vector2(c.x - 150, c.y + 86), "0:%02d" % ceili(r.coming), 42, RED, HORIZONTAL_ALIGNMENT_CENTER, 300, FONT)
+		_plate(Rect2(w - 230, 112, 206, 74), Color(0.30, 0.03, 0.07, 0.86) if hurry else INK)
+		_text(Vector2(w - 230, 140), "POLICE IN", 22, Color(1, 0.75, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 206)
+		_text(Vector2(w - 230, 178), "0:%02d" % ceili(r.coming), 42, RED, HORIZONTAL_ALIGNMENT_CENTER, 206, FONT)
 	if r is Flat and not r.rung:
 		var at := Vector2(c.x - 130, 30)
 		_plate(Rect2(at - Vector2(16, 8), Vector2(292, 64)))
@@ -447,6 +447,8 @@ func _draw_inside(r: Inside, w: float) -> void:
 			var on: bool = r.up or r.stir * 26.0 > i
 			var tall := 6.0 + (absf(sin(i * 1.7 + _clock * 6.0)) * 11.0 if on else 0.0)
 			draw_rect(Rect2(at.x + i * 10.0, at.y + 40.0 - tall * 0.5, 6, tall), CYAN.lerp(RED, i / 25.0) if on else Color(1, 1, 1, 0.18))
+	if r is Gems and r.near_glass >= 0 and r.reach <= 0.0 and r.fill <= 0.0 and not game.player.touch.active:
+		_tag(Vector2(c.x - 70, size.y * 0.80), "RT" if game.player.touch.pad else "", "Smash the glass" if game.player.touch.pad else "Click to smash the glass", RED, 0.0)
 	if r.held and r.fill > 0.0 and r.fill < 1.0 and r.clerk.down <= 0.0:
 		var on := r.clerk.hands > 0.0
 		var wide := 360.0
@@ -479,8 +481,8 @@ func _draw_dial(d: Dictionary, c: Vector2) -> void:
 	draw_circle(c, 62.0, Color(0.30, 0.28, 0.35))
 	draw_circle(c, 48.0, Color(0.10, 0.09, 0.13))
 	draw_colored_polygon(PackedVector2Array([c + way * (r - 8.0), c + way.rotated(0.13) * 60.0, c + way.rotated(-0.13) * 60.0]), GOLD)
-	for i in 3:
-		draw_circle(c + Vector2((i - 1) * 30, 0), 9.0, CYAN if i < d.n else Color(1, 1, 1, 0.16))
+	for i: int in d.of:
+		draw_circle(c + Vector2((i - (d.of - 1) * 0.5) * (30.0 if d.of < 4 else 19.0), 0), 9.0 if d.of < 4 else 7.0, CYAN if i < d.n else Color(1, 1, 1, 0.16))
 	_text(c + Vector2(-160, r + 64), "Listen for it" if game.player.touch.active else "Listen for it, then %s" % ("X" if game.player.touch.pad else "E"), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 320)
 
 
@@ -613,7 +615,7 @@ func _draw_mark() -> void:
 
 ## Inside the Lantern House: whose room this is, and whether the face he has on may be in it.
 func _draw_place(w: float) -> void:
-	if game.doors.now and (game.doors.now is Flat or game.doors.now.coming > 0.0):        # that spot is taken
+	if game.doors.now and (game.doors.now is Flat):        # that spot is taken
 		return
 	var room: String = game.house.room(game.player.global_position)
 	if room == "" or game.heat > 0:
@@ -832,7 +834,7 @@ func _prompt(t: Thief) -> void:
 
 func _tag(at: Vector2, key: String, line: String, tone: Color, full: float) -> void:
 	var wide := _wide(line, 26) + (36 if key else 0) + 44
-	var r := Rect2(clampf(at.x - wide * 0.5, 215, size.x - wide - 20), clampf(at.y - 24, 130, size.y - 190), wide, 50)
+	var r := Rect2(clampf(at.x - wide * 0.5, 215, size.x - wide - 20), clampf(at.y - 24, 218 if _notes else 130, size.y - 190), wide, 50)          # below whatever was just announced
 	draw_style_box(_papers.tag, r)
 	if full > 0.0:
 		draw_rect(Rect2(r.position + Vector2(9, 10), Vector2((r.size.x - 18) * full, 30)), Color(tone, 0.55))

@@ -156,7 +156,7 @@ func quiet(door: Array, outside: int) -> void:
 	# as the owner, the back room is his
 	for f in [r.boss]:
 		p.thief.copy(f)
-	await wait(0.4)
+	await wait(1.6)
 	ok("wearing the owner", r.roles.get(p.thief.look(), "") == "boss" and r.allowed(p.thief.look(), r.spot(r.marks.safe)))
 	ok("out by the front", await do("LEAVE", r.spot([r.marks.door[0], 0.1], 0.9), r.spot([r.marks.door[0], 1.0])))
 	await until(3.0, func() -> bool: return game.doors.now == null and not game.doors.moving)

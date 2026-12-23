@@ -54,7 +54,7 @@ func go_in(d: Array) -> void:
 		o[0].visible = false
 		o[0].process_mode = Node.PROCESS_MODE_DISABLED
 	_sleep(true)
-	now = Inside.new() if d[1] != "flat" else Flat.new()
+	now = {"corner": Inside, "gems": Gems, "flat": Flat}[d[1]].new()
 	now.game = game
 	now.place = d
 	game.house = now

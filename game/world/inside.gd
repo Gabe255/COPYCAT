@@ -27,10 +27,12 @@ var knows := false                 # the clerk has told him the numbers
 var robber := ""                   # the face they will describe
 var _brave := randf_range(0.35, 0.7)
 var _nerve := 0.0
+var _hurry := 1.0                  # a shot into the ceiling: he packs faster, and the whole block heard it
 var _safe_open := false
 var _out_for := 0.0
 var _stormed := false
 var _solid: Array = []
+var _walls: Array[CollisionShape3D] = []
 
 
 func spot(m: Array, y := 0.0) -> Vector3:
@@ -95,6 +97,7 @@ func _build(solid: Array) -> void:
 		shape.shape.size = Vector3(s[3], s[4], s[5])
 		shape.position = Vector3(s[0], s[1], s[2])
 		body.add_child(shape)
+		_walls.append(shape)
 		if s[1] - s[4] / 2 < 1.6 and s[1] > 0.0:
 			var cube := BoxMesh.new()
 			cube.size = shape.shape.size
@@ -157,11 +160,8 @@ func _open_up() -> void:
 		q.round = range(3).map(func(k: int) -> Array: return [spot(stops[(i * 3 + k + 1) % stops.size()]), randf() * TAU, randf_range(6.0, 13.0)])
 		q.position = q.round[0][0]
 		add_child(q)
-	if place[1] == "gems":
-		roles["people/officer_1"] = "guard"
-		var g := hire("people/officer", 1, "Security", [[spot(marks.guard), PI, 9.0], [spot(stops[2]), 0.5, 5.0], [spot(marks.guard), PI, 12.0]])
 	_things()
-	use("LEAVE", place[2], spot([marks.door[0], 0.1], 0.9), 1.25, 0.2, game.doors.leave)
+	use("LEAVE", place[2], spot([marks.door[0], 0.1], 0.9), 1.7, 0.2, game.doors.leave)
 	use("SLIP OUT", "the back", spot([marks.back[0] - 0.6, marks.back[1]], 0.9), 1.6, 0.3, game.doors.leave.bind(true))
 	use("EMPTY", "the till", spot(marks.till, marks.till[2]) if marks.has("till") else Vector3.INF, 1.35, 1.5, _till, func() -> bool: return fill <= 0.0 and not game.doors.gone(place[0], "till"), true)
 	use("OPEN", "the safe", spot(marks.safe, 0.7), 1.3, 0.5, _safe, func() -> bool: return dial.is_empty() and not _safe_open and SAFE[place[1]] > 0 and not game.doors.gone(place[0], "safe"), true)
@@ -228,7 +228,7 @@ func _safe() -> void:
 		_safe_opens()
 	else:
 		game.talk("shop_safe", true)
-		dial = {"n": 0, "a": 0.0, "v": 2.0, "goal": randf_range(1.6, 4.6), "bad": 0.0, "wait": 0.35}
+		dial = {"n": 0, "of": 3, "a": 0.0, "v": 2.0, "goal": randf_range(1.6, 4.6), "bad": 0.0, "wait": 0.35}
 
 
 func _safe_opens() -> void:
@@ -241,6 +241,12 @@ func _safe_opens() -> void:
 
 
 func trouble(_at: Vector3) -> void:
+	ring()
+
+
+func bang() -> void:
+	_hurry = 1.8
+	_brave = 9.0
 	ring()
 
 
@@ -312,8 +318,8 @@ func _stick_up(dt: float) -> void:
 		_nerve = 0.0
 		if fill < 1.0 and not game.doors.gone(place[0], "till"):
 			clerk.body.act = Avatar.DECKS                  # both hands in the drawer
-			fill = minf(fill + dt / FILL, 1.0)
-			if int(fill * 8.0) != int((fill - dt / FILL) * 8.0):
+			fill = minf(fill + dt / FILL * _hurry, 1.0)
+			if int(fill * 8.0) != int((fill - dt / FILL * _hurry) * 8.0):
 				Sound.play("cash", -16.0, randf_range(1.1, 1.4))
 			if fill > _brave and not rung:
 				_brave = 9.0
@@ -323,12 +329,12 @@ func _stick_up(dt: float) -> void:
 				game.doors.mark_gone(place[0], "till")
 				_cash("Till money", TILL[place[1]] + randi_range(-4, 12) * 5)
 				clerk.say("That's all of it! I swear on my mother's deli!", 3.0)
-		elif not knows and SAFE[place[1]] > 0 and not _safe_open:
+		elif not knows and not _safe_open:
 			_out_for += dt                                # still pointing it at him: he remembers something else
 			if _out_for > 2.2:
 				knows = true
-				clerk.say("The safe! It's my boss's birthday! FOUR, eleven, NINETEEN!", 4.0)
-				game.note("You know the numbers", "face", "the safe is in the back")
+				clerk.say("Okay! It's my boss's birthday! FOUR, eleven, NINETEEN!", 4.0)
+				game.note("You know the numbers", "face", "the safe is in the back" if place[1] == "corner" else "they open the vault")
 	elif not rung:
 		_nerve += dt
 		if _nerve > 2.0:
@@ -346,7 +352,7 @@ func _listen(dt: float) -> void:
 		if absf(wrapf(dial.a - dial.goal, -PI, PI)) < 0.30:
 			dial.n += 1
 			Sound.play("tick", 0.0, 0.8 + 0.2 * dial.n)
-			if dial.n >= 3:
+			if dial.n >= dial.of:
 				_safe_opens()
 				return
 			dial.v *= -1.28
