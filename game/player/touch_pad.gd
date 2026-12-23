@@ -2,7 +2,7 @@ class_name TouchPad extends Control
 ## Touch controls: thumb stick appears under the left thumb, drag on the right looks around, two buttons.
 
 const R := 78.0
-var active := false
+var active := DisplayServer.is_touchscreen_available()
 var stick := Vector2.ZERO
 var _move_id := -1
 var _look_id := -1
@@ -13,7 +13,7 @@ var _jump := false
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
@@ -74,10 +74,10 @@ func _draw() -> void:
 		return
 	var ink := Color(0.10, 0.05, 0.16, 0.42)
 	var glow := Color(0.72, 0.45, 1.0, 0.85)
-	if _move_id >= 0:
-		draw_circle(_home, R, ink)
-		draw_arc(_home, R, 0.0, TAU, 48, glow, 2.5, true)
-		draw_circle(_home + stick * R * 0.72, 30.0, Color(0.95, 0.90, 0.82, 0.85))
+	var home := _home if _move_id >= 0 else Vector2(150.0, size.y - 140.0)
+	draw_circle(home, R, ink)
+	draw_arc(home, R, 0.0, TAU, 48, glow, 2.5, true)
+	draw_circle(home + stick * R * 0.72, 30.0, Color(0.95, 0.90, 0.82, 0.85))
 	for i in 2:
 		var c := _button(i)
 		var r: float = [54.0, 42.0][i]

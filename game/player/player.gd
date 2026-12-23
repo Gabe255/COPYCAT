@@ -57,6 +57,7 @@ func _ready() -> void:
 	add_child(col)
 	add_child(body)
 	arm.top_level = true
+	arm.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # moved every drawn frame
 	arm.spring_length = 3.3
 	arm.margin = 0.15
 	var ball := SphereShape3D.new()
@@ -78,7 +79,7 @@ func _ready() -> void:
 
 
 func _eye() -> Vector3:
-	return global_position + Vector3(0.0, 1.52, 0.0) + Basis(Vector3.UP, yaw) * Vector3(0.38, 0.0, 0.0)
+	return get_global_transform_interpolated().origin + Vector3(0.0, 1.52, 0.0) + Basis(Vector3.UP, yaw) * Vector3(0.38, 0.0, 0.0)
 
 
 func _unhandled_input(e: InputEvent) -> void:
