@@ -168,9 +168,14 @@ func _process(dt: float) -> void:
 	# a person is holding this camera
 	var hand := Vector3(sin(_time * 0.83) + 0.5 * sin(_time * 1.71), sin(_time * 1.07) + 0.5 * sin(_time * 2.03), 0.0) * 0.0022
 	var beat := sin(body.stride_phase * TAU * 2.0) * _fast * 0.0035
-	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02) + _jolt()), pivot + back * _room)
+	var eye := pivot + back * _room
+	var tight := smoothstep(2.2, 0.7, back.length() * _room) if game.doors.now else 0.0     # a wall behind him: look past his ear instead of at his neck
+	if tight > 0.0:
+		var aside := Basis(Vector3.UP, yaw) * Vector3(0.34, 0.16, 0.0) * tight
+		eye += aside * _clear(space, eye, aside)
+	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02) + _jolt()), eye)
 	_swing = lerpf(_swing, clampf(wrapf(_yaw_to - yaw, -PI, PI) * 6.0, -1.0, 1.0), 1.0 - exp(-5.0 * dt))
-	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), Gun.KINDS[gun.now].get("zoom", 50.0) if gun.now else 50.0, _sights)
+	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), Gun.KINDS[gun.now].get("zoom", 50.0) if gun.now else 50.0, _sights) + 10.0 * tight
 	body.visible = (back * _room).length() > 0.75 and not scoped() and game.shadows.den.is_empty() or game.scene
 
 

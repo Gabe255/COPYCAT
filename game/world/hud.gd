@@ -53,6 +53,7 @@ var _clock := 0.0
 var _queue: Array = []
 var _notes: Array = []
 var _dark := 0.0
+var veil := 0.0                    # through a door
 var _lost := 0
 var _word := ""
 var _ouch := 0.0
@@ -251,6 +252,8 @@ func _process(dt: float) -> void:
 	(_split.material as ShaderMaterial).set_shader_parameter("pull", pull)
 	var touch := game.player.touch
 	touch.labels.act = t.target.get("verb", "")
+	if game.doors.now and game.doors.now.ask:
+		touch.labels.act = game.doors.now.ask
 	touch.labels.throw = "COIN" if game.shadows.can_toss() else ""
 	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
 	touch.visible = game.film <= 0.0 and not game.title and not game.scene
@@ -402,6 +405,8 @@ func _draw() -> void:
 		_painted(at, n[0], 38 if i == 0 else 26, Color(n[1], a), -0.045, 1.0 + 0.8 * (1.0 - _slap(n[2])), Color(0.09, 0.05, 0.13, a) if n[1] == GOLD else Color(1, 1, 1, a))
 		if n[3] and i == 0:
 			_text(at + Vector2(-200, 50), n[3], 25, Color(1, 1, 1, a * smoothstep(0.12, 0.3, n[2])), HORIZONTAL_ALIGNMENT_CENTER, 400)
+	if game.doors.now:
+		_draw_inside(game.doors.now, w)
 	if game.player.gun.wheel:
 		_draw_wheel()
 	_draw_card(w)
@@ -410,6 +415,8 @@ func _draw() -> void:
 	_draw_talk(w)
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
+	if veil > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.01, 0.04, veil))
 	if _dark > 0.0:
 		var k := smoothstep(0.0, 0.7, _dark) * smoothstep(3.4, 2.7, _dark)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.01, 0.05, k))
@@ -419,6 +426,62 @@ func _draw() -> void:
 		draw_string(MARKER, Vector2(-330, 40), _word, HORIZONTAL_ALIGNMENT_CENTER, 640, 112, Color(1, 1, 1, k))
 		draw_set_transform(Vector2.ZERO)
 		_text(Vector2(0, size.y * 0.44 + 134), ("They kept the bag.  -$%d" % _lost if _lost else "Nothing on you. Lucky.") if _word == "CAUGHT" else ("Dre carried you home. The bag did not make it.  -$%d" % _lost if _lost else "Dre carried you home. Your head hurts."), 34, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, w)
+
+
+## A job indoors: the bag on the counter, the clerk's nerve, the clock, and the inside of a safe.
+func _draw_inside(r: Inside, w: float) -> void:
+	var c := Vector2(w * 0.5, 0)
+	if r.coming > 0.0:
+		var hurry := r.coming < 10.0 and fmod(r.coming, 0.5) < 0.25
+		c.y = 112.0 if game.heat > 0 else 0.0
+		_plate(Rect2(c.x - 150, c.y + 20, 300, 74), Color(0.30, 0.03, 0.07, 0.86) if hurry else INK)
+		_text(Vector2(c.x - 150, c.y + 48), "POLICE IN", 22, Color(1, 0.75, 0.75), HORIZONTAL_ALIGNMENT_CENTER, 300)
+		_text(Vector2(c.x - 150, c.y + 86), "0:%02d" % ceili(r.coming), 42, RED, HORIZONTAL_ALIGNMENT_CENTER, 300, FONT)
+	if r is Flat and not r.rung:
+		var at := Vector2(c.x - 130, 30)
+		_plate(Rect2(at - Vector2(16, 8), Vector2(292, 64)))
+		_text(at + Vector2(0, 20), "They're up. HIDE." if r.up else "Zzz" + ".".repeat(int(_clock * 1.6) % 4), 26, RED if r.up else Color.WHITE)
+		if not r.up:
+			_text(at + Vector2(0, 20), "Careful..." if r.stir > 0.55 else "", 24, RED, HORIZONTAL_ALIGNMENT_RIGHT, 260)
+		for i in 26:                                                  # how light they are sleeping
+			var on: bool = r.up or r.stir * 26.0 > i
+			var tall := 6.0 + (absf(sin(i * 1.7 + _clock * 6.0)) * 11.0 if on else 0.0)
+			draw_rect(Rect2(at.x + i * 10.0, at.y + 40.0 - tall * 0.5, 6, tall), CYAN.lerp(RED, i / 25.0) if on else Color(1, 1, 1, 0.18))
+	if r.held and r.fill > 0.0 and r.fill < 1.0 and r.clerk.down <= 0.0:
+		var on := r.clerk.hands > 0.0
+		var wide := 360.0
+		var at := Vector2(c.x - wide * 0.5, size.y * 0.70)
+		_plate(Rect2(at - Vector2(18, 42), Vector2(wide + 36, 78)))
+		_text(at - Vector2(0, 12), "He's filling the bag" if on else "KEEP IT ON HIM!", 26, Color.WHITE if on else RED)
+		_text(at - Vector2(0, 12), "$%d" % (int(r.fill * Inside.TILL[r.place[1]] / 5) * 5), 28, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, wide, FONT)
+		draw_rect(Rect2(at, Vector2(wide, 12)), Color(1, 1, 1, 0.14))
+		draw_rect(Rect2(at, Vector2(wide * r.fill, 12)), GOLD if on else RED)
+	if r.reach > 0.0:
+		_painted(Vector2(c.x, size.y * 0.36), "HE'S REACHING!", 58, RED, -0.05, 1.0 + 0.12 * sin(_clock * 30.0))
+		draw_rect(Rect2(c.x - 130, size.y * 0.36 + 56, 260 * r.reach / 1.5, 8), Color.WHITE)
+		if not game.player.touch.active:
+			_tag(Vector2(c.x - 48, size.y * 0.36 + 100), "X" if game.player.touch.pad else "E", "Shout", RED, 0.0)
+	if not r.dial.is_empty():
+		_draw_dial(r.dial, Vector2(c.x, size.y * 0.46))
+
+
+func _draw_dial(d: Dictionary, c: Vector2) -> void:
+	var r := 128.0
+	c += Vector2(randf_range(-7, 7), randf_range(-3, 3)) * d.bad
+	draw_circle(c, r + 34.0, INK)
+	draw_circle(c, r, Color(0.16, 0.15, 0.20))
+	draw_arc(c, r, 0.0, TAU, 72, Color(0.78, 0.76, 0.72).lerp(RED, d.bad), 7.0, true)
+	draw_arc(c, r - 17.0, d.goal - 0.30 - PI / 2.0, d.goal + 0.30 - PI / 2.0, 24, Color(CYAN, 0.75 + 0.25 * sin(_clock * 9.0)), 20.0, true)      # the soft spot
+	for i in 40:
+		var a := Vector2.from_angle(TAU * i / 40.0)
+		draw_line(c + a * (r - (22.0 if i % 5 == 0 else 13.0)), c + a * (r - 5.0), Color(1, 1, 1, 0.9 if i % 5 == 0 else 0.45), 3.0 if i % 5 == 0 else 1.6, true)
+	var way := Vector2.from_angle(d.a - PI / 2.0)
+	draw_circle(c, 62.0, Color(0.30, 0.28, 0.35))
+	draw_circle(c, 48.0, Color(0.10, 0.09, 0.13))
+	draw_colored_polygon(PackedVector2Array([c + way * (r - 8.0), c + way.rotated(0.13) * 60.0, c + way.rotated(-0.13) * 60.0]), GOLD)
+	for i in 3:
+		draw_circle(c + Vector2((i - 1) * 30, 0), 9.0, CYAN if i < d.n else Color(1, 1, 1, 0.16))
+	_text(c + Vector2(-160, r + 64), "Listen for it" if game.player.touch.active else "Listen for it, then %s" % ("X" if game.player.touch.pad else "E"), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 320)
 
 
 ## Somebody in his ear: their face, their name in paint, the words arriving as they say them.
@@ -550,6 +613,8 @@ func _draw_mark() -> void:
 
 ## Inside the Lantern House: whose room this is, and whether the face he has on may be in it.
 func _draw_place(w: float) -> void:
+	if game.doors.now and (game.doors.now is Flat or game.doors.now.coming > 0.0):        # that spot is taken
+		return
 	var room: String = game.house.room(game.player.global_position)
 	if room == "" or game.heat > 0:
 		return
@@ -762,7 +827,7 @@ func _prompt(t: Thief) -> void:
 		var at := _on_screen(t.target.node.global_position + Vector3(0, 1.35 if t.target.kind != "pocket" else 1.15, 0))
 		if at != Vector2.INF:
 			line = t.target.name + ("   $%d" % t.target.worth if t.target.worth else "")
-			_tag(at, "" if touch.active else "X" if touch.pad else "E", (t.target.verb as String).to_lower().capitalize().replace("In", "in") + " " + line if not touch.active else line, GOLD, t.hold)
+			_tag(at, "" if touch.active else "X" if touch.pad else "E", (t.target.verb as String).to_lower().capitalize().replace("In", "in").replace("Out", "out") + " " + line if not touch.active else line, GOLD, t.hold)
 
 
 func _tag(at: Vector2, key: String, line: String, tone: Color, full: float) -> void:
@@ -782,7 +847,11 @@ func _draw_map() -> void:
 	var me := Vector2(p.global_position.x, p.global_position.z)
 	var mid := MAP.size * 0.5
 	_map.draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.15, 0.13, 0.20, 0.88))
-	_map.draw_set_transform_matrix(Transform2D(p.yaw, Vector2(PER_M, PER_M), 0.0, mid) * Transform2D(0.0, -me))
+	var room := game.doors.now
+	var per_m := PER_M * (4.0 if room else 1.0)
+	if room:                                        # a room is small enough to see all of it
+		me = me.lerp(Vector2(room.centre.x, room.centre.z), 0.6)
+	_map.draw_set_transform_matrix(Transform2D(p.yaw, Vector2(per_m, per_m), 0.0, mid) * Transform2D(0.0, -me))
 	var near := Rect2(me - Vector2(55, 55), Vector2(110, 110))
 	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.42, 0.34, 0.30)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.07, 0.06, 0.10)]]:
 		for r: Array in plan.get(part[0], []):
@@ -801,8 +870,9 @@ func _draw_map() -> void:
 			var at := Vector2(q.global_position.x, q.global_position.z)
 			var tone := RED if q.mood == Person.CHASE else GOLD if q.mood != Person.CALM else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25)
 			var ahead := Vector2(sin(q.body.rotation.y), cos(q.body.rotation.y))
-			_map.draw_colored_polygon(PackedVector2Array([at, at + ahead.rotated(-0.9) * 11.0, at + ahead * 14.0, at + ahead.rotated(0.9) * 11.0]), Color(tone, 0.22))
-			_map.draw_circle(at, 1.7, tone)
+			var small := 0.3 if room else 1.0
+			_map.draw_colored_polygon(PackedVector2Array([at, at + ahead.rotated(-0.9) * 11.0 * small, at + ahead * 14.0 * small, at + ahead.rotated(0.9) * 11.0 * small]), Color(tone, 0.22))
+			_map.draw_circle(at, 1.7 * small, tone)
 	for c in game.traffic.cars:
 		var at := Vector2(c.global_position.x, c.global_position.z)
 		if at.distance_squared_to(me) < 3000.0 and c != p.car:
@@ -811,8 +881,14 @@ func _draw_map() -> void:
 	for l in game.loot:
 		if l.there:
 			var at := Vector2(l.node.global_position.x, l.node.global_position.z)
-			_map.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -2.1), at + Vector2(2.1, 0), at + Vector2(0, 2.1), at + Vector2(-2.1, 0)]), GOLD)
+			var r := 0.5 if room else 2.1
+			_map.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)]), GOLD)
 	_map.draw_set_transform_matrix(Transform2D.IDENTITY)
+	if room:
+		var nose := Vector2(0, -10).rotated(p.yaw - p.body.rotation.y + PI)
+		var spot := (Vector2(p.global_position.x, p.global_position.z) - me).rotated(p.yaw) * per_m + mid
+		_map.draw_colored_polygon(PackedVector2Array([spot + nose, spot + nose.rotated(2.5) * 0.8, spot - nose * 0.25, spot + nose.rotated(-2.5) * 0.8]), Color.WHITE)
+		return
 	var home := (Vector2(City.at("drop").x, City.at("drop").z) - me).rotated(p.yaw) * PER_M + mid             # the garage stays on the edge when it is far
 	home = home.clamp(Vector2(13, 13), MAP.size - Vector2(13, 13))
 	_map.draw_circle(home, 9.0, Color(0.14, 0.72, 0.68))

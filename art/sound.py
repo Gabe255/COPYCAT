@@ -183,7 +183,26 @@ def gala():                            # what rich people dance to: brushed drum
     return np.tanh(flt(song(p), 9500) * 1.05)
 
 
-LOUD = dict(sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
+def squeak():                          # a rubber duck, trodden on
+    t = T(.34); f = 1150 + 750 * np.sin(np.pi * np.minimum(t / .16, 1)) - 500 * np.maximum(t - .18, 0) / .16; p = 2 * np.pi * np.cumsum(f) / SR; return (np.sin(p) + .45 * np.sin(2 * p) + .25 * np.sin(3 * p)) * np.minimum(t * 60, 1) * np.maximum(1 - t / .34, 0) ** .6 * np.where((t > .15) & (t < .185), .1, 1)
+
+
+def creak():                           # an old floorboard letting go, one tooth at a time
+    t = T(.62); r = np.random.default_rng(5); tick_ = np.zeros(len(t)); at = 0
+    while at < len(t) - 900: tick_[at] = r.uniform(.5, 1); at += int(SR / (55 + 90 * (at / len(t)) + r.uniform(-9, 9)))
+    k = T(.02); ring = sum(np.sin(2 * np.pi * q * k) * np.exp(-k * d) for q, d in ((420, 170), (880, 240), (1390, 320))); return np.convolve(tick_, ring)[:len(t)] * np.sin(np.pi * t / .62) ** .7
+
+
+def meow():
+    t = T(.75); f = np.interp(t, (0, .12, .35, .75), (520, 760, 700, 430)); p = 2 * np.pi * np.cumsum(f * (1 + .012 * np.sin(2 * np.pi * 7 * t))) / SR; o = np.interp(t, (0, .15, .4, .75), (.25, 1, .8, .2))
+    return (np.sin(p) + o * .8 * np.sin(2 * p) + o * .55 * np.sin(3 * p) + o * o * .3 * np.sin(4 * p)) * np.minimum(t * 18, 1) * np.minimum((.75 - t) * 6, 1)
+
+
+def snore():
+    t = T(1.5); n = np.random.default_rng(3).normal(size=len(t)); buzz = np.maximum(np.sin(2 * np.pi * np.cumsum(38 + 6 * np.sin(t * 3)) / SR), 0) ** 6; return flt(n, 700) * (.25 + buzz) * np.sin(np.pi * np.minimum(t / 1.1, 1)) ** 1.3 * (t < 1.1)
+
+
+LOUD = dict(squeak=squeak, creak=creak, meow=meow, snore=snore, sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
 SOUNDS = LOUD | dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
 for name, f in SOUNDS.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue

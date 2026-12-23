@@ -28,7 +28,7 @@ static func ready(on: Node) -> void:
 		p.bus = "Sound"
 		on.add_child(p)
 		_spare.append(p)
-	for named: String in ["step", "take", "cash", "shift", "whistle", "caught", "clear", "horn", "crash", "dead", "shot", "boom", "zap", "empty", "reload", "thud", "door", "glass", "sticker", "win", "tick", "panic"]:
+	for named: String in ["step", "take", "cash", "shift", "whistle", "caught", "clear", "horn", "crash", "dead", "shot", "boom", "zap", "empty", "reload", "thud", "door", "glass", "sticker", "win", "tick", "panic", "squeak", "creak", "meow", "snore"]:
 		_all[named] = load("res://assets/sound/%s.ogg" % named)
 	_calm = _loop(City.at("calm"), -13.0)
 	_hunt = _loop("chase", -60.0)

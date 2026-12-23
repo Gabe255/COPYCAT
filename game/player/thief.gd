@@ -30,7 +30,7 @@ func look() -> String:
 
 
 func stealing() -> bool:
-	return hold > 0.12 and (target.get("kind", "") in ["loot", "pocket"] or target.get("verb", "") == "PULL") or game.shadows.dragging != null
+	return hold > 0.12 and (target.get("kind", "") in ["loot", "pocket"] or target.get("verb", "") == "PULL" or target.get("crime", false)) or game.shadows.dragging != null
 
 
 func worth() -> int:
@@ -91,6 +91,8 @@ func _physics_process(dt: float) -> void:
 	var before: Variant = target.get("node")
 	_find()
 	_shadows()
+	if game.doors.now and game.doors.now.ask:                            # the button means something else for a second
+		target = {}
 	if target.get("node") != before:
 		hold = 0.0
 	var busy := game.out_of_play()
@@ -112,7 +114,7 @@ func _physics_process(dt: float) -> void:
 		_reach = 0.0
 	if was > 0.0 and hold == 0.0:
 		Input.action_release("act")            # one press, one thing taken
-	player.slow = hold > 0.0
+	player.slow = hold > 0.0 or game.doors.now != null and not game.doors.now.dial.is_empty()
 	if not busy and Input.is_action_just_pressed("copy"):
 		if touching:
 			copy(touching)
@@ -169,13 +171,15 @@ func _find() -> void:
 	touching = null
 	var best := 1.7
 	for l in game.loot:
-		if l.there and at.distance_to(l.node.global_position) < best:
-			best = at.distance_to(l.node.global_position)
+		var off: Vector3 = l.node.global_position - at
+		off.y -= clampf(off.y, 0.0, 1.0)                                  # a shelf is as easy to reach as a table
+		if l.there and off.length() < best:
+			best = off.length()
 			target = {"kind": "loot", "verb": "TAKE", "name": l.name, "worth": l.worth, "node": l.node, "secs": l.secs, "it": l}
 	for u in game.uses:                                                 # switches, doors, people with something to say
 		var d := at.distance_to(u.node.global_position)
 		if target.is_empty() and d < u.near and (not u.has("when") or u.when.call()):
-			target = {"kind": "use", "verb": u.verb, "name": u.name, "worth": 0, "node": u.node, "secs": u.secs, "do": u.do}
+			target = {"kind": "use", "verb": u.verb, "name": u.name, "worth": 0, "node": u.node, "secs": u.secs, "do": u.do, "crime": u.get("crime", false)}
 	if target.is_empty() and not bag.is_empty() and at.distance_to(game.drop.global_position) < 2.3:
 		target = {"kind": "drop", "verb": "CASH IN", "name": "at Dre's", "worth": worth(), "node": game.drop, "secs": 0.7}
 	if player.car:
@@ -272,7 +276,7 @@ func copy(q: Person) -> void:
 		_first = true
 		if q.alert < 0.3 and q.down <= 0.0 and q.hands <= 0.0:
 			q.say(["Ow! Static.", "Huh? Do I know you?", "Personal space, man.", "...Weird. Got chills."].pick_random() if not q.cop else ["Hands off the uniform.", "Did you just POKE me?"].pick_random())
-	if game.house.room(player.global_position) != "":                    # not in here, with everybody looking
+	if game.house.room(player.global_position) != "" and not (game.doors.now and not game.watched()):      # not in here, with everybody looking
 		game.note("Got %s" % q.face_name.get_slice(" ", 0), "face", "change where nobody can see")
 		Sound.play("tick")
 		_first = false

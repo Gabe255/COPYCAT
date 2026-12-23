@@ -50,6 +50,10 @@ dim={
 "type": "float",
 "value": 0.0
 }
+alarm={
+"type": "float",
+"value": 0.0
+}
 shine={
 "type": "float",
 "value": 1.0

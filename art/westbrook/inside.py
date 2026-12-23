@@ -37,6 +37,11 @@ def box(x, y, z, a, b, h, c, bevel=.012, turn=0., tilt=(0, 0, 0), **k):
     """Corners cut off by the bevel, and shaded as if they were round."""
     s = np.array([a, b, h]) / 2; e = min(bevel, a / 3, b / 3, h / 3); V, N, U, F = [], [], [], []; big = max(a, b, h) > .75 and not k.get("emit") and not k.get("clear") and NODE[0] is None
     ids = {}
+
+    def own(t, *likes):                                       # a bevel borrows its light from the one side it leans on, or it would be smeared all over the map
+        if not big: return t
+        like = next((q for q in likes if U[t[q[0]]][0] >= 0), likes[0])
+        n0 = len(V); V.extend(V[i] for i in t); N.extend(N[i] for i in t); U.extend(U[t[i]] for i in like); return list(range(n0, n0 + len(t)))
     for i, (ax, d, u, w) in enumerate(FACES):
         chart = -1; mid = [x, y, z + h / 2]; mid[ax] += d * s[ax]; lost = turn == 0 and (abs(mid[0]) > ROOM[0] / 2 - .001 and ax == 0 and d * mid[0] > 0 or ax == 1 and (mid[1] < -.02 and d < 0 or mid[1] > ROOM[1] - .001 and d > 0) or ax == 2 and (mid[2] < .001 and d < 0 or mid[2] > ROOM[2] - .001 and d > 0))
         if big and not lost: charts.append((2 * s[u], 2 * s[w])); chart = len(charts) - 1
@@ -48,11 +53,11 @@ def box(x, y, z, a, b, h, c, bevel=.012, turn=0., tilt=(0, 0, 0), **k):
             u, w = (ax + 1) % 3, (ax + 2) % 3
             for p in (-1, 1):
                 for q in (-1, 1):
-                    lo, hi = [0, 0, 0], [0, 0, 0]; lo[u] = hi[u] = p; lo[w] = hi[w] = q; lo[ax], hi[ax] = -1, 1; lo, hi = tuple(lo), tuple(hi); t = [ids[u, lo], ids[u, hi], ids[w, hi], ids[w, lo]]; t = t if p * q > 0 else t[::-1]
+                    lo, hi = [0, 0, 0], [0, 0, 0]; lo[u] = hi[u] = p; lo[w] = hi[w] = q; lo[ax], hi[ax] = -1, 1; lo, hi = tuple(lo), tuple(hi); t = own([ids[u, lo], ids[u, hi], ids[w, hi], ids[w, lo]], (0, 1, 1, 0), (3, 2, 2, 3)); t = t if p * q > 0 else t[::-1]
                     t = t[::-1]; F += [(t[0], t[1], t[2]), (t[0], t[2], t[3])]
         for p in (-1, 1):
             for q in (-1, 1):
-                for r in (-1, 1): t = [ids[i, (p, q, r)] for i in range(3)]; F.append(t if p * q * r > 0 else t[::-1])
+                for r in (-1, 1): t = own([ids[i, (p, q, r)] for i in range(3)], (0, 0, 0), (1, 1, 1), (2, 2, 2)); F.append(t if p * q * r > 0 else t[::-1])
     v, n = spin(np.array(V), np.array(N), (x, y, z + h / 2), turn, tilt); add(v, n, F, c, uv=np.array(U, float) if big else None, **k)
 
 
@@ -238,7 +243,7 @@ def corner():
     [(cyl(-2.75, y, 2.38, .20, .17, (.80, .25, .22), .06), cyl(-2.75, y, 2.55, .008, .55, (.2, .2, .2)), ball(-2.75, y, 2.38, .07, (1, .85, .6), emit=5), light(-2.75, y, 2.28, (1, .74, .42), 26, .25)) for y in (1.4, 3.2)]
     ball(-2.9, 7.0, H - .07, .16, (1, .92, .75), .4, emit=2.5); light(-2.9, 7.0, H - .25, (1, .80, .55), 24, .4)
     take("Scratch Tickets", 60, .7, -.55, 2.62, 1.56, tickets); take("Neon Earbuds", 45, .5, 1.75, 5.18, 1.56, lambda x, y, z: (box(x, y, z, .16, .10, .14, (.95, .35, .60), .015), ball(x - .035, y - .06, z + .08, .022, (1, 1, 1)), ball(x + .035, y - .06, z + .08, .022, (1, 1, 1))))
-    take("Good Sunglasses", 55, .5, 4.05, 1.62, .95, lambda x, y, z: (cyl(x, y, z, .05, .03, (.2, .2, .24)), cyl(x, y, z + .03, .008, .22, (.8, .8, .8), metal=.6), box(x - .05, y - .02, z + .22, .085, .02, .06, (.08, .07, .1), .012, rough=.05), box(x + .05, y - .02, z + .22, .085, .02, .06, (.08, .07, .1), .012, rough=.05)))
+    take("Good Sunglasses", 55, .5, 4.05, 2.80, .95, lambda x, y, z: (cyl(x, y, z, .05, .03, (.2, .2, .24)), cyl(x, y, z + .03, .008, .22, (.8, .8, .8), metal=.6), box(x - .05, y - .02, z + .22, .085, .02, .06, (.08, .07, .1), .012, rough=.05), box(x + .05, y - .02, z + .22, .085, .02, .06, (.08, .07, .1), .012, rough=.05)))
     take("Little Gold Cat", 120, 1.0, -2.62, 3.62, 1.04, lambda x, y, z: (ball(x, y, z + .10, .10, (.98, .78, .28), 1, metal=.8, rough=.18), ball(x, y, z + .24, .075, (.98, .78, .28), metal=.8, rough=.18), [cyl(x, y + q * .045, z + .29, .026, .06, (.98, .78, .28), .002, n=8, metal=.8) for q in (-1, 1)], ring(x, y, z + .17, .062, .010, (.85, .15, .18)), cyl(x + .05, y + .09, z + .12, .02, .16, (.98, .78, .28), metal=.8, rough=.18)))
     marks.update(deep=D, wide=W, door=[dx, .75], clerk=[-3.55, 1.75], till=[-2.85, 1.75, 1.05], ask=[-2.05, 1.75], back=[x0 + .75, 6.55], safe=[-3.98, D - .95], boss=[-2.95, 7.25], office=[x0, y0, xr - x0, D - y0], behind=[x0, .7, 1.95, y0 - .7], browse=[[.6, 3.2], [2.9, 4.4], [.6, 6.9], [-1.5, 4.6], [3.2, 7.0], [2.9, 1.7]])
 
@@ -386,9 +391,14 @@ def flat():
     take("Jewellery Box", 380, 1.1, -.36, 7.05, .90, lambda x, y, z: (box(x, y, z, .18, .28, .10, (.42, .16, .24), .015), box(x + .08, y, z + .10, .02, .28, .12, (.42, .16, .24), .008), box(x, y, z + .095, .15, .25, .015, (.85, .75, .62), .004), [ball(x - .04 + (i % 3) * .035, y - .09 + i * .025, z + .115, .014, BRIGHT[i], n=8, rough=.05) for i in range(8)]))
     take("Signed Guitar", 450, 1.4, .72, 4.75, .02, lambda x, y, z: ([cyl(x, y + .02, z + h, r, .09, (.85, .42, .18), tilt=(math.pi / 2 - .16, 0, 0), n=26, rough=.1) for h, r in ((.26, .20), (.52, .15))], cyl(x, y - .03, z + .40, .05, .012, (.08, .06, .08), tilt=(math.pi / 2 - .16, 0, 0), n=18), box(x, y + .05, z + .55, .05, .03, .62, (.30, .16, .12), .008, tilt=(-.16, 0, 0)), box(x, y + .16, z + 1.14, .09, .025, .16, (.30, .16, .12), .012, tilt=(-.16, 0, 0))))
     with part("duck", (-1.35, 5.75, 0)): ball(-1.35, 5.75, .05, .07, (1, .82, .22), .9); ball(-1.35, 5.70, .135, .045, (1, .82, .22)); box(-1.35, 5.645, .12, .035, .04, .014, (1, .5, .15), .005)
+    with part("blanket", (-3.3, 6.5, .5)):                                   # and whoever is under it
+        u, w = np.meshgrid(np.linspace(-1.0, 1.0, 49), np.linspace(0, 1.50, 40)); over = np.clip((np.abs(u) - .86) / .06, 0, 1)
+        body = np.exp(-(u / (.20 + .10 * w)) ** 2) * (.17 + .11 * w) * np.minimum(w / .12, 1) * (1 + .10 * np.sin(w * 6)); z = .035 + body + .016 * np.sin(u * 19 + w * 7) * np.sin(w * 9 + u * 4) + .010 * np.sin(u * 31 - w * 15); z = np.where(over > 0, z * (1 - over) - over * (np.abs(u) - .86) * 2.4, z)
+        v = np.stack([-3.3 + np.clip(u, -.90, .90), 6.5 + w, .54 + z], -1); n = np.cross(np.gradient(v, axis=1), np.gradient(v, axis=0)); n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9; q = np.arange(49 * 40).reshape(40, 49); a, b, c, d = q[:-1, :-1].ravel(), q[:-1, 1:].ravel(), q[1:, 1:].ravel(), q[1:, :-1].ravel(); f = np.r_[np.c_[a, b, c], np.c_[a, c, d]]
+        for lo, hi, tone in ((0, 34, (.22, .44, .52)), (33, 39, (.93, .88, .80))): m = (f // 49).min(1) >= lo; m &= (f // 49).max(1) <= hi; add(v.reshape(-1, 3), n.reshape(-1, 3), f[m], tone, rough=.9)
     with part("cat", (-3.1, .95, .5)):
         c = (.92, .56, .26); lathe([(0, 0), (.15, .01), (.19, .08), (.15, .17), (0, .20)], 20, c, (-3.1, .95, .50), sq=1); ball(-3.22, 1.06, .60, .075, c, .9); [cyl(-3.22 + math.sin(a) * .045, 1.06 + math.cos(a) * .02, .655, .025, .05, c, .003, n=8) for a in (-1, 1)]; ring(-3.1, .95, .53, .19, .028, tuple(v * .85 for v in c), n=22)
-    marks.update(deep=D, wide=W, door=[2.9, .75], back=[2.5, D - .75], bed=[-3.3, 7.45, .50], wake=[-1.9, 7.0], rounds=[[-1.8, 5.8], [-1.0, 3.6], [1.2, 5.2], [2.6, 5.0], [-1.6, 6.4]], noisy=[["duck", -1.35, 5.75, .38], ["board", -.2, 4.3, .65], ["board", -1.8, 5.1, .45], ["board", 3.2, 4.6, .6], ["cat", -3.1, 1.6, .9]])
+    marks.update(deep=D, wide=W, door=[2.9, .75], back=[2.5, D - .75], start=[1.5, 5.4], bed=[-3.3, 7.78, .50], wake=[-1.9, 7.0], rounds=[[-1.8, 5.8], [-1.0, 3.6], [1.2, 5.2], [2.6, 5.0], [-1.6, 6.4]], noisy=[["duck", -1.35, 5.75, .38], ["board", -.2, 4.3, .65], ["board", -1.8, 5.1, .45], ["board", 3.2, 4.6, .6], ["cat", -3.1, 1.6, .9]])
 
 
 ROOMS = [("corner", corner), ("gems", gems), ("flat", flat)]
@@ -409,6 +419,11 @@ def pack_charts():
         lo, hi = (d, hi) if ok else (lo, d)
         if ok: best = at, d
     print("CHARTS", len(size), "px per metre", round(best[1], 1), flush=True); return best
+
+
+def soft(a):
+    """Eyes get used to the dark: the shadows come up, the bright places stay."""
+    return a * np.maximum(a.mean(-1, keepdims=True), 1e-4) ** ((.88, .74, .64)[WHICH] - 1)
 
 
 def main():
@@ -435,19 +450,20 @@ def main():
     def bake(o, to):
         bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; sc.render.bake.margin = 4; bpy.ops.object.bake(type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, target=to)
     bake(objs["big"], "IMAGE_TEXTURES"); px = np.empty(SIZE * SIZE * 4, "f4"); im.pixels.foreach_get(px); px = px.reshape(SIZE, SIZE, 4)[:, :, :3]; got = px.max(2) > 0
-    for _ in range(3):                                                       # take the grain out: each spot looks to its neighbours, unless they are really different
+    ways = [(dy, dx) for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+    for _ in range(2): near = np.stack([np.where((np.roll(got, w, (0, 1)) & got)[..., None], np.roll(px, w, (0, 1)), px) for w in ways]); px = np.median(near, 0)      # lone sparks go first
+    for far in (1, 2, 4, 1):                                                 # then the grain: each spot looks to its neighbours, unless they are really different
         ws = np.zeros((SIZE, SIZE)); s = np.zeros_like(px); ref = px.mean(2)
-        for dy in (-1, 0, 1):
-            for dx in (-1, 0, 1): q = np.roll(px, (dy, dx), (0, 1)); e = np.exp(-((q.mean(2) - ref) / (.06 + .22 * ref)) ** 2) * got * np.roll(got, (dy, dx), (0, 1)); ws += e; s += q * e[..., None]
+        for w in ways: w = (w[0] * far, w[1] * far); q = np.roll(px, w, (0, 1)); e = np.exp(-((q.mean(2) - ref) / (.03 + .30 * ref)) ** 2) * got * np.roll(got, w, (0, 1)); ws += e; s += q * e[..., None]
         px = np.where(ws[..., None] > 0, s / np.maximum(ws, 1e-6)[..., None], px)
-    print("LIGHTMAP", np.percentile(px[got], [5, 50, 95]).round(2), flush=True); px[-10:, -10:] = 4.
+    px = soft(px); print("LIGHTMAP", np.percentile(px[got], [5, 50, 95]).round(2), flush=True); px[-10:, -10:] = 4.
     q = bpy.data.images.new("o", SIZE, SIZE); q.colorspace_settings.name = "Non-Color"; q.pixels.foreach_set(np.dstack([np.sqrt(np.clip(px / 4., 0, 1)), np.ones((SIZE, SIZE))]).astype("f4").ravel()); q.filepath_raw = f"{OUT}/{name}_light.png"; q.file_format = "PNG"; q.save()
     # the light that reaches a person, from six sides, every 80 cm
     nx, ny = round(ROOM[0] / .8), round(ROOM[1] / .8); c0 = np.array([((i + .5) / nx * ROOM[0] - ROOM[0] / 2, (j + .5) / ny * ROOM[1], 1.25) for j in range(ny - 1, -1, -1) for i in range(nx)]); tri = []
     for q in np.array([(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0), (0, 1, 0)], float): u = np.cross(q, (0, 0, 1) if abs(q[2]) < .5 else (1, 0, 0)); e = np.cross(q, u); tri.append([q * .03 + .02 * (u * math.cos(t) + e * math.sin(t)) for t in (0, 2.0944, 4.18879)])
     co = (c0[:, None, None] + np.array(tri)[None]).reshape(-1, 3); k = len(co); pm = bpy.data.meshes.new("probes"); pm.from_pydata(co.tolist(), [], np.arange(k).reshape(-1, 3).tolist()); pm.materials.append(bpy.data.materials.new("white")); lit = pm.color_attributes.new("light", "FLOAT_COLOR", "CORNER"); pm.color_attributes.active_color = lit; po = bpy.data.objects.new("probes", pm); sc.collection.objects.link(po); po.visible_shadow = po.visible_diffuse = False
     bake(po, "VERTEX_COLORS"); v = np.empty(k * 4, "f4"); pm.color_attributes["light"].data.foreach_get("color", v); bpy.data.objects.remove(po); v = v.reshape(ny, nx, 6, 3, 4)[..., :3].mean(3); dark = v.max((2, 3)) < .02
-    v[dark] = v[~dark].mean(0); v = np.sqrt(np.clip(v / 6, 0, 1)).transpose(0, 2, 1, 3).reshape(ny, nx * 6, 3); v = np.concatenate([v[::-1], v[::-1]])          # Blender keeps the bottom row first; both floors are the same
+    v[dark] = v[~dark].mean(0); v = np.sqrt(np.clip(soft(v) * (1, 1.25, 1.8)[WHICH] / 6, 0, 1)).transpose(0, 2, 1, 3).reshape(ny, nx * 6, 3); v = np.concatenate([v[::-1], v[::-1]])          # Blender keeps the bottom row first; both floors are the same
     q = bpy.data.images.new("p", nx * 6, ny * 2, alpha=True); q.colorspace_settings.name = "Non-Color"; q.alpha_mode = "CHANNEL_PACKED"; q.pixels.foreach_set(np.dstack([v, np.full(v.shape[:2], .8333)]).astype("f4").ravel()); q.filepath_raw = f"{OUT}/{name}_probes.png"; q.file_format = "PNG"; q.save(); print("PEOPLE", nx, ny, "mean", round(float((v ** 2 * 6).mean()), 2), flush=True)
     # what the room looks like from its middle, for whatever is shiny
     cd = bpy.data.cameras.new("c"); cd.type = "PANO"; cd.panorama_type = "EQUIRECTANGULAR"; c = bpy.data.objects.new("c", cd); sc.collection.objects.link(c); c.location = (marks.get("middle", [0])[0], marks["deep"] * .45, 1.6); c.rotation_euler = (math.pi / 2, 0, 0); sc.camera = c; sc.render.resolution_x, sc.render.resolution_y = 512, 256; sc.render.resolution_percentage = 100; sc.view_settings.view_transform = "Standard"; cy.samples = 48; sc.render.filepath = f"{OUT}/{name}_env.png"; bpy.ops.render.render(write_still=True); cy.samples = SAMPLES
@@ -460,7 +476,7 @@ def main():
         v, n, c, f = g["v"], g["n"], g["c"], g["f"]; L = np.ones((len(v), 3))
         if kind in objs and kind not in ("big", "glow"):
             o = objs[kind]; a = o.data.color_attributes.new("light", "FLOAT_COLOR", "CORNER"); o.data.color_attributes.active_color = a; o.data.color_attributes.render_color_index = o.data.color_attributes.find("light"); bake(o, "VERTEX_COLORS"); a = o.data.color_attributes["light"]; q = np.empty(f.size * 4, "f4"); a.data.foreach_get("color", q); q = q.reshape(-1, 4)[:, :3]; m = np.maximum(np.bincount(f.ravel(), minlength=len(v)), 1); L = np.stack([np.bincount(f.ravel(), q[:, i], len(v)) for i in range(3)], 1) / m[:, None]
-            kk = np.c_[np.round(v * 300), np.round(n * 3)].astype("i8"); _, inv = np.unique(kk, axis=0, return_inverse=True); inv = inv.ravel(); m = np.bincount(inv); L = np.stack([np.bincount(inv, L[:, i]) / m for i in range(3)], 1)[inv]
+            kk = np.c_[np.round(v * 300), np.round(n * 3)].astype("i8"); _, inv = np.unique(kk, axis=0, return_inverse=True); inv = inv.ravel(); m = np.bincount(inv); L = np.stack([np.bincount(inv, L[:, i]) / m for i in range(3)], 1)[inv]; L = soft(L)
         col = np.where(c[:, 3:4] > 0, c[:, :3] * c[:, 3:4], c[:, :3] * L); rgba = np.c_[np.sqrt(np.clip(col / 6., 0, 1)), 1 - c[:, 4]]; prims = []; clear = c[f[:, 0], 5] > 0
         for s, mask in enumerate((~clear, clear)):
             if not mask.any(): continue

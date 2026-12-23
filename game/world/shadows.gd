@@ -151,6 +151,8 @@ func let_go() -> void:
 
 ## Something made a sound. Walls take the edge off it.
 func noise(at: Vector3, loud: float, what: String) -> void:
+	if game.doors.now:
+		game.doors.now.heard(at, loud, what)
 	for q in game.people:
 		var far := q.global_position.distance_to(at)
 		if q.crew or far > loud or absf(q.global_position.y - at.y) > 3.6:

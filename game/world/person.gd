@@ -22,6 +22,7 @@ var sharp := false                 # sees through a borrowed face up close
 var _leg := 0
 var temp := false                  # stepped out of a car; goes home when nobody is looking
 var hp := 100.0
+var asleep := false                # in their own bed
 var down := 0.0                    # knocked out: seconds until they get up again
 var fear := 0.0                    # seconds of running left
 var hands := 0.0                   # hands up
@@ -116,7 +117,7 @@ func eyesight(p: Player) -> float:
 
 ## A noise. Officers go and look; everybody else just turns round.
 func hears(at: Vector3, what: String) -> void:
-	if down > 0.0 or hands > 0.0 or fear > 0.0 or mood == CHASE or guest and what == "step":
+	if asleep or down > 0.0 or hands > 0.0 or fear > 0.0 or mood == CHASE or guest and what == "step":
 		return
 	if what == "step":
 		if not law() or _ears > 0.0 or (at - global_position).dot(body.global_basis.z) > 0.0:
@@ -140,7 +141,7 @@ func hears(at: Vector3, what: String) -> void:
 
 ## Can this person see Miles right now? Eyes, not radar: distance, direction and walls all count, and crouching helps him.
 func sees(p: Player, reach := 0.0) -> bool:
-	if down > 0.0:
+	if down > 0.0 or asleep:
 		return false
 	if not game.shadows.den.is_empty():
 		return game.shadows.burned and mood == CHASE and global_position.distance_to(p.global_position) < 14.0
@@ -173,6 +174,10 @@ func _physics_process(dt: float) -> void:
 		if down <= 0.0:
 			_wake()
 		_walk(0.0, dt)
+		return
+	body.snug = asleep
+	if asleep:
+		body.down = true
 		return
 	if _tell > 0.0 and hands <= 0.0:
 		_tell -= dt
@@ -338,7 +343,7 @@ func panic(from: Vector3) -> void:
 	if law() or crew or down > 0.0 or hands > 0.0:
 		return
 	if fear <= 0.0:
-		_huddle = guest or randf() < 0.22
+		_huddle = guest or game.doors.now != null or randf() < 0.22
 		if randf() < 0.5:
 			say(["RUN!", "Oh no no no!", "He's got a GUN!", "I'm too pretty for this!", "Not tonight!"].pick_random(), 1.8)
 		if not _huddle:

@@ -61,6 +61,7 @@ var down := false                # knocked off his feet
 var held := false                 # somebody has them under the arms
 var tow := 0.0                     # and this one is doing the pulling
 var on_back := true
+var snug := false                # tucked in
 var _held := 0.0
 var kick := 0.0                  # recoil, set to 1 by a shot
 var punch := 0.0                 # set to 1 to swing, with the arm below
@@ -447,8 +448,8 @@ func pose(amp: float) -> void:
 		a = lerpf(a, lerpf(down, up, rise * 0.5 + 0.5), _air)
 		k = lerpf(k, deg_to_rad(lerpf(40.0 if lead else 32.0, 92.0 if lead else 48.0, rise * 0.5 + 0.5)), _air)
 		sole = lerpf(sole, deg_to_rad(lerpf(8.0, 34.0, rise * 0.5 + 0.5)), _air)
-		a = lerpf(a, (0.42 if lead else 0.05) * (1.0 if on_back else 0.3), lie)
-		k = lerpf(k, 0.85 if lead else 0.12, lie)
+		a = lerpf(a, 0.03 if snug else (0.42 if lead else 0.05) * (1.0 if on_back else 0.3), lie)
+		k = lerpf(k, 0.05 if snug else 0.85 if lead else 0.12, lie)
 		a = lerpf(a, -0.02 if lead else 0.06, _held)
 		k = lerpf(k, 0.10, _held)
 		sole = lerpf(sole, a - k + 0.5, lie)
@@ -519,9 +520,9 @@ func pose(amp: float) -> void:
 			bend = lerpf(bend, lerpf(2.05, 0.10, jab) if mine else 2.10, guard)
 			out = lerpf(out, 0.30, guard)
 		if lie > 0.0:
-			flex = lerpf(flex, 0.35 if lead else 1.9, lie)
-			bend = lerpf(bend, 0.5 if lead else 0.9, lie)
-			out = lerpf(out, -0.55, lie)
+			flex = lerpf(flex, 0.05 if snug else 0.35 if lead else 1.9, lie)
+			bend = lerpf(bend, 0.15 if snug else 0.5 if lead else 0.9, lie)
+			out = lerpf(out, -0.04 if snug else -0.55, lie)
 			flex = lerpf(flex, 0.42 if lead else 0.25, _held)
 			bend = lerpf(bend, 0.55, _held)
 			out = lerpf(out, 0.05, _held)

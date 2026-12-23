@@ -39,6 +39,7 @@ var last_known := Vector3.ZERO     # where the police last saw him, wherever he 
 var pickups: Array[Dictionary] = []
 var hud := Hud.new()
 var shadows := Shadows.new()
+var doors := Doors.new()
 var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoon}[City.now].new()
 var story := Story.new()
 var side := Side.new()
@@ -88,6 +89,8 @@ func _ready() -> void:
 	add_child(story)
 	side.game = self
 	add_child(side)
+	doors.game = self
+	add_child(doors)
 	if intro:
 		_crane.fov = 58.0
 		_crane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -245,7 +248,7 @@ func _officer(at: Vector2, n: int) -> Person:
 
 
 func out_of_play() -> bool:
-	return _out > 0.0 or film > 0.0 or title or scene
+	return _out > 0.0 or film > 0.0 or title or scene or doors.moving
 
 
 func is_hot(look: String) -> bool:
@@ -448,6 +451,7 @@ func knocked_out() -> void:
 func _free() -> void:                                                    # Kai talks him out of it; the bag stays behind
 	if player.car:
 		player.get_out()
+	doors.close()
 	player.health = 100.0
 	player.body.down = false
 	player.thief.reset()
