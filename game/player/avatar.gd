@@ -37,6 +37,19 @@ const THIGH := 0.390
 const SHIN := 0.431
 const KNUCKLE := Vector3(0.0497, -0.1154, -0.9921)      # the line across the left knuckles
 
+# RGB is reflected light, W controls how much fill survives under the city sun.
+const STREET_TONE := {
+	"westbrook": Vector4(1.0, 0.64, 0.37, 1.0),
+	"miami": Vector4(1.0, 0.52, 0.72, 0.68),
+	"losangeles": Vector4(1.0, 0.77, 0.44, 0.42),
+}
+const SKY_DIR := {
+	"westbrook": Vector3(-0.72, 0.56, 0.41),
+	"miami": Vector3(-0.95, 0.29, 0.12),
+	"losangeles": Vector3(-0.88, 0.34, -0.32),
+}
+
+
 var who := "miles/miles"          # which body, under assets/
 var skin := "_body"               # which of its looks
 var layer := 1                   # 3 for Miles, who gets real lamps
@@ -125,13 +138,14 @@ func steady() -> bool:                # the gun is up and pointing where he look
 	return _aim > 0.75
 
 
-
 func dress(mesh: MeshInstance3D) -> void:
 	for i in mesh.mesh.get_surface_count():
 		var kind := mesh.mesh.surface_get_material(i).resource_name
 		var m := ShaderMaterial.new()
 		m.shader = load("res://player/toon.gdshader")
 		m.set_shader_parameter("tex", load({"body": "res://assets/%s%s.png" % [who, skin], "hair": "res://assets/%s_loc.png" % who, "eye": "res://assets/miles/miles_eye.png"}.get(kind, "res://assets/westbrook/plain.png")))
+		m.set_shader_parameter("street_tone", STREET_TONE[City.now])
+		m.set_shader_parameter("sky_dir", SKY_DIR[City.now])
 		m.set_shader_parameter("gloss", 0.55 if kind == "metal" else 0.0)
 		m.set_shader_parameter("is_eye", kind == "eye")
 		m.set_shader_parameter("is_hair", kind == "hair")

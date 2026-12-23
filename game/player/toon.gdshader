@@ -1,7 +1,9 @@
-// Characters: soft two-step cartoon light with a cool rim, on top of the painted texture.
+// Characters: soft two-step cartoon light with colour picked up from the city.
 shader_type spatial;
 render_mode cull_back;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform vec4 street_tone = vec4(0.0);
+uniform vec3 sky_dir = vec3(0.0, 1.0, 0.0);
 uniform bool is_eye = false;
 uniform bool is_hair = false;
 uniform float gloss = 0.0;
@@ -26,20 +28,38 @@ float steps(float n) {
 }
 void fragment() {
 	ALBEDO = texture(tex, UV).rgb * COLOR.rgb * tint;
-	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
-	// Keep the fill warm around the face, with a cooler edge on the shadow side.
+	float grazing = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float edge = pow(grazing, 3.5);
+	// Match the broad sky and reflected street colours without sampling a second texture.
 	vec3 world_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
-	float sky = smoothstep(-0.45, 0.65, world_normal.y);
+	float sky = smoothstep(-0.48, 0.65, world_normal.y);
 	vec3 fill = mix(vec3(0.105, 0.068, 0.085), vec3(0.22, 0.18, 0.18), sky);
-	vec3 rim = mix(vec3(0.23, 0.22, 0.54), vec3(1.0, 0.58, 0.32), NORMAL.x * 0.5 + 0.5);
-	EMISSION = ALBEDO * fill + rim * edge * (0.14 + 0.40 * sky);
-	if (is_eye) {
-		// A small studio catchlight survives even in streets without a sun.
-		float glint = dot(NORMAL, vec3(-0.18, 0.24, 0.954));
-		EMISSION += vec3(1.0, 0.95, 0.85) * smoothstep(0.990, 0.999, glint);
-	} else if (is_hair) {
-		float sheen = smoothstep(0.45, 0.88, NORMAL.y) * (1.0 - edge);
-		EMISSION += vec3(0.058, 0.045, 0.088) * sheen;
+	if (street_tone.a > 0.0) {
+		vec3 warm = street_tone.rgb;
+		float turn = dot(world_normal, sky_dir);
+		float lit = smoothstep(-0.18, 0.58, turn);
+		// Keep the soft shadow side cool. Wrap the city colour over rounded forms.
+		vec3 bounce = mix(vec3(0.42, 0.47, 0.72), warm, lit);
+		ALBEDO *= mix(vec3(0.82, 0.85, 0.92), vec3(1.0), lit);
+		float roll = grazing * grazing;
+		EMISSION = ALBEDO * (fill + bounce * (0.12 + 0.34 * lit) * street_tone.a);
+		EMISSION += bounce * (0.05 + 0.16 * sky) * roll + warm * edge * lit * 0.52;
+		if (is_eye) {
+			float glint = dot(NORMAL, vec3(-0.18, 0.24, 0.954));
+			EMISSION += vec3(1.0, 0.95, 0.85) * smoothstep(0.990, 0.999, glint);
+		} else if (is_hair) {
+			float sheen = smoothstep(0.18, 0.87, turn) * (1.0 - edge);
+			EMISSION += bounce * (0.032 + 0.125 * sheen);
+		} else if (gloss > 0.0) {
+			// The metal surface stores silver or gold in linear vertex colour.
+			ALBEDO = sqrt(COLOR.rgb) * tint;
+			float strip = smoothstep(0.68, 0.93, dot(NORMAL, vec3(-0.32, 0.54, 0.78)));
+			EMISSION = ALBEDO * (0.21 + 0.32 * sky + warm * strip);
+		}
+	} else {
+		// Non-character props also use this shader.
+		vec3 rim = mix(vec3(0.23, 0.22, 0.54), vec3(1.0, 0.58, 0.32), NORMAL.x * 0.5 + 0.5);
+		EMISSION = ALBEDO * fill + rim * edge * (0.14 + 0.40 * sky);
 	}
 	EMISSION += ALBEDO * lamp_col * steps(dot(NORMAL, normalize((VIEW_MATRIX * vec4(lamp_dir, 0.0)).xyz)) * 0.5 + 0.5);
 	EMISSION += ALBEDO * vec3(1.0, 0.87, 0.74) * key.w * steps(dot(NORMAL, normalize((VIEW_MATRIX * vec4(key.xyz, 0.0)).xyz)) * 0.5 + 0.5);
