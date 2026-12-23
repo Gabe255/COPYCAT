@@ -36,7 +36,7 @@ func _ready() -> void:
 		game.hot.clear()
 		game._calm()
 		var mates := some.slice(0, 3 if k == "popper" else 1)
-		var far := {"zapper": 7.0, "shotgun": 8.0}.get(k, 9.5) as float
+		var far := {"zapper": 7.0, "shotgun": 8.0}.get(k, 8.2) as float          # the shop fronts start at 9.1
 		for j in mates.size():
 			var q: Person = mates[j]
 			q.process_mode = Node.PROCESS_MODE_INHERIT
@@ -91,6 +91,8 @@ func _ready() -> void:
 		if k == "popper":
 			await _wait(0.25)
 			await _shoot("confetti")
+			var paper: Array = game.get_children().filter(func(c: Node) -> bool: return c is CPUParticles3D and c.amount > 200)
+			_ok(paper and (paper[-1] as CPUParticles3D).capture_aabb().get_center().length() < 3.0, "the paper flies where it landed")
 		for q: Person in mates:
 			q.global_position = Vector3(-65.0, 0.15, 7.0)
 		p.gun.clip[k] = 0

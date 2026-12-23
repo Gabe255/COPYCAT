@@ -104,5 +104,7 @@ void fragment() {
 	c += vec3(1.0, 0.72, 0.25) * want * (0.10 + edge) * (0.55 + 0.45 * sin(TIME * 3.2));
 	vec3 torn = band > 0.5 ? vec3(0.55, 0.16, 1.0) : vec3(0.10, 0.85, 1.0);
 	c = mix(c, torn * 1.5, shift * 0.8 * step(0.25, fract(band * 3.0)));
+	float peak = max(c.r, max(c.g, c.b));                                            // a white shirt under a party lamp is bright, not a lamp
+	c *= peak > 0.8 ? (0.8 + 0.36 * (1.0 - exp((0.8 - peak) / 0.36))) / peak : 1.0;
 	ALBEDO = c;
 }

@@ -56,6 +56,7 @@ static func _glow_mat() -> StandardMaterial3D:
 
 static func _burst(on: Node3D, at: Vector3, n: int, secs: float, size: Vector2) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
+	p.emitting = false                     # it starts by itself the moment it is added, before anybody has said where
 	p.one_shot = true
 	p.explosiveness = 0.9
 	p.amount = n
@@ -88,7 +89,7 @@ static func sparks(on: Node3D, at: Vector3, colour: Color, n: int, away := Vecto
 
 ## Every colour at once, and it takes its time coming down.
 static func confetti(on: Node3D, at: Vector3) -> void:
-	var p := _burst(on, at, 150, 2.6, Vector2(0.055, 0.085))
+	var p := _burst(on, at, 260, 3.2, Vector2(0.10, 0.15))
 	var m := p.mesh.material as StandardMaterial3D
 	m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
