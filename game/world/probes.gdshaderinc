@@ -23,3 +23,14 @@ vec3 probe_light(vec3 n) {
 	vec3 k = n * n;
 	return k.x * probe_side(n.x < 0.0 ? 1.0 : 0.0) + k.y * probe_side(n.y < 0.0 ? 3.0 : 2.0) + k.z * probe_side(n.z < 0.0 ? 5.0 : 4.0);
 }
+// What even black paint gives back of the light around it. For walls and things: p is the spot, n the way it faces, to the eye.
+vec3 probe_sheen(vec3 p, vec3 n, vec3 from) {
+	if (probe_box.z < 1.0) {
+		return vec3(0.0);
+	}
+	vec3 r = reflect(-from, n), k = abs(r);
+	float side = k.x > k.y && k.x > k.z ? (r.x < 0.0 ? 1.0 : 0.0) : k.y > k.z ? (r.y < 0.0 ? 3.0 : 2.0) : (r.z < 0.0 ? 5.0 : 4.0);
+	vec2 uv = clamp((p.xz + n.xz * 0.6 - probe_box.xy) / probe_box.zw, vec2(1.0) / probe_box.zw, 1.0 - vec2(1.0) / probe_box.zw);
+	vec3 c = textureLod(probes, vec2((uv.x + side) / 6.0, uv.y * 0.5), 0.0).rgb;
+	return c * c * 6.0 * (0.040 + 0.20 * pow(1.0 - clamp(dot(n, from), 0.0, 1.0), 4.0));
+}
