@@ -34,7 +34,13 @@ var _look_id := -1
 var _home := Vector2.ZERO
 var _look := Vector2.ZERO
 var _look_at := Vector2.ZERO
-var diagnostic_events := {"duplicate_touch": 0, "orphan_stick": 0, "slow_samples": 0}
+var diagnostic_events := {"duplicate_touch": 0, "orphan_stick": 0, "slow_samples": 0, "touch_cancel": 0, "unowned_drag": 0, "movement_drop": 0, "run_state_drop": 0, "button_mismatch": 0}
+var _previous_stick_strength := 0.0
+var _previous_move_id := -1
+var _previous_run := false
+var _run_sample_valid := false
+var _button_mismatch_active := false
+var _unowned_drag_active := false
 var _diagnostic_clock := 0.0
 var _low_fps_streak := 0
 
@@ -66,6 +72,8 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var event := make_input_local(e) as InputEventScreenTouch
 		if not event.pressed or event.canceled:
+			if event.canceled and (event.index == _move_id or event.index == _look_id or _down.has(event.index)):
+				_count_anomaly("touch_cancel")
 			_release_finger(event.index)
 			return
 		if not is_visible_in_tree() or get_tree().paused:
@@ -76,6 +84,7 @@ func _input(e: InputEvent) -> void:
 			diagnostic_events.duplicate_touch += 1
 			return
 		taps += 1
+		_unowned_drag_active = false
 		var a := _hit(event.position)
 		if a in ["pause", "map"]:
 			menu_requested.emit(a)
@@ -105,6 +114,9 @@ func _input(e: InputEvent) -> void:
 			# Absolute local positions stay independent of other moving fingers.
 			_look += event.position - _look_at
 			_look_at = event.position
+		elif not _down.has(event.index) and not _unowned_drag_active:
+			_count_anomaly("unowned_drag")
+			_unowned_drag_active = true
 	elif _move_id < 0 and _look_id < 0 and _down.is_empty():
 		if e is InputEventJoypadButton and e.pressed or e is InputEventKey and e.pressed and not e.echo or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
 			active = false
@@ -144,6 +156,11 @@ func _release_finger(index: int) -> void:
 
 ## Every finger off the glass.
 func drop() -> void:
+	_previous_move_id = -1
+	_previous_stick_strength = 0.0
+	_run_sample_valid = false
+	_button_mismatch_active = false
+	_unowned_drag_active = false
 	for index: int in _down.keys():
 		_release_finger(index)
 	_move_id = -1
@@ -168,11 +185,38 @@ func take_look() -> Vector2:
 
 
 ## Only drawn again when something on it changed: every shape costs a slow phone a little each time.
-func diagnostic_summary() -> String:
-	return "Duplicate touch events: %d | Orphan joystick resets: %d | Low FPS intervals: %d" % [diagnostic_events.duplicate_touch, diagnostic_events.orphan_stick, diagnostic_events.slow_samples]
+func _count_anomaly(kind: String) -> void:
+	diagnostic_events[kind] = mini(9999, int(diagnostic_events.get(kind, 0)) + 1)
 
+
+## Compare consecutive samples only; an intentional release is not an anomaly.
+func observe_run_state(running: bool, eligible: bool) -> void:
+	var valid := eligible and _move_id >= 0 and stick.length() >= 0.9
+	if valid and _run_sample_valid and _previous_run and not running:
+		_count_anomaly("run_state_drop")
+	_previous_run = running
+	_run_sample_valid = valid
+
+
+func diagnostic_summary() -> String:
+	var parts := PackedStringArray()
+	for key: String in diagnostic_events:
+		parts.append("%s: %d" % [key, diagnostic_events[key]])
+	return " | ".join(parts)
 
 func _sample_diagnostics(dt: float) -> void:
+	var strength := stick.length()
+	if _move_id >= 0 and _move_id == _previous_move_id and _previous_stick_strength >= 0.9 and strength <= 0.05:
+		_count_anomaly("movement_drop")
+	_previous_move_id = _move_id
+	_previous_stick_strength = strength
+	var mismatch := false
+	for action: String in _down.values():
+		if InputMap.has_action(action) and not Input.is_action_pressed(action):
+			mismatch = true
+	if mismatch and not _button_mismatch_active:
+		_count_anomaly("button_mismatch")
+	_button_mismatch_active = mismatch
 	if _move_id < 0 and (stick != Vector2.ZERO or rush):
 		diagnostic_events.orphan_stick += 1
 		stick = Vector2.ZERO
