@@ -15,13 +15,14 @@ uniform sampler2D decal : source_color, filter_linear_mipmap, repeat_disable, hi
 uniform vec4 seams = vec4(9.0);                        // where the door gaps are along the car, then the bonnet and boot lines
 varying vec3 mine;
 varying vec3 at;
+varying float highlight;
 #include "res://world/pops.gdshaderinc"
 void vertex() {
 	mine = VERTEX;
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
-vec3 street(vec3 r) {
-	return textureLod(env, vec2(atan(r.x, -r.z) / TAU + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) / PI), 0.5).rgb;
+vec3 street(vec3 r, float lod) {
+	return textureLod(env, vec2(atan(r.x, -r.z) / TAU + 0.5, 0.5 - asin(clamp(r.y, -1.0, 1.0)) / PI), lod).rgb;
 }
 float paint_or_door(float a, vec3 p) {
 	return a < 0.3 || a > 0.9 && p.y > 0.36 && p.y < 0.98 ? 1.0 : 0.0;
@@ -41,13 +42,23 @@ void fragment() {
 	c *= 1.0 - 0.8 * soot;
 	vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz;
 	float edge = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 4.0);
-	float mirror = polish * (0.16 + 0.84 * edge) * (1.0 - soot) * (paint > 0.5 ? 1.0 : c.b > c.r * 1.7 && c.b < 0.1 ? 1.6 : dot(c, vec3(0.333)) < 0.03 ? 0.35 : 1.0);
+	// Glass has a blue tint in motors.py. Classify before decals and soot.
+	float glass = (1.0 - paint) * step(1.7 * own.r, own.b) * (1.0 - step(0.1, own.b));
+	float rubber = (1.0 - paint - glass) * (1.0 - step(0.03, dot(own, vec3(0.333))));
+	highlight = polish * (1.0 - 0.92 * rubber) * (1.0 - soot) * (1.0 - lamp);
+	float lod = 0.45 + 1.25 * paint + 2.0 * rubber;
+	float mirror = polish * (0.12 + 0.88 * edge) * (1.0 - soot);
+	mirror *= 1.0 + 0.45 * glass - 0.84 * rubber;
+	// A broad sky reflection separates the curved roof from the side panels.
+	float sky = smoothstep(-0.08, 0.14, r.y);
+	vec3 reflection = street(r, lod) * (1.0 - 0.52 * glass);
+	reflection += vec3(0.24, 0.43, 0.74) * sky * (glass + 0.34 * paint);
 	vec3 l = normalize((VIEW_MATRIX * vec4(lamp_dir, 0.0)).xyz);
 	float lit = clamp(dot(n, l) * 0.5 + 0.5, 0.0, 1.0);
 	EMISSION = c * (0.10 + lamp_col * (0.18 + 0.82 * lit * lit)) * (1.0 - lamp);
 	EMISSION += c * moving_light(at, (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz) * (1.0 - lamp);
-	EMISSION += street(r) * mirror * 2.4 * (1.0 - lamp);
-	EMISSION += lamp_col * pow(clamp(dot(n, normalize(l + VIEW)), 0.0, 1.0), 60.0) * polish * 1.6 * (1.0 - lamp);
+	EMISSION += reflection * mirror * 2.4 * (1.0 - lamp);
+	EMISSION += lamp_col * pow(clamp(dot(n, normalize(l + VIEW)), 0.0, 1.0), 60.0) * highlight * 1.6;
 	float red = step(COLOR.g + 0.2, COLOR.r) * step(0.6, COLOR.a), blue = step(COLOR.r + 0.2, COLOR.b) * step(0.6, COLOR.a);
 	EMISSION += lamp * own * mix(lights * 1.7 + 0.15, 0.25 + dot(siren, vec2(red, blue)) * 5.0, max(red, blue));
 	EMISSION += vec3(1.0, 0.72, 0.25) * want * (0.12 + edge) * (0.55 + 0.45 * sin(TIME * 3.2));
@@ -57,5 +68,5 @@ void fragment() {
 void light() {
 	float n = dot(NORMAL, LIGHT) * 0.5 + 0.5;
 	DIFFUSE_LIGHT += n * n * ATTENUATION * LIGHT_COLOR / PI;
-	SPECULAR_LIGHT += pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), 60.0) * polish * ATTENUATION * LIGHT_COLOR;
+	SPECULAR_LIGHT += pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), 60.0) * highlight * ATTENUATION * LIGHT_COLOR;
 }

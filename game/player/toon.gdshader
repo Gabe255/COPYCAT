@@ -2,6 +2,8 @@
 shader_type spatial;
 render_mode cull_back;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform bool is_eye = false;
+uniform bool is_hair = false;
 uniform float gloss = 0.0;
 uniform vec3 tint : source_color = vec3(1.0);
 uniform vec3 lamp_dir = vec3(0.0, 1.0, 0.0);      // light borrowed from the nearest street lamps, for everyone but Miles
@@ -20,15 +22,28 @@ void vertex() {
 	VERTEX.z += (fract(band * 7.0) - 0.5) * 0.20 * shift;
 }
 float steps(float n) {
-	return 0.22 + 0.46 * smoothstep(0.36, 0.56, n) + 0.32 * smoothstep(0.66, 0.92, n);
+	return 0.18 + 0.51 * smoothstep(0.27, 0.59, n) + 0.31 * smoothstep(0.68, 0.90, n);
 }
 void fragment() {
 	ALBEDO = texture(tex, UV).rgb * COLOR.rgb * tint;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
-	EMISSION = ALBEDO * 0.10 + vec3(0.30, 0.22, 0.52) * edge * 0.28;
+	// Keep the fill warm around the face, with a cooler edge on the shadow side.
+	vec3 world_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
+	float sky = smoothstep(-0.45, 0.65, world_normal.y);
+	vec3 fill = mix(vec3(0.105, 0.068, 0.085), vec3(0.22, 0.18, 0.18), sky);
+	vec3 rim = mix(vec3(0.23, 0.22, 0.54), vec3(1.0, 0.58, 0.32), NORMAL.x * 0.5 + 0.5);
+	EMISSION = ALBEDO * fill + rim * edge * (0.14 + 0.40 * sky);
+	if (is_eye) {
+		// A small studio catchlight survives even in streets without a sun.
+		float glint = dot(NORMAL, vec3(-0.18, 0.24, 0.954));
+		EMISSION += vec3(1.0, 0.95, 0.85) * smoothstep(0.990, 0.999, glint);
+	} else if (is_hair) {
+		float sheen = smoothstep(0.45, 0.88, NORMAL.y) * (1.0 - edge);
+		EMISSION += vec3(0.058, 0.045, 0.088) * sheen;
+	}
 	EMISSION += ALBEDO * lamp_col * steps(dot(NORMAL, normalize((VIEW_MATRIX * vec4(lamp_dir, 0.0)).xyz)) * 0.5 + 0.5);
 	EMISSION += ALBEDO * vec3(1.0, 0.87, 0.74) * key.w * steps(dot(NORMAL, normalize((VIEW_MATRIX * vec4(key.xyz, 0.0)).xyz)) * 0.5 + 0.5);
-	EMISSION += ALBEDO * (party_light(at) * 0.9 + moving_light(at, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * 0.8);
+	EMISSION += ALBEDO * (party_light(at) * 0.9 + moving_light(at, world_normal) * 0.8);
 	EMISSION += vec3(1.0, 0.72, 0.25) * want * (0.10 + edge) * (0.55 + 0.45 * sin(TIME * 3.2));
 	vec3 torn = band > 0.5 ? vec3(0.55, 0.16, 1.0) : vec3(0.10, 0.85, 1.0);
 	EMISSION = mix(EMISSION, torn * 1.5, shift * 0.8 * step(0.25, fract(band * 3.0)));

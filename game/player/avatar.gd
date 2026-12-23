@@ -132,7 +132,9 @@ func dress(mesh: MeshInstance3D) -> void:
 		var m := ShaderMaterial.new()
 		m.shader = load("res://player/toon.gdshader")
 		m.set_shader_parameter("tex", load({"body": "res://assets/%s%s.png" % [who, skin], "hair": "res://assets/%s_loc.png" % who, "eye": "res://assets/miles/miles_eye.png"}.get(kind, "res://assets/westbrook/plain.png")))
-		m.set_shader_parameter("gloss", {"metal": 0.55}.get(kind, 0.0))
+		m.set_shader_parameter("gloss", 0.55 if kind == "metal" else 0.0)
+		m.set_shader_parameter("is_eye", kind == "eye")
+		m.set_shader_parameter("is_hair", kind == "hair")
 		mesh.set_surface_override_material(i, m)
 		_mats.append(m)
 	mesh.layers = layer
