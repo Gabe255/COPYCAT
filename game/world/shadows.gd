@@ -118,6 +118,15 @@ func lurk(want: Vector2, dt: float) -> void:
 		leave(Basis(Vector3.UP, p.yaw) * Vector3(want.x, 0, want.y))
 
 
+## Taken away from here, wherever he was hiding and whoever he was carrying.
+func forget() -> void:
+	let_go()
+	if den:
+		den = {}
+		burned = false
+		p._box.set_deferred("disabled", false)
+
+
 ## In with him, or in there alone: nobody trips over them.
 func stash(q: Person, d: Dictionary) -> void:
 	dragging = null

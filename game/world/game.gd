@@ -60,6 +60,7 @@ var _said := {}
 var _more := 0.0
 var picks := Picks.new()
 var _hush := 0.0
+var _stuck := 0.0
 var _loot_scene: Node3D = load("res://assets/loot/loot.glb").instantiate()
 
 
@@ -491,10 +492,21 @@ func knocked_out() -> void:
 	hud.busted(player.thief.worth(), "LIGHTS OUT")
 
 
+## The way through a door takes about a second. If it never ends, give him the controls back and write it down.
+func _unstick(dt: float) -> void:
+	_stuck = _stuck + dt if doors.moving else 0.0
+	if _stuck > 10.0:
+		_stuck = 0.0
+		doors.moving = false
+		doors._veil(0.0)
+		player.touch._count_anomaly("stuck_state")
+
+
 func _free() -> void:                                                    # Kai talks him out of it; the bag stays behind
 	if player.car:
 		player.get_out()
 	doors.close()
+	shadows.forget()
 	player.health = 100.0
 	player.body.down = false
 	player.thief.reset()
@@ -604,6 +616,7 @@ func _physics_process(dt: float) -> void:
 		if p.left <= 0.0:
 			p.node.queue_free()
 			pickups.erase(p)
+	_unstick(dt)
 	if _out > 0.0:
 		_out -= dt
 		if _out <= 0.0:

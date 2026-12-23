@@ -353,6 +353,9 @@ func _offered() -> void:
 	game.story.breathe(999.0)                                     # no waiting for the phone
 	await _goal("has a job")
 	await _put(Story.JOBS[game.story.step][3])
+	await _wait(0.2)
+	_ok(not game.story.on and p.thief.target.get("verb", "") == "START", "it waits for a yes")
+	await _hold("act", 0.7)
 
 
 ## Until the goal on screen says this.
@@ -377,19 +380,21 @@ func _put(at: Vector3) -> void:
 
 func _tick() -> float:
 	await get_tree().physics_frame
-	return 1.0 / 60.0
+	return 0.0 if game.scene and OS.get_environment("FULL") else 1.0 / 60.0      # a scene takes as long as it takes
 
 
 func _wait(secs: float) -> void:
-	for i in int(secs * 60.0):
-		await get_tree().physics_frame
+	while secs > 0.001:
+		secs -= await _tick()
 
 
 func _hold(a: String, secs: float) -> void:
 	Input.action_press(a)
-	await _wait(secs)
+	for i in int(secs * 60.0):                                     # a thumb does not know there is a scene on
+		await get_tree().physics_frame
 	Input.action_release(a)
-	await _wait(0.1)
+	for i in 6:
+		await get_tree().physics_frame
 
 
 func _tap(a: String) -> void:
@@ -406,7 +411,7 @@ func _process(_dt: float) -> void:
 	if not is_instance_valid(game):
 		return
 	if not _film:
-		game.hud.skip = game.hud.skip or game.scene
+		game.hud.skip = game.hud.skip or game.scene and not OS.get_environment("FULL")      # FULL=1: watch every scene to the end
 		return
 	if game.story._from != _last and game.scene:
 		_last = game.story._from

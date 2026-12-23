@@ -560,6 +560,7 @@ func _police(p: Player, near: float, dt: float) -> float:
 
 func _stroll(dt: float) -> float:
 	if round:
+		_leg %= round.size()                              # a job may have given him a shorter one
 		if _goal == Vector3.INF:
 			_go(round[_leg][0])
 			_wait = round[_leg][2]

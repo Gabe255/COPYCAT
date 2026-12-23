@@ -19,25 +19,27 @@ static func _read(at: String) -> Dictionary:
 	return {}
 
 
-static func _write(at: String, d: Dictionary) -> void:
+static func _write(at: String, d: Dictionary) -> bool:
 	var f := FileAccess.open(at + ".new", FileAccess.WRITE)            # whole or not at all
 	if f == null:
-		return
+		return false
 	f.store_string(JSON.stringify(d))
 	f.flush()
 	var write_error := f.get_error()
 	f.close()
 	if write_error != OK:
 		push_warning("Save write failed; existing files left untouched.")
-		return
+		return false
 	if FileAccess.file_exists(at):
 		var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(at))
 		if old is Dictionary:
 			if DirAccess.copy_absolute(at, at + ".bak.new") != OK or DirAccess.rename_absolute(at + ".bak.new", at + ".bak") != OK:
 				push_warning("Could not preserve previous save; write skipped.")
-				return
+				return false
 	if DirAccess.rename_absolute(at + ".new", at) != OK:
 		push_warning("Could not replace save; previous save preserved.")
+		return false
+	return true
 
 
 static func city() -> String:
@@ -49,7 +51,8 @@ static func store(game: Game, there := City.now) -> void:
 	if not Game.intro:                                                    # tests leave his save alone
 		return
 	var g := game.player.gun
-	_write(AT, {"city": there, "money": game.money, "step": game.story.step, "own": game.own, "spare": g.spare, "clip": g.clip, "side": game.side.keep(), "said": game._said.keys(), "grudge": game.doors.grudge, "life": game.life.snapshot()})
+	if not _write(AT, {"city": there, "money": game.money, "step": game.story.step, "own": game.own, "spare": g.spare, "clip": g.clip, "side": game.side.keep(), "said": game._said.keys(), "grudge": game.doors.grudge, "life": game.life.snapshot()}):
+		game.player.touch._count_anomaly("save_failed")
 
 
 static func fetch(game: Game) -> void:

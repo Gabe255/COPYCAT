@@ -26,6 +26,8 @@ var _foe: Person
 var fighting := 0.0               # seconds since a fight that still count as one
 var combo := 0                    # the third one in a row is the big one
 var held: Person                  # an officer has him by the collar
+const GRIP := 8.0                  # seconds before a struggle is settled one way or the other
+var _held_for := 0.0
 var loose := 0.0                  # how nearly he has wriggled free
 var _pushes := 0
 
@@ -102,6 +104,7 @@ func grabbed(by: Person) -> void:
 		return
 	held = by
 	loose = 0.42
+	_held_for = 0.0
 	_pushes = player.touch.taps
 	player.gun.wheel = false
 	player.shake(0.10)
@@ -123,6 +126,9 @@ func _struggle(dt: float) -> void:
 		player.shake(0.03)
 		player.body.reach = 1.0
 	loose -= dt * (0.24 + 0.05 * game.heat)
+	_held_for += dt
+	if _held_for > GRIP:                                                 # an even match does not go on for ever
+		loose = 1.0 if loose >= 0.42 else 0.0
 	if loose >= 1.0:
 		var by := held
 		held = null

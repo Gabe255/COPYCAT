@@ -112,6 +112,8 @@ func _list() -> void:
 			_row("Settings", func() -> void: open("settings", "pause"))
 			_row("Diagnostics", func() -> void: open("diagnostics", "pause"))
 			_row("Report a problem", func() -> void: open("report", "pause"), "", Callable(), "Review a report before opening GitHub.")
+			_row("Back to last save", restore, "", Callable(), "Hold it. Goes back to the last time the game saved. Your save is not changed." if Save.exists() else "Nothing saved yet.", not Save.exists())
+			_careful()
 			_row("Save and quit", _quit)
 			_careful()
 		"diagnostics":
@@ -281,6 +283,17 @@ func _report_problem(include_diagnostics: bool) -> void:
 	var err := OS.shell_open(url)
 	if err != OK:
 		DisplayServer.clipboard_set(url)
+
+
+## Start again from the file, without writing to it first. For when something has gone wrong and there is no way out.
+func restore(reload := true) -> void:
+	if not Save.exists():
+		return
+	get_tree().paused = false
+	City.go(Save.city())
+	City.landed = true
+	if reload:
+		get_tree().reload_current_scene()
 
 
 func _quit() -> void:
@@ -565,11 +578,11 @@ func _draw_controls(w: float, inn: float) -> void:
 	var pad := touch.pad or not Input.get_connected_joypads().is_empty() and not touch.active
 	var all: Array = [["Move", "left stick"], ["Look", "right stick"]] if pad else [["Move", "W A S D"], ["Look", "mouse"]]
 	if touch.active and not pad:
-		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold anywhere"], ["Dance", "Phone, then Dance"]]
+		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold the skip button"], ["Dance", "Phone, then Dance"]]
 	else:
 		for a: Array in [["run", "Run"], ["jump", "Jump, climb, vault"], ["sneak", "Sneak"], ["act", "Take, talk, get in"], ["copy", "Copy a face"], ["aim", "Aim"], ["fire", "Punch, shoot"], ["swap", "Holster  (hold: all guns)"], ["map", "Map"]]:
 			all.append([a[1], Player.called(a[0], pad)])
-		all.append(["Skip a scene", "hold anything"])
+		all.append(["Skip a scene", "hold %s" % Player.called("jump", pad)])
 	var box := Rect2(w - 470.0 + 60.0 * (1.0 - inn), 120, 430, 46 + all.size() * 40.0)
 	draw_rect(box, Color(0.10, 0.07, 0.16, 0.85 * inn))
 	draw_rect(Rect2(box.position, Vector2(5, box.size.y)), Color(0.22, 0.88, 1.0, inn))

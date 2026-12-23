@@ -32,6 +32,8 @@ var _down := {}                   # finger -> action it is holding
 var _move_id := -1
 var _look_id := -1
 var _home := Vector2.ZERO
+var _thumb := -1                  # the finger that was steering when a scene or a menu took the controls away. It may still be there
+var _thumb_home := Vector2.ZERO
 var _look := Vector2.ZERO
 var _look_at := Vector2.ZERO
 var diagnostic_events := {"duplicate_touch": 0, "orphan_stick": 0, "slow_samples": 0, "touch_cancel": 0, "unowned_drag": 0, "movement_drop": 0, "run_state_drop": 0, "button_mismatch": 0}
@@ -76,8 +78,14 @@ func _input(e: InputEvent) -> void:
 				_count_anomaly("touch_cancel")
 			_release_finger(event.index)
 			return
+		if _thumb == event.index:
+			_thumb = -1
 		if not is_visible_in_tree() or get_tree().paused:
+			if event.position.x < size.x * 0.5 and _thumb < 0:          # getting ready before the picture comes back
+				_thumb = event.index
+				_thumb_home = event.position
 			return
+		var woke := pad                                             # with a controller the little map sits where the thumb goes
 		active = true
 		pad = false
 		if event.index == _move_id or event.index == _look_id or _down.has(event.index):
@@ -85,7 +93,7 @@ func _input(e: InputEvent) -> void:
 			return
 		taps += 1
 		_unowned_drag_active = false
-		var a := _hit(event.position)
+		var a := "" if woke else _hit(event.position)
 		if a in ["pause", "map", "phone"]:
 			menu_requested.emit(a)
 			return
@@ -108,6 +116,10 @@ func _input(e: InputEvent) -> void:
 		if not is_visible_in_tree() or get_tree().paused:
 			return
 		var event := make_input_local(e) as InputEventScreenDrag
+		if event.index == _thumb and _move_id < 0 and not _down.has(event.index) and event.index != _look_id:      # it never left the glass: carry on
+			_move_id = _thumb
+			_home = _thumb_home
+			_thumb = -1
 		if event.index == _move_id:
 			_move_thumb(event.position)
 		elif event.index == _look_id:
@@ -139,6 +151,8 @@ func _move_thumb(at: Vector2) -> void:
 
 
 func _release_finger(index: int) -> void:
+	if index == _thumb:
+		_thumb = -1
 	if index == _move_id:
 		_move_id = -1
 		stick = Vector2.ZERO
@@ -163,6 +177,9 @@ func drop() -> void:
 	_unowned_drag_active = false
 	for index: int in _down.keys():
 		_release_finger(index)
+	if _move_id >= 0:
+		_thumb = _move_id
+		_thumb_home = _home
 	_move_id = -1
 	_look_id = -1
 	stick = Vector2.ZERO
