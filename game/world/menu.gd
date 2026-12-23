@@ -1,7 +1,7 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "toys": "Dre's toys", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons", "diagnostics": "Diagnostics"}
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "toys": "Dre's toys", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons", "diagnostics": "Diagnostics", "report": "Review report"}
 const SHOP := ["shop", "guns", "ammo", "car", "toys"]
 const PUFF := 60
 const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
@@ -99,14 +99,21 @@ func _list() -> void:
 			_row("Map", func() -> void: open("map", "pause"))
 			_row("Settings", func() -> void: open("settings", "pause"))
 			_row("Diagnostics", func() -> void: open("diagnostics", "pause"))
-			_row("Report a problem", _report_problem, "", Callable(), "Opens the public bug report page. No game data is sent automatically.")
+			_row("Report a problem", func() -> void: open("report", "pause"), "", Callable(), "Review a report before opening GitHub.")
 			_row("Save and quit", _quit)
 			_careful()
 		"diagnostics":
 			_row("Frame rate", Callable(), "%d FPS" % Engine.get_frames_per_second(), Callable(), "Local snapshot. Nothing is uploaded.", true)
 			_row("Input mode", Callable(), "Touch" if game.player.touch.active else "Controller" if game.player.touch.pad else "Keyboard", Callable(), "", true)
 			_row("Reset touch input", func() -> void: game.player.touch.drop(); _list(), "", Callable(), "Clears stuck fingers and buttons.")
+			_row("Detected glitches", Callable(), str(game.player.touch.diagnostic_events.values().reduce(func(total: int, n: int) -> int: return total + n, 0)), Callable(), game.player.touch.diagnostic_summary(), true)
+			_row("Review bug report", func() -> void: open("report", "diagnostics"))
 			_row("Refresh diagnostics", _list)
+			_row("Back", _back)
+		"report":
+			_row("Report preview", Callable(), "", Callable(), game.player.touch.diagnostic_summary(), true)
+			_row("Open report with diagnostics", _report_problem.bind(true), "", Callable(), "Shares these counts in a public GitHub issue draft. Review it before submitting.")
+			_row("Open blank report", _report_problem.bind(false), "", Callable(), "No diagnostic counts included.")
 			_row("Back", _back)
 		"settings":
 			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["smooth", "Keep it smooth"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
@@ -233,10 +240,12 @@ func _play(fresh: bool) -> void:
 	game.start(fresh)
 
 
-func _report_problem() -> void:
+func _report_problem(include_diagnostics: bool) -> void:
 	var target := "https://github.com/Gabe255/COPYCAT/issues/new"
 	var heading := "COPYCAT bug report"
 	var description := "What happened?\n\nExpected behavior:\n\nDevice and browser (optional):\n\nBuild version (if known):\n"
+	if include_diagnostics:
+		description += "\nLocal diagnostics (review before sharing):\n" + game.player.touch.diagnostic_summary() + "\n"
 	var url := target + "?title=" + heading.uri_encode() + "&body=" + description.uri_encode()
 	var err := OS.shell_open(url)
 	if err != OK:
