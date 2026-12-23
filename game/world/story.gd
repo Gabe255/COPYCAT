@@ -1172,7 +1172,14 @@ func _gone(guest: Person) -> void:
 	game.hud.mark = Vector3.INF
 	game.people.erase(guest)
 	guest.queue_free()
-	shot(game.player.global_position + Vector3(0, 2.1, 0) + at.direction_to(game.player.global_position) * 2.6, at + Vector3(0, 1.0, 0), Vector3(0, 0.05, 0), 50.0)
+	var eye := game.player.global_position + Vector3(0, 2.1, 0)
+	var back := Vector3.ZERO
+	for a: float in [0.0, 0.6, -0.6, 1.1, -1.1]:                                     # straight back, or wherever there is no wall
+		var way := (at.direction_to(game.player.global_position) * 2.6).rotated(Vector3.UP, a)
+		way *= maxf(_room(eye, eye + way) - 0.2, 0.0) / 2.6
+		if way.length() > back.length() + 0.05:
+			back = way
+	shot(eye + back, at + Vector3(0, 1.0, 0), Vector3(0, 0.05, 0), 50.0)
 	await _wait(1.5)
 	cut()
 

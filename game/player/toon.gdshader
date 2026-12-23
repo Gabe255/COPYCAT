@@ -31,6 +31,12 @@ void vertex() {
 	VERTEX.x += (band - 0.5) * 0.34 * shift;
 	VERTEX.z += (fract(band * 7.0) - 0.5) * 0.20 * shift;
 }
+// The camera sets itself for people: a fire colours them, it does not repaint them, nor burn them out.
+vec3 exposed(vec3 light) {
+	float strong = max(light.r, max(light.g, light.b));
+	light = mix(light, vec3(dot(light, vec3(0.30, 0.55, 0.15))), 0.22 + 0.30 * smoothstep(0.7, 2.2, strong));
+	return light * (strong > 1.0 ? (1.0 + 0.55 * (1.0 - exp((1.0 - strong) / 0.55))) / strong : 1.0);
+}
 void fragment() {
 	vec3 n = normalize(NORMAL), own;
 	float open = 1.0, made = 0.25, crease = 0.0;
@@ -80,22 +86,23 @@ void fragment() {
 	light += lamp_col * 0.17 * pow(clamp(toward * 0.5 + 0.5, 0.0, 1.0), 2.0);
 	light += vec3(1.0, 0.87, 0.74) * key.w * 0.9 * pow(clamp(dot(world, key.xyz) * 0.5 + 0.5, 0.0, 1.0), 2.0);
 	light += party_light(at) * 0.9 + moving_light(at, world) * 0.8;
+	light = exposed(light);
 	vec3 c = own * light * hidden;
 
 	// what bounces off the surface instead of colouring it
-	vec3 around = probe_light(reflect(-look, world)) + lamp_col * 0.3;
-	vec3 behind = probe_light(-look);
+	vec3 around = exposed(probe_light(reflect(-look, world)) + lamp_col * 0.3);
+	vec3 behind = exposed(probe_light(-look)), lamp = exposed(lamp_col);
 	float shiny = clamp(dot(n, h), 0.0, 1.0);
 	float mirror = is_skin * (0.030 + 0.30 * edge) + leather * (0.045 + 0.40 * edge) + hair * (0.020 + 0.05 * edge) + metal * 0.45 + (made < 1.5 ? 0.012 : 0.0);
 	c = mix(c, own * around * 1.5, metal * 0.7) + around * mirror * (metal > 0.5 ? own * 1.6 : vec3(1.0)) * shade;
-	c += lamp_col * shade * (is_skin * 0.10 * pow(shiny, 18.0) + leather * 0.22 * pow(shiny, 46.0) + metal * 0.6 * pow(shiny, 60.0));
+	c += lamp * shade * (is_skin * 0.10 * pow(shiny, 18.0) + leather * 0.22 * pow(shiny, 46.0) + metal * 0.6 * pow(shiny, 60.0));
 	float soft = pow(1.0 - facing, 2.6) * (1.0 - is_skin) * (1.0 - leather) * (1.0 - hair) * step(made, 1.5);
 	c += mix(own, vec3(dot(own, vec3(0.3333))) + 0.06, 0.4) * (around + behind) * soft * mix(0.20, 0.24, fleece) * shade;      // fibres catch light at the edge of cloth
 	c += behind * edge * 0.10 * shade * (1.0 - hair);
 	if (hair > 0.5) {
 		vec3 strand = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz + n * 0.12);
 		float along = dot(strand, h);
-		c += (around * 0.10 + lamp_col * 0.16) * pow(sqrt(max(1.0 - along * along, 0.0)), 26.0) * shade;
+		c += (around * 0.05 + lamp * 0.06) * pow(sqrt(max(1.0 - along * along, 0.0)), 26.0) * shade;
 	}
 	if (made > 1.5 && made < 2.5) {
 		float glint = dot(normalize(NORMAL), normalize(vec3(-0.18, 0.24, 0.954)));
