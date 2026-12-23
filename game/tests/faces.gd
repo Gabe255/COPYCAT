@@ -1,0 +1,68 @@
+extends Node3D
+## Draws the little round portraits the HUD uses (assets/faces) and, with OUT set, a picture of the things worth stealing.
+
+
+func _ready() -> void:
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.66, 0.60, 0.76)
+	add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.5, 0.7, 0.0)
+	sun.light_energy = 1.4
+	add_child(sun)
+	var cam := Camera3D.new()
+	cam.fov = 16.0
+	add_child(cam)
+	var looks: Array = [["miles/miles", "_body"], ["jade/jade", "_body"]]
+	for i in 3:
+		looks.append(["people/officer", "_%d" % i])
+	for i in 6:
+		looks.append_array([["people/guy", "_%d" % i], ["people/lady", "_%d" % i]])
+	for l: Array in looks:
+		var a := Avatar.new()
+		a.who = l[0]
+		a.skin = l[1]
+		a.rotation.y = 0.28
+		add_child(a)
+		env.environment.background_color = Color(0.30, 0.20, 0.46) if "officer" not in l[0] else Color(0.16, 0.26, 0.46)
+		for i in 3:
+			await get_tree().process_frame
+		var eyes: float = a.skel.global_transform.origin.y + (a.skel.get_bone_global_pose(a.skel.find_bone("Head")).origin.y + 0.09) * a.scale.y
+		cam.position = Vector3(0.03, eyes + 0.02, 1.75)
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGBA8)
+		var n := im.get_height()
+		im = im.get_region(Rect2i((im.get_width() - n) / 2, 0, n, n))
+		im.resize(160, 160, Image.INTERPOLATE_LANCZOS)
+		for y in 160:
+			for x in 160:
+				var c := im.get_pixel(x, y)
+				c.a = clampf(79.5 - Vector2(x - 79.5, y - 79.5).length(), 0.0, 1.0)
+				im.set_pixel(x, y, c)
+		im.save_png("res://assets/faces/%s.png" % (l[0] + l[1]).get_file())
+		a.queue_free()
+	if OS.get_environment("OUT") != "":
+		env.environment.background_color = Color(0.36, 0.33, 0.42)
+		var i := 0
+		for m: MeshInstance3D in load("res://assets/loot/loot.glb").instantiate().find_children("*", "MeshInstance3D", true, false):
+			var c: MeshInstance3D = m.duplicate()
+			c.position = Vector3((["shoes", "token", "records", "tips", "boombox", "chain", "duffel"].find(str(m.name).get_slice("_", 0)) - 3) * 0.75, 0, 0)
+			c.rotation.y = 0.35
+			var mat := ShaderMaterial.new()
+			mat.shader = load("res://player/toon.gdshader")
+			mat.set_shader_parameter("tex", load("res://assets/westbrook/plain.png"))
+			c.set_surface_override_material(0, mat)
+			add_child(c)
+		cam.position = Vector3(0, 1.5, 11.0)
+		cam.fov = 17.0
+		cam.look_at(Vector3(0, 0.5, 0))
+		for k in 3:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(OS.get_environment("OUT") + "/loot.png")
+	get_tree().quit()

@@ -1,0 +1,299 @@
+class_name Person extends CharacterBody3D
+## Anyone on the block who is not Miles. Citizens stroll, mind their stall or dance; officers patrol, chase and search.
+
+enum { CALM, LOOK, CHASE, SEARCH }
+const SPOTS: Array[Vector2] = [Vector2(-60, -7), Vector2(-44, -7), Vector2(-30, -7), Vector2(-14, -7), Vector2(12, -6.6), Vector2(24, -7), Vector2(35, -6.6), Vector2(47, -7), Vector2(60, -7), Vector2(-58, 7), Vector2(-42, 7),
+	Vector2(-28, 7), Vector2(-12, 7), Vector2(14, 7.2), Vector2(24, 7.4), Vector2(40, 7), Vector2(56, 7), Vector2(6, -20), Vector2(6, -32), Vector2(-6, -22), Vector2(-6, -36), Vector2(6, 20), Vector2(-6, 22), Vector2(6, 36), Vector2(-6, 34), Vector2(40, 13), Vector2(46, 20)]
+
+var game: Game
+var cop := false
+var face_name := ""
+var post := Vector3.INF            # stall keepers and party guests stay here
+var facing := 0.0                  # which way the post looks
+var wallet := 0
+var mood := CALM
+var alert := 0.0                   # 0 has not noticed, 1 is sure
+var body := Avatar.new()
+var says := ""
+var last_seen := Vector3.ZERO
+var _say_for := 0.0
+var _way := PackedVector3Array()
+var _at := 0
+var _goal := Vector3.INF
+var _wait := 0.0
+var _plan := 0.0
+var _lost := 0.0
+var _hold := 0.0
+var _looks := 0
+var _vel := Vector3.ZERO
+var _tick := randi() % 60
+var _late := 0.0
+var _glance := 0.0
+var _robbed := -1.0
+var _hush := 0.0
+var _blob := StreetLight.blob()
+var _seen_by_camera := VisibleOnScreenNotifier3D.new()
+
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 0
+	var col := CollisionShape3D.new()
+	col.shape = CapsuleShape3D.new()
+	col.shape.radius = 0.26
+	col.shape.height = 1.75
+	col.position.y = 0.9
+	add_child(col)
+	add_child(body)
+	body.set_process(false)
+	body.rotation.y = facing
+	_blob.position.y = 0.03
+	add_child(_blob)
+	_seen_by_camera.aabb = AABB(Vector3(-0.8, -0.1, -0.8), Vector3(1.6, 2.2, 1.6))
+	add_child(_seen_by_camera)
+	_wait = randf() * 4.0
+
+
+func say(line: String, secs := 2.4) -> void:
+	says = line
+	_say_for = secs
+
+
+func look() -> String:
+	return body.who + body.skin
+
+
+## Can this person see Miles right now? Eyes, not radar: distance, direction and walls all count, and crouching helps him.
+func sees(p: Player) -> bool:
+	var to := p.global_position - global_position
+	var far := (17.0 if cop else 11.0) * (0.55 if p.sneaking else 1.0)
+	if mood == CHASE:
+		far = 26.0
+	if to.length() > far or absf(to.y) > 5.0:
+		return false
+	var flat := Vector3(to.x, 0.0, to.z)
+	if flat.length() > 0.9 and body.global_basis.z.normalized().dot(flat.normalized()) < (0.1 if mood == CHASE else 0.42):
+		return false
+	var space := get_world_3d().direct_space_state
+	for h: float in ([0.8] if p.sneaking else [1.5, 0.9]):
+		var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), p.global_position + Vector3(0, h, 0), 1)
+		if space.intersect_ray(ray).is_empty():
+			return true
+	return false
+
+
+func _physics_process(dt: float) -> void:
+	_tick += 1
+	_say_for -= dt
+	_hush -= dt
+	if _say_for <= 0.0:
+		says = ""
+	var p := game.player
+	var near := global_position.distance_to(p.global_position)
+	if _tick % 3 == 0 and (near < 27.0 or mood != CALM):
+		_notice(p, near, dt * 3.0)
+	if _robbed > 0.0:
+		_robbed -= dt
+		if _robbed <= 0.0:
+			say("My wallet! Somebody got my wallet!", 3.5)
+			game.trouble_at(global_position)
+	var pace := 0.0
+	if cop:
+		pace = _police(p, near, dt)
+	elif post == Vector3.INF:
+		pace = _stroll(dt)
+	else:
+		_glance -= dt
+		if _glance <= 0.0:                        # looks out at the street most of the time, then fusses with the stall
+			_looks += 1
+			_glance = randf_range(4.0, 6.5) if _looks % 2 else randf_range(2.6, 4.0)
+		if body.dancing:
+			pass
+		elif alert > 0.25:
+			_turn(p.global_position - global_position, dt)
+		else:
+			_turn(Basis(Vector3.UP, facing + (0.0 if _looks % 2 else PI * 0.9)) * Vector3(0, 0, 1), dt * 0.4)
+	_walk(pace, dt)
+
+
+func _notice(p: Player, near: float, dt: float) -> void:
+	var t := p.thief
+	var wrong := ""
+	if game.out_of_play():
+		alert = 0.0
+	elif t.stealing():
+		wrong = "steal"
+	elif cop and game.is_hot(t.look()):
+		wrong = "hot"
+	elif not cop and t.now > 0 and near < 5.0 and t.look() == look():
+		wrong = "double"
+	if wrong != "" and sees(p):
+		var keen := 1.0 / (0.30 + near * 0.075) * (1.0 if wrong != "double" else 0.35) * (0.45 if wrong == "steal" and "officer" in t.look() else 1.0)
+		alert = minf(alert + keen * dt, 1.0)
+		if alert >= 1.0 and _may_shout(wrong):
+			if wrong == "double":
+				say(["Is that... ME?!", "Hold on. That's MY face.", "Mom only had ONE of me."].pick_random(), 3.0)
+			elif cop:
+				_chase(p)
+				game.accuse(t.look(), p.global_position)
+			else:
+				say(["HEY! Put that back!", "THIEF! Somebody!", "I SAW that!", "Yo! He's stealing!"].pick_random(), 3.0)
+				game.accuse(t.look(), p.global_position)
+	elif mood != CHASE:
+		alert = maxf(alert - dt * 0.45, 0.0)
+
+
+func _may_shout(wrong: String) -> bool:            # one shout at a time
+	if cop and mood == CHASE or _hush > 0.0:
+		return false
+	_hush = 9.0 if wrong == "double" else 4.0
+	return true
+
+
+func rob() -> int:
+	var w := wallet
+	wallet = 0
+	_robbed = 13.0
+	return w
+
+
+func _chase(p: Player) -> void:
+	if mood != CHASE:
+		say(["Stop right there!", "Hey! You! Freeze!", "I got eyes on him!"].pick_random(), 2.0)
+	mood = CHASE
+	alert = 1.0
+	last_seen = p.global_position
+	_lost = 0.0
+
+
+func look_into(at: Vector3) -> void:
+	if mood != CHASE:
+		mood = LOOK
+		last_seen = at
+		_looks = 0
+		_go(at)
+
+
+## Miles changed face where nobody could see it: this officer is chasing a man who no longer exists.
+func baffled() -> void:
+	if mood == CHASE:
+		mood = SEARCH
+		_looks = 0
+		alert = 0.0
+		_go(last_seen)
+		say(["Where'd he go?!", "He was RIGHT here!", "Lost him... how'd I lose him?"].pick_random(), 3.0)
+
+
+func stand_down() -> void:
+	mood = CALM
+	alert = 0.0
+	_hush = 0.0
+	_goal = Vector3.INF
+	_way.clear()
+
+
+func _police(p: Player, near: float, dt: float) -> float:
+	match mood:
+		CHASE:
+			if game.is_hot(p.thief.look()) and sees(p):
+				_lost = 0.0
+				game.in_sight()
+			else:
+				_lost += dt
+			if _lost < 1.3:                           # he can guess where a man went for a second or so
+				last_seen = p.global_position
+			_plan -= dt
+			if _plan <= 0.0:
+				_plan = 0.25
+				_go(last_seen)
+			_hold = _hold + dt if near < 1.15 and _lost < 0.3 else 0.0
+			if _hold > 0.22:
+				_hold = 0.0
+				body.reach = 1.0
+				game.caught(self)
+			if _lost > 1.3 and _done():
+				mood = SEARCH
+				_looks = 0
+				say(["He's around here somewhere.", "Check the corners!"].pick_random())
+			return 5.15 + 0.32 * game.heat
+		LOOK, SEARCH:
+			if _done():
+				_wait -= dt
+				body.rotation.y += sin(_tick * 0.035) * 1.5 * dt
+				if _wait <= 0.0:
+					_looks += 1
+					_wait = 1.6
+					var a := randf() * TAU
+					if _looks > (3 if mood == LOOK else 99):
+						stand_down()
+					else:
+						_go(last_seen + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, 11.0))
+			return 4.2 if _looks < 1 else 2.6
+	return _stroll(dt)
+
+
+func _stroll(dt: float) -> float:
+	if _goal == Vector3.INF or _done():
+		_wait -= dt
+		if _wait <= 0.0:
+			_wait = randf_range(1.5, 6.0)
+			var s: Vector2 = SPOTS.pick_random()
+			_go(Vector3(s.x + randf_range(-1.5, 1.5), 0.15, s.y + randf_range(-0.8, 0.8)))
+	return 1.35
+
+
+func _go(to: Vector3) -> void:
+	_goal = to
+	_way = NavigationServer3D.map_get_path(get_world_3d().navigation_map, global_position, to, true)
+	_at = 1
+
+
+func _done() -> bool:
+	return _at >= _way.size()
+
+
+func _turn(to: Vector3, dt: float) -> void:
+	if Vector2(to.x, to.z).length() > 0.05:
+		body.rotation.y += wrapf(atan2(to.x, to.z) - body.rotation.y, -PI, PI) * (1.0 - exp(-9.0 * dt))
+
+
+func _walk(pace: float, dt: float) -> void:
+	var to := Vector3.ZERO
+	while _at < _way.size():
+		to = _way[_at] - global_position
+		to.y = 0.0
+		if to.length() > 0.3:
+			break
+		_at += 1
+	var want := to.normalized() * pace if _at < _way.size() else Vector3.ZERO
+	_vel = _vel.move_toward(want, 12.0 * dt)
+	var moved := _vel * dt
+	if pace > 0.0 and _tick % 2 == 0:                    # keep out of each other's way
+		for o in game.people:
+			var off := global_position - o.global_position
+			if o != self and off.length_squared() < 0.6 and off.length_squared() > 0.0001:
+				moved += Vector3(off.x, 0, off.z).normalized() * dt * 1.6
+	if moved.length_squared() > 0.0:
+		var next := global_position + moved
+		var ray := PhysicsRayQueryParameters3D.create(next + Vector3(0, 0.75, 0), next - Vector3(0, 0.9, 0), 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+		next.y = lerpf(global_position.y, hit.position.y, 1.0 - exp(-18.0 * dt)) if hit else next.y
+		global_position = next
+		if _vel.length() > 0.2:
+			_turn(_vel, dt)
+	body.velocity = _vel
+
+
+func _process(dt: float) -> void:                       # far away or off screen, the body moves less often
+	_late += dt
+	var far := global_position.distance_squared_to(game.player.cam.global_position)
+	if not _seen_by_camera.is_on_screen() or far > 700.0 and _tick % 3 != 0:
+		_late = minf(_late, 0.2)
+		return
+	body._process(_late)
+	_late = 0.0
+	if _tick % 20 == 0 or body.fresh:
+		body.fresh = false
+		var l := StreetLight.lamp_at(global_position + Vector3(0, 1.2, 0))
+		body.paint("lamp_dir", l[0])
+		body.paint("lamp_col", l[1])

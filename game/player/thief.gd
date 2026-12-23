@@ -1,0 +1,188 @@
+class_name Thief extends Node
+## What makes Miles a thief: quick hands, a bag, and other people's faces.
+
+const CHANGE := 18.0          # what a change of face costs
+const WEAR := 2.0             # what holding one costs, each second
+const REST := 9.0
+const SLOTS := 4              # himself and three others
+
+var player: Player
+var game: Game
+var faces: Array[Dictionary] = [{"look": "miles/miles_body", "who": "miles/miles", "skin": "_body", "name": "Miles"}]
+var now := 0
+var stamina := 100.0
+var bag: Array[Dictionary] = []
+var target: Dictionary = {}       # what his hands could do here: {verb, name, node, secs, kind}
+var touching: Person              # whose face he could copy
+var hold := 0.0
+var torn := 0.0                   # how far through a change of face
+var _to := -1
+var _worn := true
+var _reach := 0.0
+
+
+func look() -> String:
+	return faces[now].look
+
+
+func stealing() -> bool:
+	return hold > 0.12 and target.get("kind", "") in ["loot", "pocket"]
+
+
+func worth() -> int:
+	return bag.reduce(func(sum: int, b: Dictionary) -> int: return sum + b.worth, 0)
+
+
+func _physics_process(dt: float) -> void:
+	_find()
+	var busy := game.out_of_play()
+	var was := hold
+	if not busy and not target.is_empty() and Input.is_action_pressed("act"):
+		hold += dt / target.secs
+		_reach -= dt
+		if _reach <= 0.0:
+			_reach = 0.62
+			player.body.reach = 1.0
+		player.turn_to(target.node.global_position)
+		if hold >= 1.0:
+			var did := target
+			hold = 0.0
+			target = {}
+			_do(did)
+	else:
+		hold = 0.0
+		_reach = 0.0
+	if was > 0.0 and hold == 0.0:
+		Input.action_release("act")            # one press, one thing taken
+	player.slow = hold > 0.0
+	if not busy and touching and Input.is_action_just_pressed("copy"):
+		copy(touching)
+	for i in SLOTS:
+		if not busy and Input.is_action_just_pressed("face%d" % (i + 1)):
+			become(i)
+	# holding someone else's shape takes it out of him
+	if now > 0:
+		stamina = maxf(stamina - WEAR * dt, 0.0)
+		if stamina <= 0.0 and _to < 0:
+			game.kai("That's all you got. You're you again, move!")
+			become(0, true)
+	else:
+		stamina = minf(stamina + REST * dt, 100.0)
+
+
+func _find() -> void:
+	var at := player.global_position
+	var before: Variant = target.get("node")
+	target = {}
+	touching = null
+	var best := 1.7
+	for l in game.loot:
+		if l.there and at.distance_to(l.node.global_position) < best:
+			best = at.distance_to(l.node.global_position)
+			target = {"kind": "loot", "verb": "TAKE", "name": l.name, "worth": l.worth, "node": l.node, "secs": l.secs, "it": l}
+	if target.is_empty() and not bag.is_empty() and at.distance_to(game.drop.global_position) < 2.3:
+		target = {"kind": "drop", "verb": "CASH IN", "name": "the bag", "worth": worth(), "node": game.drop, "secs": 0.7}
+	best = 1.45
+	for q in game.people:
+		var d := at.distance_to(q.global_position)
+		if d < best:
+			best = d
+			touching = q
+	if target.is_empty() and touching and touching.wallet > 0:
+		target = {"kind": "pocket", "verb": "PICKPOCKET", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8}
+	if target.get("node") != before:
+		hold = 0.0
+
+
+func _do(what: Dictionary) -> void:
+	match what.kind:
+		"loot":
+			game.take(what.it)
+			bag.append({"name": what.name, "worth": what.worth})
+			game.note("+$%d  %s" % [what.worth, what.name], "gold")
+			Sound.play("take")
+		"pocket":
+			var q: Person = what.node
+			if q.sees(player) and not player.sneaking or q.alert > 0.6:
+				q.wallet = 0
+				q.say("Hey! Hands OFF!", 2.6)
+				game.accuse(look(), player.global_position)
+				return
+			var w := q.rob()
+			bag.append({"name": "Wallet", "worth": w})
+			game.note("+$%d  %s's wallet" % [w, q.face_name], "gold")
+			Sound.play("take")
+		"drop":
+			game.cash_in(worth())
+			bag.clear()
+
+
+## He only gets a face by touching the person who has it.
+func copy(q: Person) -> void:
+	if _to >= 0:
+		return
+	player.body.reach = 1.0
+	player.turn_to(q.global_position)
+	var n := -1
+	for i in faces.size():
+		if faces[i].look == q.look():
+			n = i
+	if n < 0:
+		if stamina < CHANGE:
+			game.note("Too drained to copy", "low")
+			return
+		if faces.size() == SLOTS:
+			var oldest := 2 if now == 1 else 1
+			faces.remove_at(oldest)
+			now -= 1 if oldest < now else 0
+		faces.append({"look": q.look(), "who": q.body.who, "skin": q.body.skin, "name": q.face_name})
+		n = faces.size() - 1
+		game.note("Copied %s" % q.face_name, "face")
+		if q.alert < 0.3:
+			q.say(["Ow! Static.", "Huh? Do I know you?", "Personal space, man.", "...Weird. Got chills."].pick_random() if not q.cop else ["Hands off the uniform.", "Did you just POKE me?"].pick_random())
+	become(n)
+
+
+func become(n: int, spent := false) -> void:
+	if n >= faces.size() or n == now or _to >= 0:
+		return
+	if n > 0 and stamina < CHANGE and not spent:
+		game.note("Too drained to change", "low")
+		return
+	if n > 0:
+		stamina -= CHANGE
+	_to = n
+	_worn = false
+	torn = 0.001
+	Sound.play("shift")
+	game.sparks(player.global_position)
+
+
+func reset() -> void:
+	bag.clear()
+	stamina = 100.0
+	_to = -1
+	torn = 0.0
+	hold = 0.0
+	if now > 0:
+		now = 0
+		player.body.wear(faces[0].who, faces[0].skin)
+
+
+func _process(dt: float) -> void:
+	if _to >= 0:
+		torn += dt / 0.5
+		if torn >= 0.5 and not _worn:
+			_worn = true
+			var seen := game.watched()
+			var old := look()
+			now = _to
+			player.body.wear(faces[now].who, faces[now].skin)
+			game.changed_face(old, seen)
+		if torn >= 1.0:
+			torn = 0.0
+			_to = -1
+	var k := sin(torn * PI)
+	if now > 0 and stamina < 22.0 and torn == 0.0:                     # the shape starts to slip
+		k = maxf(0.0, sin(Time.get_ticks_msec() * 0.011) * sin(Time.get_ticks_msec() * 0.0037)) * (1.0 - stamina / 22.0) * 0.35
+	player.body.paint("shift", k)

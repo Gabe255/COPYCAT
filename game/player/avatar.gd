@@ -39,11 +39,18 @@ const KNUCKLE := Vector3(0.0497, -0.1154, -0.9921)      # the line across the le
 
 var who := "miles/miles"          # which body, under assets/
 var skin := "_body"               # which of its looks
+var layer := 1                   # 3 for Miles, who gets real lamps
+var fresh := true                # newly dressed
 var velocity := Vector3.ZERO     # real movement, world space
 var grounded := true
 var skel: Skeleton3D
 var stride_phase := 0.0
 var steps := 0                   # counts footfalls, for sounds
+var sneaking := false
+var dancing := false
+var reach := 0.0                 # set to 1 to put a hand out and take it back
+var _low := 0.0
+var _mats: Array[ShaderMaterial] = []
 var _bone := {}
 var _rest := {}
 var _t := randf() * 40.0
@@ -57,6 +64,18 @@ var _smooth := 0.0
 
 
 func _ready() -> void:
+	wear(who, skin)
+
+
+## Become this body, in the middle of whatever he was doing.
+func wear(new_who: String, new_skin: String) -> void:
+	who = new_who
+	skin = new_skin
+	for old in get_children():
+		old.queue_free()
+	_mats.clear()
+	fresh = true
+	scale = Vector3.ONE * {"jade/jade": 0.92, "people/lady": 0.93}.get(who, 1.0)
 	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
@@ -74,6 +93,13 @@ func dress(mesh: MeshInstance3D) -> void:
 		m.set_shader_parameter("tex", load({"body": "res://assets/%s%s.png" % [who, skin], "hair": "res://assets/%s_loc.png" % who, "eye": "res://assets/miles/miles_eye.png"}.get(kind, "res://assets/westbrook/plain.png")))
 		m.set_shader_parameter("gloss", {"metal": 0.55}.get(kind, 0.0))
 		mesh.set_surface_override_material(i, m)
+		_mats.append(m)
+	mesh.layers = layer
+
+
+func paint(param: String, value: Variant) -> void:
+	for m in _mats:
+		m.set_shader_parameter(param, value)
 
 
 func land(hard: float) -> void:
@@ -126,7 +152,7 @@ func _free(p: float, hip: float, amp: float) -> Vector2:
 
 func _process(dt: float) -> void:
 	_t += dt
-	var flat := Vector3(velocity.x, 0.0, velocity.z)
+	var flat := Vector3(velocity.x, 0.0, velocity.z) / scale.x
 	var speed := flat.length()
 	if dt > 0.0:
 		var acc := (flat - _was) / dt
@@ -139,6 +165,8 @@ func _process(dt: float) -> void:
 	_pace = clampf((_smooth - PACE[0]) / (PACE[1] - PACE[0]), 0.0, 1.0) + clampf((_smooth - PACE[1]) / (PACE[2] - PACE[1]), 0.0, 0.999)
 	_air = lerpf(_air, 0.0 if grounded else 1.0, 1.0 - exp(-(18.0 if grounded else 12.0) * dt))
 	_land = move_toward(_land, 0.0, dt * 2.6)
+	_low = lerpf(_low, 1.0 if sneaking and grounded else 0.0, 1.0 - exp(-10.0 * dt))
+	reach = move_toward(reach, 0.0, dt * 1.9)
 	var amp := clampf(sqrt(_smooth / PACE[0]), 0.35, 1.0)
 	var stride := (_mix(LANDS) - _mix(LEAVES)) * amp / _mix(DUTY)
 	var before := stride_phase
@@ -156,12 +184,14 @@ func pose(amp: float) -> void:
 	var breath := sin(_t * 1.6)
 	var shift := sin(_t * 0.42) * idle                 # weight moves from one leg to the other
 	var squat := sin(minf(1.0 - _land, 1.0) * PI) * 0.26 * _land + 0.10 * _land if _land > 0.0 else 0.0
-	var sink := lerpf(-0.014 - 0.006 * absf(shift), _mix(SINK) - _mix(BOB) * cos(2.0 * TAU * (p - _mix(LOWEST))), go) - squat * (1.0 - _air)
+	var sink := lerpf(-0.014 - 0.006 * absf(shift), _mix(SINK) - _mix(BOB) * cos(2.0 * TAU * (p - _mix(LOWEST))), go) - squat * (1.0 - _air) - 0.24 * _low
+	var groove := sin(_t * 6.6) * idle if dancing else 0.0
+	sink -= absf(groove) * 0.045
 	var hip := 0.93 + sink
-	var yaw := -deg_to_rad(_mix(HIP_YAW)) * cos(wave) * go * amp
+	var yaw := -deg_to_rad(_mix(HIP_YAW)) * cos(wave) * go * amp + 0.10 * groove
 	var roll := deg_to_rad(_mix(HIP_ROLL)) * cos(wave - 1.25) * go * amp + 0.045 * shift
 	var push := _push * (1.0 - _air)
-	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16)
+	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16) + 0.62 * _low
 	var bank := clampf(push.x * -0.020, -0.24, 0.24)
 	var rise := clampf(velocity.y / 5.0, -1.0, 1.0)
 
@@ -173,9 +203,9 @@ func pose(amp: float) -> void:
 		var sole := _curve(PITCH, q) * amp * go
 		# solve hip and knee so the ankle is exactly there
 		var to := Vector2(foot.x, hip - foot.y)
-		var reach := clampf(to.length(), 0.25, (THIGH + SHIN) * 0.9985)
-		var a := atan2(to.x, to.y) + acos(clampf((THIGH * THIGH + reach * reach - SHIN * SHIN) / (2.0 * THIGH * reach), -1.0, 1.0))
-		var k := PI - acos(clampf((THIGH * THIGH + SHIN * SHIN - reach * reach) / (2.0 * THIGH * SHIN), -1.0, 1.0))
+		var leg := clampf(to.length(), 0.25, (THIGH + SHIN) * 0.9985)
+		var a := atan2(to.x, to.y) + acos(clampf((THIGH * THIGH + leg * leg - SHIN * SHIN) / (2.0 * THIGH * leg), -1.0, 1.0))
+		var k := PI - acos(clampf((THIGH * THIGH + SHIN * SHIN - leg * leg) / (2.0 * THIGH * SHIN), -1.0, 1.0))
 		# off the ground: lead knee drives up while rising, both legs reach down while falling
 		var lead := side > 0.0
 		var up := deg_to_rad(68.0 if lead else -8.0)
@@ -197,6 +227,15 @@ func pose(amp: float) -> void:
 		var out := deg_to_rad(27.0 - _mix(ARM_OUT)) * go + 0.24 * idle
 		flex = lerpf(flex, deg_to_rad(lerpf(35.0, 10.0 if lead else 55.0, rise * 0.5 + 0.5)), _air)
 		bend = lerpf(bend, 0.95, _air)
+		if dancing:
+			flex += (0.75 + 0.35 * groove * side) * idle
+			bend += (1.05 + 0.30 * groove * side) * idle
+		flex += 0.42 * _low
+		bend += 0.55 * _low * (1.0 - go * 0.5)
+		if reach > 0.0 and side < 0.0:
+			var out_there := sin(reach * PI)
+			flex = lerpf(flex, 1.30 + 0.5 * _low, out_there)
+			bend = lerpf(bend, 0.22, out_there)
 		out = lerpf(out, lerpf(-0.34, 0.0, rise * 0.5 + 0.5), _air)
 		_bend("Arm" + n, -flex, 0.0, -side * (out + 0.010 * breath))
 		var along := Vector3(0.454 * side, -0.891, 0.0)

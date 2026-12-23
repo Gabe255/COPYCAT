@@ -3,17 +3,34 @@ shader_type spatial;
 render_mode cull_back;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float gloss = 0.0;
-varying vec3 rim_tint;
+uniform vec3 tint : source_color = vec3(1.0);
+uniform vec3 lamp_dir = vec3(0.0, 1.0, 0.0);      // light borrowed from the nearest street lamps, for everyone but Miles
+uniform vec3 lamp_col = vec3(0.0);
+uniform float shift = 0.0;                        // 0 himself, 1 torn between two shapes
+uniform float want = 0.0;                         // worth stealing: a slow gold shimmer
+varying float band;
+void vertex() {
+	band = fract(sin(floor(VERTEX.y * 22.0) * 12.9898 + floor(TIME * 24.0) * 4.1) * 43758.5453);
+	VERTEX.x += (band - 0.5) * 0.34 * shift;
+	VERTEX.z += (fract(band * 7.0) - 0.5) * 0.20 * shift;
+}
+float steps(float n) {
+	return 0.22 + 0.46 * smoothstep(0.36, 0.56, n) + 0.32 * smoothstep(0.66, 0.92, n);
+}
 void fragment() {
-	ALBEDO = texture(tex, UV).rgb * COLOR.rgb;
+	ALBEDO = texture(tex, UV).rgb * COLOR.rgb * tint;
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
 	EMISSION = ALBEDO * 0.10 + vec3(0.30, 0.22, 0.52) * edge * 0.28;
+	EMISSION += ALBEDO * lamp_col * steps(dot(NORMAL, normalize((VIEW_MATRIX * vec4(lamp_dir, 0.0)).xyz)) * 0.5 + 0.5);
+	EMISSION += vec3(1.0, 0.72, 0.25) * want * (0.10 + edge) * (0.55 + 0.45 * sin(TIME * 3.2));
+	vec3 torn = band > 0.5 ? vec3(0.55, 0.16, 1.0) : vec3(0.10, 0.85, 1.0);
+	EMISSION = mix(EMISSION, torn * 1.5, shift * 0.8 * step(0.25, fract(band * 3.0)));
+	ALBEDO = mix(ALBEDO, vec3(0.05), shift * 0.7);
 	ROUGHNESS = 1.0;
 }
 void light() {
 	float n = dot(NORMAL, LIGHT) * 0.5 + 0.5;
-	float k = 0.22 + 0.46 * smoothstep(0.36, 0.56, n) + 0.32 * smoothstep(0.66, 0.92, n);
-	DIFFUSE_LIGHT += k * ATTENUATION * LIGHT_COLOR / PI;
+	DIFFUSE_LIGHT += steps(n) * ATTENUATION * LIGHT_COLOR / PI;
 	if (gloss > 0.0) {
 		SPECULAR_LIGHT += pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), 28.0) * gloss * ATTENUATION * LIGHT_COLOR;
 	}

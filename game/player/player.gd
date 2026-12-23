@@ -7,15 +7,21 @@ const RUN := 6.4
 const JUMP := 5.4
 const GRAVITY := 15.0
 const STEP := 0.32        # tallest curb or ledge he walks straight up
-const KEYS := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "run": [KEY_SHIFT], "jump": [KEY_SPACE]}
+const KEYS := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "run": [KEY_SHIFT], "jump": [KEY_SPACE],
+	"sneak": [KEY_C, KEY_CTRL], "act": [KEY_E], "copy": [KEY_F], "face1": [KEY_1], "face2": [KEY_2], "face3": [KEY_3], "face4": [KEY_4]}
 const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "forward": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0]}
-const PAD := {"run": [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_B], "jump": [JOY_BUTTON_A]}
+const PAD := {"run": [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_SHOULDER], "jump": [JOY_BUTTON_A], "sneak": [JOY_BUTTON_B], "act": [JOY_BUTTON_X], "copy": [JOY_BUTTON_Y],
+	"face1": [JOY_BUTTON_DPAD_UP], "face2": [JOY_BUTTON_DPAD_LEFT], "face3": [JOY_BUTTON_DPAD_DOWN], "face4": [JOY_BUTTON_DPAD_RIGHT]}
 
 var yaw := 0.0
 var pitch := -0.12
 var spawn := Vector3.ZERO
 var touch: TouchPad
 var body := Avatar.new()
+var game: Game
+var thief := Thief.new()
+var sneaking := false
+var slow := false                 # hands are busy
 var cam := Camera3D.new()
 var _coyote := 0.0
 var _early := 0.0
@@ -26,10 +32,12 @@ var _pitch_to := -0.12
 var _idle_look := 0.0
 var _follow := Vector3.ZERO
 var _fast := 0.0
+var _low := 0.0
 var _time := 0.0
 var _room := 1.0
 var _swing := 0.0
 var _ball := SphereShape3D.new()
+var _steps := 0
 
 
 static func bind_keys() -> void:
@@ -64,7 +72,13 @@ func _ready() -> void:
 	col.shape = shape
 	col.position.y = 0.9
 	add_child(col)
+	collision_layer = 4              # so he does not block the view of himself
+	collision_mask = 3               # walls and people
+	body.layer = 3
 	add_child(body)
+	thief.player = self
+	thief.game = game
+	add_child(thief)
 	cam.near = 0.08
 	cam.far = 600.0
 	cam.top_level = true
@@ -110,7 +124,8 @@ func _process(dt: float) -> void:
 	_fast = lerpf(_fast, fast, 1.0 - exp(-3.0 * dt))
 	_time += dt
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
-	var head := _follow + Vector3(0.0, 1.50 - 0.10 * _fast, 0.0)
+	_low = lerpf(_low, 0.42 if sneaking else 0.0, 1.0 - exp(-7.0 * dt))
+	var head := _follow + Vector3(0.0, 1.50 - 0.10 * _fast - _low, 0.0)
 	var pivot := head + Basis(Vector3.UP, yaw) * Vector3(lerpf(0.46, 0.34, _fast), 0.0, 0.0)
 	var space := get_world_3d().direct_space_state
 	pivot = head + (pivot - head) * _clear(space, head, pivot - head)
@@ -151,21 +166,32 @@ func face(to: float) -> void:
 	body.rotation.y = to + PI
 
 
+func turn_to(at: Vector3) -> void:
+	body.rotation.y = lerp_angle(body.rotation.y, atan2(at.x - global_position.x, at.z - global_position.z), 0.25)
+
+
 func _physics_process(dt: float) -> void:
 	var want := Input.get_vector("left", "right", "forward", "back")
 	if touch.stick.length() > 0.05:
 		want = touch.stick
-	if touch.take_run() or Input.is_action_just_pressed("run"):
+	if slow or game.out_of_play():
+		want = Vector2.ZERO
+	if Input.is_action_just_pressed("sneak"):
+		sneaking = not sneaking
+		_run_on = false
+	if Input.is_action_just_pressed("run"):
+		sneaking = false
 		_run_on = not _run_on if not Input.is_key_pressed(KEY_SHIFT) else true
 	if want.length() < 0.1 or Input.is_action_just_released("run") and not Input.is_key_pressed(KEY_SHIFT) and Input.get_connected_joypads().is_empty() and not touch.active:
 		_run_on = false
-	var top := RUN if _run_on else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
+	body.sneaking = sneaking
+	var top := RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)).normalized() * minf(want.length() / 0.55, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var grip := (13.0 if want.length() > 0.1 else 17.0) if is_on_floor() else 5.0         # metres per second, per second: he has weight
 	flat = flat.move_toward(dir * top, grip * dt)
 	_coyote = 0.12 if is_on_floor() else _coyote - dt
-	_early = 0.14 if Input.is_action_just_pressed("jump") or touch.take_jump() else _early - dt
+	_early = 0.14 if Input.is_action_just_pressed("jump") and not slow else _early - dt
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * dt, flat.z)
 	if _early > 0.0 and _coyote > 0.0:
 		velocity.y = JUMP
@@ -180,6 +206,10 @@ func _physics_process(dt: float) -> void:
 		body.land(-_fall / 14.0)
 	body.velocity = get_real_velocity()
 	body.grounded = is_on_floor() or _coyote > 0.04
+	if body.steps != _steps:
+		_steps = body.steps
+		if not sneaking:
+			Sound.play("step", lerpf(-26.0, -15.0, clampf(flat.length() / RUN, 0.0, 1.0)), randf_range(0.85, 1.15))
 	if want.length() > 0.1:
 		var off := wrapf(atan2(dir.x, dir.z) - body.rotation.y, -PI, PI)
 		body.rotation.y += clampf(off * (1.0 - exp(-9.0 * dt)), -9.0 * dt, 9.0 * dt)
