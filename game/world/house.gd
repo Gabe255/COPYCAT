@@ -62,8 +62,9 @@ func trouble(at: Vector3) -> void:
 func rest(dt: float) -> bool:
 	var near := game.player.global_position.distance_to(centre) < 75.0
 	for q in _staff:
-		q.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
-		q.visible = near
+		var here := near or q.global_position.distance_to(game.player.global_position) < 40.0             # or out for lunch
+		q.process_mode = Node.PROCESS_MODE_INHERIT if here else Node.PROCESS_MODE_DISABLED
+		q.visible = here
 	if not near and game.heat == 0:
 		loud = false
 	if alarm > 0.0:

@@ -306,6 +306,9 @@ func _play11() -> void:
 	await _put(car.door(1.0) + Vector3(0, 0.2, 0))
 	await _hold("act", 0.8)
 	_ok(p.car == car, "in the car")
+	if _film:                                                   # nobody dodges bullets with a camera crew
+		await _home()
+		return
 	await _goal("river")
 	car.global_position = Vector3(-85.0, -3.9, 30.0)
 	car.velocity = Vector3.ZERO
@@ -345,6 +348,8 @@ func _goal(word: String) -> void:
 		t += await _tick()
 	if word not in game.hud.goal:
 		_ok(false, "waited for \"%s\", goal is \"%s\"" % [word, game.hud.goal])
+	await get_tree().process_frame                                # and the marker to move there
+	await get_tree().process_frame
 
 
 func _put(at: Vector3) -> void:

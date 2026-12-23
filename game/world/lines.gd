@@ -126,7 +126,7 @@ const ALL := {
 	"blue_light": ["kai", "Other side of the lane. *Stage nine.* See the blue light under the door? Get close.", Hud.FOCUS],
 	"subject": ["kai", "It's on your sheet too. No title, no actors. It just says, *Subject.*", Hud.SHOCK],
 	"filming_what": ["miles", "Then what's he *filming* in there?", Hud.THINK],
-	"at_lunch": ["kai", "That's the guy you're *wearing!* He's back from lunch! Walk! No, *run!*", Hud.SHOCK],
+	"at_lunch": ["kai", "That's who you're *wearing!* Back from lunch! Walk! No, *run!*", Hud.SHOCK],
 	"who_looks": ["jade", "So. Who in this room can look exactly like a *movie star?*", Hud.SMIRK],
 	"everyone_looks": ["miles", "Why is everybody looking at *me?*", Hud.THINK],
 	# 11: Stand-In

@@ -46,6 +46,7 @@ var _to := Vector3.ZERO
 var _drift := Vector3.ZERO
 var _t := 0.0
 var _where := Callable()          # what the marker follows
+var _out := []                          # who has left their post, and what they were doing there
 var _extras: Array[Node] = []
 
 
@@ -105,6 +106,7 @@ func _run() -> void:
 		_where = Callable()
 		game.hud.goal = ""
 		game.hud.mark = Vector3.INF
+		_lunch_over()
 		for n in _extras:
 			if is_instance_valid(n):
 				if n is Person:
@@ -623,6 +625,7 @@ func _job9() -> bool:
 		return false
 	shot(Vector3(-31.4, 1.9, -36.8), Vector3(-20.0, 2.0, -43.6), Vector3(0.10, 0.0, -0.05), 50.0)
 	await scene(["filming_what", "subject"])
+	_lunch_over()
 	say(["at_lunch"])
 	game.accuse(t.look(), p.global_position, 2)
 	if not await _off_the_lot(h):
@@ -858,17 +861,23 @@ func _the_last_reel() -> void:
 	_move(lex, City.at("crew")[0][3], City.at("crew")[1][3])
 
 
-## Two of the film crew, on their break, at Tacos La Luna.
+## Two of the film crew, on their break, at Tacos La Luna. They leave the lot to do it, so there is only ever one of each.
 func _lunch() -> void:
 	for i in 2:
-		var q := game._person(["people/guy", "people/lady"][i], 13, ["Dez", "Inez"][i])
-		q.guest = true
-		q.post = TACOS + [Vector3(-1.4, 0, 0.0), Vector3(-0.3, 0, -0.9)][i]
-		q.position = q.post
-		q.facing = [1.9, -1.2][i]
-		q.body.act = [Avatar.CUP, Avatar.TALK][i]
-		add_child(q)
-		_extras.append(q)
+		var q: Person = game.house._staff.filter(func(x: Person) -> bool: return x.face_name == ["Dez", "Inez"][i])[0]
+		_out.append([q, q.round, q._habit])
+		var at: Vector3 = TACOS + [Vector3(-1.4, 0, 0.0), Vector3(-0.3, 0, -0.9)][i]
+		q.round = [[at, [1.9, -1.2][i], 900.0]]
+		q._habit = [Avatar.CUP, Avatar.TALK][i]
+		_move(q, at, [1.9, -1.2][i])
+
+
+func _lunch_over() -> void:
+	for v: Array in _out:
+		v[0].round = v[1]
+		v[0]._habit = v[2]
+		_move(v[0], v[1][0][0], v[1][0][1])
+	_out.clear()
 
 
 ## Whether he is carrying the face of somebody who does that for a living.
@@ -976,7 +985,7 @@ func _roll_up(c: Car, words: String) -> bool:
 ## Miles, put somewhere for a scene.
 func _place(at: Vector3, turn: float, act: int) -> void:
 	var p := game.player
-	game.scene = true
+	_quiet()
 	p.global_position = at
 	p.velocity = Vector3.ZERO
 	p.body.rotation.y = turn
@@ -1053,12 +1062,17 @@ func hush() -> void:
 		await _tick()
 
 
-## Cut to a camera of its own: where it is, what it looks at, how it drifts each second.
-func shot(from: Vector3, at: Vector3, drift := Vector3.ZERO, fov := 38.0) -> void:
-	if not game.scene:                                            # whatever was in his ear can wait
+## From here on it is a scene: whatever was in his ear can wait.
+func _quiet() -> void:
+	if not game.scene:
 		game.hud.hush()
 		game.hud._queue.clear()
 	game.scene = true
+
+
+## Cut to a camera of its own: where it is, what it looks at, how it drifts each second.
+func shot(from: Vector3, at: Vector3, drift := Vector3.ZERO, fov := 38.0) -> void:
+	_quiet()
 	_from = from
 	_to = at
 	_drift = drift
@@ -1071,6 +1085,7 @@ func shot(from: Vector3, at: Vector3, drift := Vector3.ZERO, fov := 38.0) -> voi
 
 func cut() -> void:
 	game.scene = false
+	game.player.body.visible = true
 	game.player.cam.make_current()
 	_light(Vector3.UP, 0.0)
 
@@ -1088,6 +1103,8 @@ func face(q: Node3D, side: float) -> void:
 			far = room
 			best = s
 	shot(eyes + (ahead * minf(far - 0.1, 1.75)).rotated(Vector3.UP, best) + Vector3(0, -0.06, 0), eyes + Vector3(0, -0.10, 0), (ahead * -0.05).rotated(Vector3.UP, best + 1.2))
+	if q != game.player and Geometry3D.get_closest_point_to_segment(game.player.global_position + Vector3(0, 1.6, 0), _from, eyes).distance_to(game.player.global_position + Vector3(0, 1.6, 0)) < 0.8:
+		game.player.body.visible = false                          # he is standing in the way
 	_light(ahead * 0.9 + (_from - eyes).normalized() * 0.5 + Vector3(0, 0.45, 0), 0.34 if q is Person and q.face_name in ["???", "Vincent Cross"] else 0.80)
 
 
