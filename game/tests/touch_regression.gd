@@ -159,6 +159,34 @@ func _run() -> void:
 	check(opened == ["phone"], "Phone shortcut did not emit menu request")
 	check(pad._move_id == -1 and pad._look_id == -1, "Phone shortcut claimed a gameplay finger")
 	pad.drop()
+	# an iPad numbers fingers as it likes: huge, or below zero
+	for id: int in [-1431655765, -1, 2147483647, -2147483648]:
+		var thumb := InputEventScreenTouch.new()
+		thumb.index = id
+		thumb.position = Vector2(150, 580)
+		thumb.pressed = true
+		pad._input(thumb)
+		var push := InputEventScreenDrag.new()
+		push.index = id
+		push.position = Vector2(150, 400)
+		pad._input(push)
+		pad._sample_diagnostics(0.0)
+		check(pad.stick.length() > 0.9 and pad.rush, "Finger %d cannot run" % id)
+		var turn := InputEventScreenTouch.new()
+		turn.index = id + 1 if id < 0 else id - 1
+		turn.position = Vector2(900, 300)
+		turn.pressed = true
+		pad._input(turn)
+		var sweep := InputEventScreenDrag.new()
+		sweep.index = turn.index
+		sweep.position = Vector2(950, 300)
+		pad._input(sweep)
+		check(pad.take_look().x > 40.0 and pad.stick.length() > 0.9, "Finger %d cannot run and look" % id)
+		for up: InputEventScreenTouch in [turn, thumb]:
+			up.pressed = false
+			pad._input(up)
+		pad._sample_diagnostics(0.0)
+		check(pad.stick == Vector2.ZERO and pad._move_id == -1 and pad._look_id == -1, "Finger %d was not let go" % id)
 	pad.queue_free()
 	print("Touch regression failures: ", failures)
 	quit(1 if failures else 0)

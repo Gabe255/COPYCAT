@@ -6,6 +6,7 @@ const START := Vector3(-62, 0.2, 0.0)
 var pad: TouchPad
 var lost := 0                      # frames he was pushing and had stopped running
 var slowest := 99.0
+var first := 0                     # what this browser calls finger number nought
 
 
 func _ready() -> void:
@@ -37,7 +38,7 @@ func empty() -> void:
 
 func finger(n: int, at: Vector2, down := true, off := false) -> void:
 	var e := InputEventScreenTouch.new()
-	e.index = n
+	e.index = n + first
 	e.position = at
 	e.pressed = down
 	e.canceled = off
@@ -47,7 +48,7 @@ func finger(n: int, at: Vector2, down := true, off := false) -> void:
 func slide(n: int, from: Vector2, to: Vector2, frames := 6) -> void:
 	for i in frames:
 		var e := InputEventScreenDrag.new()
-		e.index = n
+		e.index = n + first
 		e.position = from.lerp(to, (i + 1.0) / frames)
 		e.relative = (to - from) / frames
 		Input.parse_input_event(e)
@@ -77,6 +78,13 @@ func place(at := START, yaw := -PI / 2.0) -> void:
 
 func running() -> void:
 	empty()
+	await _runs()
+	print("     and again, with the finger numbers an iPad uses")
+	first = -1431655765
+	await _runs()
+
+
+func _runs() -> void:
 	pad.active = true
 	place()
 	await wait(0.3)

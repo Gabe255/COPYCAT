@@ -29,6 +29,7 @@ var progress := 0.0
 var lit := {}
 var _seen := 0
 var _down := {}                   # finger -> action it is holding
+const FINGER := 0x7fffffff         # an iPad may number a finger below zero, and in here that means nobody
 var _move_id := -1
 var _look_id := -1
 var _home := Vector2.ZERO
@@ -73,6 +74,7 @@ func _hit(at: Vector2) -> String:
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
 		var event := make_input_local(e) as InputEventScreenTouch
+		event.index &= FINGER
 		if not event.pressed or event.canceled:
 			if event.canceled and (event.index == _move_id or event.index == _look_id or _down.has(event.index)):
 				_count_anomaly("touch_cancel")
@@ -116,6 +118,7 @@ func _input(e: InputEvent) -> void:
 		if not is_visible_in_tree() or get_tree().paused:
 			return
 		var event := make_input_local(e) as InputEventScreenDrag
+		event.index &= FINGER
 		if event.index == _thumb and _move_id < 0 and not _down.has(event.index) and event.index != _look_id:      # it never left the glass: carry on
 			_move_id = _thumb
 			_home = _thumb_home
