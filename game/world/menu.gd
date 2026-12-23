@@ -582,7 +582,7 @@ func _draw_controls(w: float, inn: float) -> void:
 	else:
 		for a: Array in [["run", "Run"], ["jump", "Jump, climb, vault"], ["sneak", "Sneak"], ["act", "Take, talk, get in"], ["copy", "Copy a face"], ["aim", "Aim"], ["fire", "Punch, shoot"], ["swap", "Holster  (hold: all guns)"], ["map", "Map"]]:
 			all.append([a[1], Player.called(a[0], pad)])
-		all.append(["Skip a scene", "hold anything"])
+		all.append(["Skip a scene", "hold %s" % Player.called("jump", pad)])
 	var box := Rect2(w - 470.0 + 60.0 * (1.0 - inn), 120, 430, 46 + all.size() * 40.0)
 	draw_rect(box, Color(0.10, 0.07, 0.16, 0.85 * inn))
 	draw_rect(Rect2(box.position, Vector2(5, box.size.y)), Color(0.22, 0.88, 1.0, inn))

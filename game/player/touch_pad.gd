@@ -85,6 +85,7 @@ func _input(e: InputEvent) -> void:
 				_thumb = event.index
 				_thumb_home = event.position
 			return
+		var woke := pad                                             # with a controller the little map sits where the thumb goes
 		active = true
 		pad = false
 		if event.index == _move_id or event.index == _look_id or _down.has(event.index):
@@ -92,7 +93,7 @@ func _input(e: InputEvent) -> void:
 			return
 		taps += 1
 		_unowned_drag_active = false
-		var a := _hit(event.position)
+		var a := "" if woke else _hit(event.position)
 		if a in ["pause", "map", "phone"]:
 			menu_requested.emit(a)
 			return

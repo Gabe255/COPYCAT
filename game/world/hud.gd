@@ -501,7 +501,7 @@ func _draw() -> void:
 		if game.heat > 0:
 			_text(Vector2(w * 0.5 - 330, 136), goal, 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 660)
 		else:
-			_text(Vector2(MAP.position.x + MAP.size.x + 60 if game.player.touch.active else 190.0 if game.player.touch.pad else 300.0, 56), goal, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 700.0)
+			_text(Vector2(190.0 if game.player.touch.pad else PHONE.x + 44.0, 56), goal, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 700.0)
 	# heat: how many eyes are open
 	if game.heat > 0:
 		for i in 5:
@@ -938,6 +938,12 @@ func _draw_health() -> void:
 	var p := game.player
 	_ouch = 1.0 if p._hurt < 0.05 else move_toward(_ouch, 0.0, get_process_delta_time() * 1.6)
 	var t := p.thief
+	if p.car:                                                             # and how much more the car will take
+		var at := MAP.position + Vector2(24, MAP.size.y + 36)
+		draw_rect(Rect2(at - Vector2(2, 2), Vector2(MAP.size.x - 20, 13)), INK)
+		draw_rect(Rect2(at, Vector2((MAP.size.x - 24) * p.car.fit / 100.0, 9)), RED if p.car.fit < 30.0 else GOLD)
+		draw_rect(Rect2(at + Vector2(-22, 2), Vector2(14, 6)), GOLD)
+		draw_rect(Rect2(at + Vector2(-19, -2), Vector2(8, 5)), GOLD)
 	for b: Array in [[0.0, p.health / 100.0, RED if p.health < 35.0 else Color(0.36, 0.90, 0.52)], [14.0, t.stamina / 100.0, CYAN if t.stamina > 25.0 or fmod(_clock, 0.5) < 0.25 else RED]]:      # his health; how much shape-shifting is left in him
 		var at := MAP.position + Vector2(24, MAP.size.y + 8 + b[0])
 		draw_rect(Rect2(at - Vector2(2, 2), Vector2(MAP.size.x - 20, 13)), INK)
