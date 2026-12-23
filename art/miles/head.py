@@ -12,11 +12,11 @@ EYE_R = 1.9
 LOFT = rows([  # z, half width, front y, back y, roundness
     (-12.7, 1.4, -6.6, -2.5, 2.0),
     (-12.0, 2.75, -7.85, -1.4, 2.2),
-    (-10.8, 3.85, -8.4, 0.0, 2.35),
-    (-9.3, 4.75, -8.4, 1.5, 2.4),
-    (-7.6, 5.65, -8.3, 3.0, 2.4),
-    (-5.6, 6.35, -8.3, 5.0, 2.35),
-    (-3.0, 6.85, -8.2, 7.2, 2.3),
+    (-10.8, 3.35, -8.4, 0.0, 2.35),
+    (-9.3, 4.2, -8.4, 1.5, 2.4),
+    (-7.6, 5.05, -8.3, 3.0, 2.4),
+    (-5.6, 5.85, -8.3, 5.0, 2.35),
+    (-3.0, 6.6, -8.2, 7.2, 2.3),
     (0.0, 7.05, -8.15, 8.9, 2.3),
     (3.0, 7.1, -8.35, 9.5, 2.25),
     (6.0, 6.95, -7.85, 9.4, 2.15),
@@ -71,7 +71,7 @@ def ear(p):
 EYE_W = 1.95
 
 
-def eyelid_heights(u, up=.80, lo=.60):
+def eyelid_heights(u, up=.62, lo=.56):
     """Almond opening: upper and lower lid height at u (-1 inner corner, 1 outer corner)."""
     hu = up * (1 - np.abs(u) ** 2.6) ** .75 * (1 + .16 * u) + .22 * u - .02
     hl = -lo * (1 - np.abs(u) ** 2.2) ** .9 * (1 + .22 * u) + .22 * u - .02
@@ -95,7 +95,7 @@ def head(p, neck=True):
     d = d + clay((1.5, -8.2, .1), (.8, 1.5, 1.2), .40)          # inner eye corner
     d = d + clay((3.3, -8.2, .1), (2.2, 1.8, 1.3), .34)         # eye socket
     d = d - clay((3.4, -7.6, -2.6), (1.9, 1.4, 1.3), .10)       # soft cheek under the eye
-    d = d - clay((5.35, .2, -7.8), (1.5, 2.6, 1.6), .42)        # jaw corner
+    d = d - clay((5.0, .2, -7.8), (1.5, 2.6, 1.6), .30)        # jaw corner
     d = d - clay((1.6, -8.2, -11.1), (1.2, 1.5, 1.0), .42)     # square chin
     d = d + clay((0, -8.9, -8.6), (2.2, 1.5, .6), .26)          # under the lower lip
     d = d - clay((0, -8.3, -6.2), (2.9, 1.8, 1.8), .50)         # muzzle
@@ -196,7 +196,7 @@ def brow(p):
     x, y, z = p
     ax = np.abs(x)
     t = np.clip((ax - 1.15) / (5.75 - 1.15), 0, 1)
-    mid = 1.92 + .52 * np.sin(np.minimum(t / .7, 1) * np.pi / 2) - .62 * step(.6, 1, t)
+    mid = 1.62 + .50 * np.sin(np.minimum(t / .7, 1) * np.pi / 2) - .62 * step(.6, 1, t)
     h = .74 - .08 * t - .42 * step(.62, 1, t)
     e = np.maximum(np.abs(z - mid) - h, np.maximum(1.12 + .2 * (z - mid) - ax, ax - 5.8))
     s = head(p, neck=False)
@@ -212,7 +212,7 @@ if __name__ == "__main__":
     v, f = mesh(head, xs, ys, zs)
     v = close_mouth(v)
     lm, isup = lip_mask(v)
-    col = np.array([150, 88, 58.]) * (1 - lm[:, None]) + np.where(isup[:, None], [112, 62, 45.], [142, 82, 60.]) * lm[:, None]
+    col = np.array([134, 78, 52.]) * (1 - lm[:, None]) + np.where(isup[:, None], [98, 54, 41.], [128, 74, 56.]) * lm[:, None]
     bv, bf = mesh(brow, spaced(-6.3, 6.3, h), spaced(-10.5, -3, h), spaced(.6, 3.8, h * .7))
     lv, lf = mesh(lash, spaced(-6, 6, h * .5), spaced(-8.4, -5, h * .5), spaced(-.9, 1.6, h * .4))
     out = dict(center=np.array([0, 0, -2.0]), extent=31.0, head_v=v, head_f=f, head_c=col, brow_v=bv, brow_f=bf, brow_c=np.array([28, 20, 22.]), lash_v=lv, lash_f=lf, lash_c=np.array([16, 11, 13.]))

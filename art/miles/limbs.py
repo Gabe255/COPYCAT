@@ -3,15 +3,18 @@ import numpy as np
 from sdf import *
 from outfit import EL, WR
 
+HEAD_SCALE, HEAD_AT = 1.07, np.array([0, -1.8, 170.0])   # head space to world
+
 L = (WR - EL) / np.linalg.norm(WR - EL)            # along the hand
 T = np.array([0, -1.0, 0]); T -= L * (T @ L); T /= np.linalg.norm(T)   # thumb side, forwards
 N = np.cross(T, L); N *= np.sign(N[2])             # back of the hand
 W0 = WR + L * 2.0
+HS = 1.14                                          # hands a little big, like the sheet
 
 
 def hand_frame(p):
     q = [p[i] - W0[i] for i in range(3)]
-    return [sum(q[i] * a[i] for i in range(3)) for a in (L, T, N)]
+    return [sum(q[i] * a[i] for i in range(3)) / HS for a in (L, T, N)]
 
 
 def bend(base, spread, lens, curls):
@@ -53,7 +56,7 @@ def hand(p):
         a = (end - prev) / np.linalg.norm(end - prev)
         up = np.array([0, 0, 1.0]) if name != "Thumb" else np.array([-.25, .35, .9])
         up = up - a * (up @ a); up /= np.linalg.norm(up)
-        c = end + a * .12 + up * r[-1] * .98
+        c = end - a * .28 + up * r[-1] * .93
         s = np.cross(a, up)
         e = [sum((q[i] - c[i]) * v[i] for i in range(3)) for v in (a, s, up)]
         nail = box(e, (0, 0, 0), (.72, .56 * r[-1] / .74, .13), .12)
@@ -76,7 +79,7 @@ def nail_mask(p):
         a = (end - prev) / np.linalg.norm(end - prev)
         up = np.array([0, 0, 1.0]) if name != "Thumb" else np.array([-.25, .35, .9])
         up = up - a * (up @ a); up /= np.linalg.norm(up)
-        c = end + a * .12 + up * r[-1] * .98
+        c = end - a * .28 + up * r[-1] * .93
         s = np.cross(a, up)
         e = [sum((q[i] - c[i]) * v[i] for i in range(3)) for v in (a, s, up)]
         m = np.maximum(m, box(e, (0, 0, 0), (.70, .54 * r[-1] / .74, .3), .15) < 0)
@@ -156,12 +159,20 @@ def shoe(p, relief=True):
     return np.minimum(up, sole)
 
 
+def lace_height(fk):
+    """Top of the shoe on its middle line, so the laces lie on the tongue."""
+    zs = np.linspace(20, 5, 400, dtype=np.float32)
+    c, s = np.cos(TOE_OUT), np.sin(TOE_OUT)
+    p = [FOOT[0] + fk * s + zs * 0, FOOT[1] - fk * c + zs * 0, zs]
+    return float(zs[np.argmax(shoe(p, False) < 0)])
+
+
 def laces(p):
     u, f, z = shoe_frame(p)
     d = np.full_like(u, 9.0)
     for k in range(6):
         fk = 13.4 + k * 1.42
-        zk = float(TOP(np.array([fk]))[0][0])
+        zk = lace_height(fk)
         for s in (-1, 1):
             a = (-2.75 * s, fk - .35 * s, zk - .75); b = (0, fk, zk + .42 - k * .02); c = (2.75 * s, fk + .35 * s, zk - .75)
             d = np.minimum(d, chain([u, f, z], [a + (.27,), (-1.5 * s, fk - .2 * s, zk + .22, .29), b + (.29,), (1.5 * s, fk + .2 * s, zk + .22, .29), c + (.27,)]))
@@ -199,13 +210,13 @@ def chain_links(pts, r=.5, wire=.17, n=None):
 
 
 if __name__ == "__main__":
-    import sys
+    import sys, paint
     from concurrent.futures import ThreadPoolExecutor
     h = float(sys.argv[2]) if len(sys.argv) > 2 else .25
     tip = W0 + L * 21
     lo, hi = np.minimum(WR, tip) - 6.5, np.maximum(WR, tip) + 5.5
     B = dict(hand=(hand, lo[0] - 1, hi[0], lo[1] - 3, hi[1], lo[2], hi[2], .72), shoe=(shoe, 5, 25, -24, 14, -.6, 20.5, 1), laces=(laces, 8, 21, -14, 2, 5.5, 17, .5))
-    C = dict(hand=(150, 88, 58), shoe=(78, 38, 108), laces=(238, 230, 214))
+    C = dict(hand=(134, 78, 52), shoe=(78, 38, 108), laces=(238, 230, 214))
     out = {}
     def go(k):
         f, *b, m = B[k]
@@ -214,5 +225,17 @@ if __name__ == "__main__":
         for k, (v, f) in ex.map(go, B):
             print(k, len(f))
             for n, sx in (("L", 1), ("R", -1)):
-                out[k + n + "_v"], out[k + n + "_f"], out[k + n + "_c"] = v * [sx, 1, 1], f[:, ::sx], np.array(C[k], float)
+                out[k + n + "_v"], out[k + n + "_f"], out[k + n + "_c"] = v * [sx, 1, 1], f[:, ::sx], (paint.PAINT[k](v) if k in paint.PAINT else np.array(C[k], float))
+    silver = np.array([196, 198, 206.])
+    for i, (w, drop, r) in enumerate(((7.4, 134.5, .62), (6.6, 141.5, .46))):     # two chains lying on the tee
+        k = np.linspace(-1, 1, 21)
+        path = np.stack([w * np.sin(k * np.pi / 2) * (.25 + .75 * np.abs(k)) ** .5, -12.6 + 8.0 * np.abs(k) ** 3.0, drop + (157 - drop) * np.abs(k) ** 1.35], 1)
+        out[f"chain{i}_v"], out[f"chain{i}_f"] = chain_links(path, r, r * .34)
+        out[f"chain{i}_c"] = silver
+    tag = lambda p: smax(box(p, (0, -12.9, 131.2), (1.15, .34, 2.1), .22), -box(p, (0, -13.3, 131.2), (.75, .16, 1.65), .08), .08)
+    out["tag_v"], out["tag_f"] = mesh(tag, spaced(-1.6, 1.6, .08), spaced(-13.6, -12.2, .08), spaced(128.6, 133.8, .08)); out["tag_c"] = silver
+    for n, sx in (("L", 1), ("R", -1)):                                              # hoops, placed on the lobes in head space
+        c = np.array([7.35, .95, -4.95]) * HEAD_SCALE + HEAD_AT
+        v, f = chain_links([c - [0, 0, .5], c + [0, 0, .5]], 1.05, .2, 1)
+        out[f"hoop{n}_v"], out[f"hoop{n}_f"], out[f"hoop{n}_c"] = v * [sx, 1, 1], f[:, ::sx], silver
     np.savez(sys.argv[1], center=np.array([0, 0, 88.]), extent=185., **out)

@@ -48,21 +48,21 @@ def grow(seed=7):
         front = np.clip((-c[1] - 2.5) / 4, 0, 1)
         back = np.clip((c[1] - 3) / 5, 0, 1)
         top = np.clip((c[2] - 6) / 5, 0, 1)
-        L = 10.0 + 1.6 * top + 1.0 * back - 3.2 * front * (1 - top) + r.uniform(-1.1, 1.1)
+        L = 12.2 + 1.4 * top + .6 * back - 3.6 * front * (1 - top) + r.uniform(-1.1, 1.1)
         if front > .3:                        # fringe parts away from the middle of the face
             side = np.sign(c[0]) if abs(c[0]) > .6 else r.choice([-1, 1])
             out = out + np.array([side * .75, 0, 0])
-        dirn = nrm * (.9 - .55 * top) + out * (.55 + .6 * top) + np.array([0, 0, .12 * top]) + r.normal(0, .12, 3)
+        dirn = nrm * (1.0 - .35 * top) + out * (.6 + .55 * top) + np.array([0, 0, .16 * top + .10]) + r.normal(0, .12, 3)
         dirn /= np.linalg.norm(dirn)
         sway = r.normal(0, .06, 3)
         pt, pts = c - nrm * .3, []
         for k in range(N):
             pts.append(pt.copy())
-            dirn = dirn + np.array([0, 0, -.235 - .02 * k]) + sway
+            dirn = dirn + np.array([0, 0, -.13 - .030 * k]) + sway
             dirn /= np.linalg.norm(dirn)
             pt = pt + dirn * L / (N - 1)
         locs.append(pts)
-        rad.append(r.uniform(.92, 1.12))
+        rad.append(r.uniform(1.0, 1.28))
     P, R = np.array(locs, np.float32), np.array(rad, np.float32)
     P0 = P.copy()
     seg = np.linalg.norm(np.diff(P, axis=1), axis=2, keepdims=True)
@@ -98,7 +98,7 @@ def tubes(P, R, sides=9, rings=13):
     for i, (p, r0) in enumerate(zip(P, R)):
         s = CubicSpline(np.linspace(0, 1, len(p)), p)
         t = np.r_[np.linspace(0, .9, rings - 3), .955, .985, 1.0]
-        prof = np.interp(t, [0, .15, .6, .9, .955, .985, 1.0], [.80, 1.0, 1.0, .92, .74, .46, .04]) * r0
+        prof = np.interp(t, [0, .15, .55, .9, .955, .985, 1.0], [.80, 1.0, .98, .66, .50, .32, .04]) * r0
         prof *= 1 + .045 * np.sin(np.arange(len(t)) * 2.1 + rng.uniform(0, 6))
         c, tan = s(t), s(t, 1)
         tan /= np.linalg.norm(tan, axis=1, keepdims=True)

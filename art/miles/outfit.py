@@ -1,8 +1,8 @@
-"""Miles's base outfit in world space (cm, soles on z = 0, faces -Y, arms 45 degrees down)."""
+"""Miles's base outfit in world space (cm, soles on z = 0, faces -Y, arms 27 degrees out from the body)."""
 import numpy as np
 from sdf import *
 
-SH, EL, WR = np.array([18.0, 1.0, 147.5]), np.array([37.0, 1.6, 127.0]), np.array([55.0, -.5, 109.0])
+SH, EL, WR = np.array([16.4, 1.0, 143.6]), np.array([29.6, 1.8, 121.2]), np.array([39.6, -1.4, 98.0])
 HIP, KNEE, ANK = np.array([9.5, .5, 95.0]), np.array([12.2, -.6, 51.0]), np.array([14.2, 1.8, 10.5])
 
 
@@ -28,7 +28,7 @@ def arm(p):
         tc = np.clip(t, -9 if i == 0 else 0, 1 if i == 0 else 9)
         c = [q[k] - a[k] - ab[k] * tc for k in range(3)]
         r = length(*c)
-        up = (c[0] + c[2]) * .7071
+        up = c[0] * .89 + c[2] * .45
         if best is None:
             best = [tc, r, up, c[1]]
         else:
@@ -39,7 +39,7 @@ def arm(p):
 
 TORSO = rows([  # z, half width, front y, back y, roundness
     (104, 15.6, -11.0, 11.4, 2.5), (108.5, 15.9, -11.2, 11.8, 2.5), (110.5, 17.4, -12.6, 13.2, 2.5), (114, 18.9, -13.6, 14.4, 2.5), (121, 19.2, -13.6, 14.5, 2.5),
-    (131, 19.4, -13.3, 14.2, 2.5), (140, 19.6, -12.6, 13.6, 2.4), (147, 19.4, -11.2, 12.4, 2.35), (152, 17.6, -9.4, 10.8, 2.3), (156, 13.0, -7.6, 9.2, 2.2), (159, 8.6, -6.6, 7.8, 2.0)])
+    (131, 19.4, -13.3, 14.2, 2.5), (140, 19.6, -12.6, 13.6, 2.4), (146, 19.2, -11.4, 12.4, 2.3), (150, 16.8, -10.0, 11.0, 2.2), (154, 12.4, -8.4, 9.4, 2.1), (158, 7.6, -6.8, 7.8, 2.0)])
 
 
 def section(p, table, inset=0.0):
@@ -50,7 +50,7 @@ def section(p, table, inset=0.0):
     return (r - 1) * np.minimum(w, d)
 
 
-SLEEVE = rows([(-.5, 8.8), (0, 9.5), (.45, 9.4), (.85, 9.0), (1.1, 9.0), (1.45, 9.7), (1.66, 9.2), (1.78, 6.3), (1.86, 4.9), (2.05, 4.7)])
+SLEEVE = rows([(-.5, 8.2), (0, 8.7), (.45, 9.1), (.85, 9.0), (1.1, 9.0), (1.45, 9.7), (1.66, 9.2), (1.78, 6.3), (1.86, 4.9), (2.05, 4.7)])
 
 
 def opening(z):
@@ -104,7 +104,7 @@ def jacket(p):
     d = smax(d, -gap, .5)
     neck = ellipsoid(p, (0, 0, 162), (13.0, 11.0, 10.5))
     d = smax(d, -neck, .6)
-    return smax(d, 105.2 - z, .4)
+    return smax(d, np.where(ax < 24, 105.2 - z, -9), .1)
 
 
 def tee(p):
@@ -112,17 +112,17 @@ def tee(p):
     d = section(p, TORSO, 2.3) - .3 * step(150, 120, z) * (pinch(x * .09 + .25 * np.sin(z * .1)) - .5)
     neck = ellipsoid(p, (0, -2.0, 160.5), (7.6, 10.0, 10.0))
     d = smax(d, -neck, .5)
-    return smax(d, np.maximum(104.5 - z, z - 158), .3)
+    return smax(d, np.maximum(107 - z, z - 158), .3)
 
 
-HEMR = rows([(98, 18.6, -13.0, 14.2, 2.4), (101, 18.7, -13.2, 14.4, 2.4), (104, 18.0, -12.9, 13.9, 2.4), (109, 16.2, -11.6, 12.3, 2.4)])
+HEMR = rows([(98, 17.6, -12.4, 13.4, 2.4), (101, 17.6, -12.5, 13.6, 2.4), (104, 17.2, -12.4, 13.3, 2.4), (109, 16.2, -11.6, 12.3, 2.4)])
 
 
 def hoodie_hem(p):
     x, y, z = p
     ang = np.arctan2(x, -y)
     d = section(p, HEMR) - .45 * (pinch(ang * 1.7 + .3 * np.sin(z * .4)) - .5)
-    low = 100.2 + .35 * np.sin(ang * 2 + 1.0) - 1.0 * step(2, 13, y)
+    low = 101.8 + .35 * np.sin(ang * 2 + 1.0) - 1.0 * step(2, 13, y)
     d = smax(np.abs(d + .5) - .75, np.maximum(low - z, z - 108), .4)
     return d
 
@@ -132,9 +132,9 @@ def hood(p):
     ax = np.sqrt(x * x + .3)
     m = [ax, y, z]
     from scipy.interpolate import PchipInterpolator
-    pts = np.array([(2.6, -12.2, 146.0, 1.3), (5.0, -11.8, 149.8, 2.2), (9.4, -9.4, 154.6, 3.2), (13.6, -4.0, 158.0, 4.0), (14.0, 3.0, 160.4, 4.5), (9.4, 9.8, 162.2, 4.8), (0, 12.6, 162.8, 4.9)])
+    pts = np.array([(.4, -12.6, 145.2, .9), (3.0, -12.6, 148.6, 1.9), (7.6, -10.2, 153.6, 3.7), (11.8, -3.6, 157.0, 5.5), (12.2, 4, 159.2, 6.1), (8.4, 10, 160.4, 6.4), (0, 13, 160.8, 6.5)])
     s = np.linspace(0, 1, len(pts)); f = PchipInterpolator(s, pts)
-    roll = chain(m, [tuple(r) for r in f(np.linspace(0, 1, 26))])
+    roll = chain(m, [tuple(r) for r in f(np.linspace(0, 1, 70))])
     bag = ellipsoid(m, (0, 11.5, 154), (12.6, 6.6, 9.0))
     bag = smin(bag, ellipsoid(m, (0, 13.0, 147.5), (7.6, 4.6, 6.2)), 4)
     d = smin(roll, bag, 3.0)
@@ -143,13 +143,13 @@ def hood(p):
     d = d + .55 * np.exp(-((z - 157.4 - .34 * y - .02 * ax ** 2) / .75) ** 2) * step(-11, -6, y)
     d = d + .5 * np.exp(-((z - 151.5 - .16 * y + .055 * ax ** 2 * (y > 0)) / .8) ** 2) * step(2, 9, y)
     d = d + .35 * np.exp(-(x / .35) ** 2) * step(6, 12, y) * step(159, 154, z)           # centre seam
-    hole = chain(m, [(0, -16, 151.0, 4.6), (0, -7.5, 156.0, 7.4), (0, .0, 159.5, 8.6), (0, .8, 168, 9.6)], 2)
+    hole = chain(m, [(0, -14.5, 152.6, 2.6), (0, -7.0, 156.5, 6.2), (0, .0, 158.0, 7.7), (0, .8, 170, 10.0)], 2)
     return smax(d, -hole, 1.2)
 
 
 LEG = rows([  # z, centre x, centre y, half width, half depth
-    (15.5, 14.3, 2.0, 6.7, 7.8), (18.5, 14.3, 1.9, 7.4, 8.6), (22, 14.3, 1.2, 10.4, 11.4), (28, 14.3, .6, 12.5, 13.1), (36, 13.9, .4, 12.4, 13.0), (46, 13.0, .2, 11.5, 12.3),
-    (56, 12.3, .1, 11.0, 12.0), (68, 11.4, .3, 10.8, 12.0), (80, 10.0, .7, 10.4, 12.4), (90, 8.9, .8, 9.9, 12.6), (98, 8.2, .6, 9.3, 12.2), (104, 7.8, .4, 8.8, 11.6)])
+    (15.5, 14.3, 2.0, 6.7, 7.8), (18.5, 14.3, 1.9, 7.4, 8.6), (22, 14.3, 1.2, 10.4, 11.4), (28, 14.3, .6, 12.5, 13.1), (36, 13.8, .4, 12.2, 12.9), (46, 12.8, .2, 10.9, 12.0),
+    (56, 11.9, .1, 10.0, 11.4), (68, 10.8, .3, 9.8, 11.6), (80, 10.0, .7, 10.4, 12.4), (90, 8.9, .8, 9.9, 12.6), (98, 8.2, .6, 9.3, 12.2), (104, 7.8, .4, 8.8, 11.6)])
 
 
 def leg_coords(p):
@@ -167,12 +167,12 @@ def jeans(p):
     a = np.arctan2(u, -v)                     # 0 front, + outside
     wob = .30 * np.sin(a + s * .9) + .14 * np.sin(2 * a - s * .5)
     # stacks over the shoe, broken folds at the knee, pull lines from the crotch
-    stack = step(54, 33, z) * step(17.5, 21.5, z)
+    stack = step(40, 27, z) * step(17.5, 21.5, z)
     knee = np.exp(-((z - 60) / 9) ** 2) * (.4 + .6 * step(-.3, .8, -np.cos(a)))
     v1, v2 = noise(p, .13, 4.0), noise(p, .10, 5.0)
-    d = d - 2.6 * stack * (pinch(z * .074 + 1.25 * wob + .12 * s) - .55) * (.3 + .9 * v1)
-    d = d - .8 * stack * (1 - v1) * (pinch(z * .19 + .5 * np.sin(a * 1.5 + s) + .3) - .55)
-    d = d - 1.5 * knee * v2 * (pinch(z * .085 + 1.9 * wob + .2) - .55)
+    d = d - 2.0 * stack * (pinch(z * .074 + 1.25 * wob + .12 * s) - .55) * (.3 + .9 * v1)
+    d = d - .4 * stack * (1 - v1) * (pinch(z * .19 + .5 * np.sin(a * 1.5 + s) + .3) - .55)
+    d = d - .8 * knee * v2 * (pinch(z * .085 + 1.9 * wob + .2) - .55)
     d = d - .8 * v2 * step(60, 72, z) * step(94, 82, z) * (pinch((z - 1.2 * np.abs(u + w)) * .075 + .1 * s) - .55) * step(1.2, -.4, u / w)
     # waist block joins the legs
     ax = np.abs(x)
@@ -203,11 +203,11 @@ def pocket(p):
 
 
 if __name__ == "__main__":
-    import sys, time
+    import sys, paint
     from concurrent.futures import ThreadPoolExecutor
     h = float(sys.argv[2]) if len(sys.argv) > 2 else .6
-    C = dict(jacket=(78, 38, 108), tee=(24, 22, 27), hem=(232, 216, 186), hood=(236, 222, 194), jeans=(66, 80, 102), pocket=(66, 80, 102))
-    B = dict(jacket=(jacket, -62, 62, -18, 19, 103, 161), tee=(tee, -20, 20, -14, 15, 103, 160), hem=(hoodie_hem, -19, 19, -15, 16, 97, 109.5),
+    C = dict(jacket=(78, 38, 108), tee=(22, 20, 25), hem=(232, 216, 186), hood=(236, 222, 194), jeans=(66, 80, 102), pocket=(66, 80, 102))
+    B = dict(jacket=(jacket, -51, 51, -18, 19, 93, 161), tee=(tee, -20, 20, -14, 15, 103, 160), hem=(hoodie_hem, -19, 19, -15, 16, 97, 109.5),
              hood=(hood, -19, 19, -17, 21, 139, 169), jeans=(jeans, -30, 30, -18, 19, 14.5, 105.5), pocket=(pocket, 12, 27, -9, 11, 60, 84))
     out = dict(center=np.array([0, 0, 88.]), extent=185.)
     def go(k):
@@ -215,6 +215,6 @@ if __name__ == "__main__":
         return k, mesh(f, *(np.arange(b[i], b[i + 1] + g, g, np.float32) for i in (0, 2, 4)))
     with ThreadPoolExecutor(3) as ex:
         for k, (v, f) in ex.map(go, B):
-            out[k + "_v"], out[k + "_f"], out[k + "_c"] = v, f, np.array(C[k], float)
+            out[k + "_v"], out[k + "_f"], out[k + "_c"] = v, f, paint.PAINT[k](v) if k in paint.PAINT else np.array(C[k], float)
             print(k, len(f))
     np.savez(sys.argv[1], **out)
