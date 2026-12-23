@@ -50,6 +50,16 @@ jobs:
           touch site/.nojekyll
       - name: Verify multitouch regression
         run: godot --headless --path game --script res://tests/touch_regression.gd
+      - name: Verify save recovery
+        run: |
+          if test -f game/tests/save_regression.gd; then
+            godot --headless --path game --script res://tests/save_regression.gd
+          fi
+      - name: Verify dynamic resolution
+        run: |
+          if test -f game/tests/smooth.tscn; then
+            godot --headless --path game res://tests/smooth.tscn
+          fi
       - name: Add release version and update notice
         shell: bash
         run: |
