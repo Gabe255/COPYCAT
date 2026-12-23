@@ -11,20 +11,6 @@ const LOOT := [
 	["shoes", "Star 72s", 140, 1.1, Vector3(31.0, 0.15, -8.1), PI, Vector3(33.0, 0.15, -8.2)], ["token", "Jackpot Token", 220, 1.6, Vector3(42.0, 0.15, -8.1), PI, Vector3(44.2, 0.15, -8.2)],
 	["records", "Gold Record", 110, 1.0, Vector3(-17.5, 0.15, 8.1), 0.0, Vector3(-19.7, 0.15, 8.2)], ["tips", "Tip Jar", 45, 0.6, Vector3(-16.0, 0.15, -8.2), PI, Vector3(-18.0, 0.15, -8.2)],
 	["boombox", "Boombox", 95, 1.0, Vector3(43.5, 0.15, 21.6), PI, Vector3(41.0, 0.15, 21.4)], ["chain", "DJ's Gold Chain", 80, 0.9, Vector3(15.5, 17.4, -20.2), PI, Vector3(18.0, 17.4, -20.4)]]
-## Everything Kai says over the earpiece. art/voice.py reads this list, so the words and the voice always match.
-const KAI := {
-	"party": ["Party's full of free faces. *Touch* somebody, and you're them.", Hud.SMIRK],
-	"made": ["They made your face. So, *lose* the face.", Hud.SHOCK],
-	"heat": ["That's the *whole precinct!* Get off the street!", Hud.SHOCK],
-	"first": ["New face, clean record. Don't run into the *original.*", Hud.SMIRK],
-	"watched": ["They *watched* you do that! Get out of sight first!", Hud.SHOCK],
-	"lost": ["They're looking for *somebody else* now. Walk. Don't run.", Hud.SMIRK],
-	"bag": ["It's in the bag. Get it to *Dre's garage* before you spend it.", Hud.FOCUS],
-	"target": ["Ha! That's the *number!* Dre wants a bigger one next.", Hud.LAUGH],
-	"more": ["Good start. Not enough. *Keep going.*", Hud.THINK],
-	"freed": ["I told them you were with me. The bag's *gone,* though.", Hud.CALM],
-	"spent": ["That's all you got! You're *you* again. Move!", Hud.SHOCK],
-}
 const DROP := Vector3(23.3, 0.58, 16.6)
 
 static var intro := true           # tests skip the opening shots
@@ -49,6 +35,8 @@ var cool := 0.0                    # seconds since an officer last had him in si
 var last_known := Vector3.ZERO     # where the police last saw him, wherever he really is
 var pickups: Array[Dictionary] = []
 var hud := Hud.new()
+var house := Lantern.new()
+var uses: Array[Dictionary] = []   # things his hands can do besides stealing: {verb, name, node, near, secs, do, when}
 var _watch := 0.0
 var _out := 0.0                    # caught: the screen is dark and nobody moves
 var _said := {}
@@ -84,6 +72,8 @@ func _ready() -> void:
 	add_child(rides)
 	party.game = self
 	add_child(party)
+	house.game = self
+	add_child(house)
 	if intro:
 		_crane.fov = 58.0
 		_crane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -97,7 +87,7 @@ func _ready() -> void:
 	add_child(layer)
 	get_window().size_changed.connect(_fit)
 	_fit()
-	kai("party")
+	talk("party")
 
 
 func _fit() -> void:          # very sharp screens draw the 3D a little smaller to stay smooth
@@ -119,6 +109,10 @@ func _light(m: MeshInstance3D) -> void:
 	var l := StreetLight.lamp_at(m.global_position + Vector3(0, 0.8, 0))
 	(m.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("lamp_dir", l[0])
 	(m.get_surface_override_material(0) as ShaderMaterial).set_shader_parameter("lamp_col", l[1])
+
+
+func put(l: Array) -> void:
+	loot.append(_put(l))
 
 
 func _put(l: Array) -> Dictionary:
@@ -208,7 +202,7 @@ func _cops() -> Array[Person]:
 
 ## Is an officer who is after him looking at him right now?
 func watched() -> bool:
-	return _cops().any(func(q: Person) -> bool: return q.mood == Person.CHASE and q.sees(player)) or heat > 0 and traffic.eyes()
+	return people.any(func(q: Person) -> bool: return (q.mood == Person.CHASE or q.role and house.room(player.global_position)) and q.sees(player)) or heat > 0 and traffic.eyes()
 
 
 func in_sight() -> void:
@@ -230,13 +224,17 @@ func accuse(look: String, at: Vector3, least := 0) -> void:
 		_watch = 6.0
 		Sound.play("whistle")
 		if was == 0:
-			kai("made")
+			talk("made")
 		elif was < 3 and heat >= 3:
-			kai("heat")
+			talk("heat")
 	var near := _awake()
 	near.sort_custom(func(a: Person, b: Person) -> bool: return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 	for q in near.slice(0, heat + 1):
 		q.look_into(at)
+	for q in people:
+		if q.guard and q.down <= 0.0 and q.home.distance_to(at) < q.leash:
+			q.look_into(at)
+	house.trouble(at)
 
 
 func _awake() -> Array[Person]:
@@ -257,8 +255,8 @@ func bang(at: Vector3, loud: bool) -> void:
 			var far := q.global_position.distance_to(at)
 			if q.down > 0.0 or q.crew:
 				continue
-			if q.cop or q.hostile:
-				if far < 70.0 and q.mood != Person.CHASE:
+			if q.law():
+				if far < 70.0 and (q.cop or q.home.distance_to(at) < q.leash) and q.mood != Person.CHASE:
 					q.look_into(at)
 			elif far < 30.0:
 				q.panic(at)
@@ -323,28 +321,35 @@ func trouble_at(at: Vector3) -> void:                                  # no face
 
 func changed_face(old: String, seen: bool, first: bool) -> void:
 	hud.became(player.thief.faces[player.thief.now], first)
+	if seen and heat == 0:
+		accuse(player.thief.look(), player.global_position)
+		return
 	if heat == 0:
 		if player.thief.now > 0:
-			kai("first", true)
+			talk("first", true)
 		return
 	if seen:
 		hot[player.thief.look()] = 45.0
-		for q in _cops():
+		for q in people:
 			if q.mood == Person.CHASE:
 				q.say(["His FACE just changed!", "What the... that's still him!"].pick_random(), 3.0)
 				break
-		kai("watched")
+		talk("watched")
 	elif old != player.thief.look() and not hot.has(player.thief.look()):
-		for q in _cops():
-			q.baffled()
-		kai("lost")
+		for q in people:
+			if not (q.sharp and q.sees(player)):
+				q.baffled()
+		talk("lost")
 
 
 func take(l: Dictionary) -> void:
 	l.there = false
-	l.back = 100.0
+	l.back = l.get("again", 100.0)
 	l.node.visible = false
-	kai("bag", true)
+	if l.has("then"):
+		l.then.call()
+	else:
+		talk("bag", true)
 
 
 func cash_in(worth: int) -> void:
@@ -353,9 +358,9 @@ func cash_in(worth: int) -> void:
 	Sound.play("cash")
 	if money >= target:
 		target += 500 if target < 1500 else 1000
-		kai("target")
+		talk("target")
 	else:
-		kai("more")
+		talk("more")
 
 
 func caught(by: Person) -> void:
@@ -387,13 +392,14 @@ func _free() -> void:                                                    # Kai t
 	player.face(0.0)
 	hot.clear()
 	_calm()
-	kai("freed")
+	talk("freed")
 
 
 func _calm() -> void:
 	heat = 0
-	for q in _cops():
-		q.stand_down()
+	for q in people:
+		if q.law():
+			q.stand_down()
 
 
 ## The crowd follows him round the city: whoever is far behind him turns up somewhere ahead. Backup arrives the same way.
@@ -407,7 +413,7 @@ func _bubble() -> void:
 	if not alive:
 		return
 	for q in people:
-		if q.post == Vector3.INF and not q.temp and not q.crew and q.mood == Person.CALM and q.down <= 0.0 and q.global_position.distance_to(me) > 78.0 and not q._seen_by_camera.is_on_screen():
+		if q.post == Vector3.INF and not q.temp and not q.crew and q.round.is_empty() and q.mood == Person.CALM and q.down <= 0.0 and q.global_position.distance_to(me) > 78.0 and not q._seen_by_camera.is_on_screen():
 			var at := _nook(me, 32.0, 74.0)
 			if at != Vector3.INF:
 				q.global_position = at
@@ -516,11 +522,12 @@ func cool_for() -> float:
 	return 12.0 + 5.0 * heat
 
 
-func kai(line: String, once := false) -> void:
+## Chatter gives way to whatever is happening; a story line waits its turn and is always heard.
+func talk(line: String, once := false, story := false) -> void:
 	if once and _said.has(line):
 		return
 	_said[line] = true
-	hud.kai(line)
+	hud.talk(line, story)
 
 
 func note(line: String, kind: String, under := "") -> void:

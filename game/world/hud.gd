@@ -7,7 +7,10 @@ const FONT := preload("res://assets/fonts/BebasNeue-Regular.ttf")
 const BRUSH := preload("res://assets/ui/brush.png")
 const WIDE := preload("res://assets/ui/wide.png")
 const PANEL := preload("res://assets/ui/panel.png")
-enum { CALM, SMIRK, LAUGH, THINK, SHOCK, FOCUS }          # Kai's faces, as they come on his sheet
+enum { CALM, SMIRK, LAUGH, THINK, SHOCK, FOCUS }          # everybody's faces, in this order
+## who is on the line: their name, their colour, how many faces
+const CREW := {"kai": ["Kai", Color(0.10, 0.62, 0.58), 6], "jade": ["Jade", Color(0.80, 0.14, 0.17), 6], "dre": ["Dre", Color(0.88, 0.42, 0.08), 6], "lex": ["Lex", Color(0.55, 0.32, 0.88), 6],
+	"elena": ["Det. Cruz", Color(0.52, 0.12, 0.23), 6], "miles": ["Miles", Color(0.44, 0.20, 0.78), 6], "guest": ["???", Color(0.55, 0.58, 0.68), 1]}
 const INK := Color(0.07, 0.05, 0.10, 0.72)
 const VIOLET := Color(0.66, 0.40, 1.0)
 const CYAN := Color(0.22, 0.88, 1.0)
@@ -23,11 +26,17 @@ var _map := Control.new()
 var _split := ColorRect.new()
 var _faces := {}
 var _guns := {}
-var _kai_mood := 0
-var _kai_for := 0.0
-var _kai_in := 0.0                # 0 off the bottom of the screen, 1 settled
-var _kai_faces: Array[Texture2D] = []
-var _kai_voice := AudioStreamPlayer.new()
+var _mood := 0
+var _talk_for := 0.0
+var _talk_in := 0.0                # 0 off the bottom of the screen, 1 settled
+var _cast := {}
+var _who := "kai"
+var _tale := false                # the line on now belongs to the story: nothing interrupts it
+var goal := ""                    # what he is meant to be doing, and where
+var mark := Vector3.INF
+var tone_of_mark := VIOLET
+var _title: Array = []
+var _voice := AudioStreamPlayer.new()
 var _line := RichTextLabel.new()
 var _papers := {}
 var _voices := {}
@@ -35,7 +44,7 @@ var _card := {}                   # who he just became
 var _card_t := 0.0
 var _slow := 0.0
 var _clock := 0.0
-var _kai_queue: Array = []
+var _queue: Array = []
 var _notes: Array = []
 var _dark := 0.0
 var _lost := 0
@@ -65,8 +74,8 @@ func _ready() -> void:
 	_map.draw.connect(_draw_map)
 	_map.show_behind_parent = true
 	add_child(_map)
-	for i in 6:
-		_kai_faces.append(load("res://assets/ui/kai_%d.png" % i))
+	for who: String in CREW:
+		_cast[who] = range(CREW[who][2]).map(func(i: int) -> Texture2D: return load("res://assets/ui/%s_%d.png" % [who, i]))
 	for named: String in ["night", "talk", "shout"]:
 		var b := StyleBoxTexture.new()
 		b.texture = load("res://assets/ui/%s.png" % named)
@@ -80,10 +89,11 @@ func _ready() -> void:
 	_line.add_theme_font_size_override("normal_font_size", 27)
 	_line.add_theme_constant_override("line_separation", -5)
 	add_child(_line)
-	_kai_voice.volume_db = 2.0
-	add_child(_kai_voice)
-	for id: String in Game.KAI:
-		_voices[id] = load("res://assets/voice/kai_%s.ogg" % id)
+	_voice.volume_db = 2.0
+	add_child(_voice)
+	for id: String in Lines.ALL:
+		var at := "res://assets/voice/%s_%s.ogg" % [Lines.ALL[id][0], id]
+		_voices[id] = load(at) if ResourceLoader.exists(at) else null
 	for g: String in Gun.KINDS:
 		_guns[g] = load("res://assets/ui/gun_%s.png" % g)
 	var small := (_papers.night as StyleBoxTexture).duplicate() as StyleBoxTexture
@@ -91,27 +101,45 @@ func _ready() -> void:
 	_papers.tag = small
 
 
-## A word between *stars* is the one he leans on.
-func kai(id: String) -> void:
-	var line: String = Game.KAI[id][0]
-	var mood: int = Game.KAI[id][1]
-	if mood == SHOCK:                                                    # trouble talks over everything
-		_kai_queue.clear()
-	elif _kai_for > 0.0 or game.film > 0.0:
-		_kai_queue = [id]
+func talk(id: String, story := false) -> void:
+	var urgent: bool = Lines.ALL[id][2] == SHOCK and not story
+	if urgent and not (_talk_for > 0.0 and _tale):                       # trouble talks over chatter
+		_queue = _queue.filter(func(q: Array) -> bool: return q[1])
+		_start(id, story)
 		return
-	var secs: float = _voices[id].get_length()
-	_kai_voice.stream = _voices[id]
-	_kai_voice.play()
-	_kai_mood = mood
-	_kai_for = secs + 1.1
+	if not story:
+		_queue = _queue.filter(func(q: Array) -> bool: return q[1])
+	_queue.append([id, story])
+
+
+func quiet() -> bool:
+	return _talk_for <= 0.0 and _queue.is_empty()
+
+
+func _start(id: String, story: bool) -> void:
+	_who = Lines.ALL[id][0]
+	_mood = Lines.ALL[id][2]
+	_tale = story
+	var line: String = Lines.ALL[id][1]
+	var secs := line.length() / 15.0
+	_voice.stop()
+	if _voices[id]:
+		secs = _voices[id].get_length()
+		_voice.stream = _voices[id]
+		_voice.play()
+	_talk_for = secs + (0.45 if story else 1.1)
 	_pace = line.length() / secs * 1.1
 	var bits := line.split("*")
 	_line.text = ""
 	for i in bits.size():
-		_line.text += "[color=#46f0d8]%s[/color]" % bits[i] if i % 2 else bits[i]
+		_line.text += "[color=#%s]%s[/color]" % [(CREW[_who][1] as Color).lightened(0.35).to_html(false), bits[i]] if i % 2 else bits[i]
 	_line.visible_characters = 0
 	_typed = 0.0
+
+
+## The name of the job, painted across the screen.
+func title(name: String, under: String, tone := Color(0.50, 0.24, 0.92)) -> void:
+	_title = [name, under, 0.0, tone]
 
 
 func note(line: String, kind: String, under: String) -> void:
@@ -137,13 +165,18 @@ func _process(dt: float) -> void:
 	_clock += dt
 	_slow = maxf(_slow - dt, 0.0)
 	Engine.time_scale = 0.35 if _slow > 0.0 else 1.0
-	_kai_for = maxf(_kai_for - dt, 0.0)
-	if _kai_for <= 0.0 and game.film <= 0.0 and _kai_queue:
-		kai(_kai_queue.pop_front())
-	_kai_in = move_toward(_kai_in, 1.0 if _kai_for > 0.0 else 0.0, dt * 3.6)
+	_talk_for = maxf(_talk_for - dt, 0.0)
+	if _talk_for <= 0.0 and game.film <= 0.0 and _queue:
+		var next: Array = _queue.pop_front()
+		_start(next[0], next[1])
+	_talk_in = move_toward(_talk_in, 1.0 if _talk_for > 0.0 else 0.0, dt * 3.6)
 	_typed += dt * _pace
 	_line.visible_characters = int(_typed)
 	_card_t += dt
+	if _title:
+		_title[2] += dt
+		if _title[2] > 3.4:
+			_title = []
 	_dark = maxf(_dark - dt, 0.0)
 	for n: Array in _notes:
 		n[2] += dt
@@ -255,9 +288,10 @@ func _draw() -> void:
 			draw_arc(c, r, 0.0, TAU, 40, Color(1, 1, 1, 0.14), 2.0, true)
 	# money, and what is in the bag
 	_text(Vector2(w - 330, 62), "$%d" % roundi(_shown_money), 44, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 300, MARKER)
-	_text(Vector2(w - 330, 88), "$%d by sunrise" % game.target, 23, Color(0.80, 0.76, 0.90), HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	if t.bag:
-		_text(Vector2(w - 330, 116), "$%d in the bag. Dre's garage!" % t.worth(), 25, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		_text(Vector2(w - 330, 92), "$%d in the bag" % t.worth(), 25, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	if goal:
+		_text(Vector2(MAP.position.x + MAP.size.x + 20 + (0 if game.player.touch.pad else 40), 56), goal, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5 - 420.0 if game.heat > 0 else 520.0)
 	# heat: how many eyes are open
 	if game.heat > 0:
 		for i in 5:
@@ -268,6 +302,8 @@ func _draw() -> void:
 		var hidden := not game.known()
 		_text(Vector2(w * 0.5 - 150, 101), "Blending in" if game.player.blended() else ("They don't know this car" if game.player.car else "They don't know this face") if hidden else "Stay out of sight" if game.cool > 1.0 else "They see you!", 25, CYAN if hidden or game.player.blended() else Color.WHITE if game.cool > 1.0 else RED, HORIZONTAL_ALIGNMENT_CENTER, 300)
 	_people()
+	_draw_mark()
+	_draw_place(w)
 	_prompt(t)
 	for i in _notes.size():
 		var n: Array = _notes[i]
@@ -277,7 +313,8 @@ func _draw() -> void:
 		if n[3] and i == 0:
 			_text(at + Vector2(-200, 50), n[3], 25, Color(1, 1, 1, a * smoothstep(0.12, 0.3, n[2])), HORIZONTAL_ALIGNMENT_CENTER, 400)
 	_draw_card(w)
-	_draw_kai(w)
+	_draw_title(w)
+	_draw_talk(w)
 	if _dark > 0.0:
 		var k := smoothstep(0.0, 0.7, _dark) * smoothstep(3.4, 2.7, _dark)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.01, 0.05, k))
@@ -289,27 +326,76 @@ func _draw() -> void:
 		_text(Vector2(0, size.y * 0.44 + 134), ("They kept the bag.  -$%d" % _lost if _lost else "Nothing on you. Lucky.") if _word == "CAUGHT" else ("Dre carried you home. The bag did not make it.  -$%d" % _lost if _lost else "Dre carried you home. Your head hurts."), 34, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, w)
 
 
-## Kai in his ear: his face, his name in paint, the words arriving as he says them.
-func _draw_kai(w: float) -> void:
-	_line.visible = _kai_in > 0.6 and _dark <= 0.0
-	if _kai_in <= 0.0:
+## Somebody in his ear: their face, their name in paint, the words arriving as they say them.
+func _draw_talk(w: float) -> void:
+	_line.visible = _talk_in > 0.6 and _dark <= 0.0
+	if _talk_in <= 0.0:
 		return
-	var up := (1.0 - _slap(_kai_in, 1.0)) * 210.0
-	var talking := _kai_voice.playing
+	var up := (1.0 - _slap(_talk_in, 1.0)) * 210.0
+	var talking := _talk_for > 0.45
 	var at := Vector2((w - 130.0) * 0.5 - 296.0, size.y - 128.0 + up)
 	var lean := sin(_clock * 17.0) * 0.012 if talking else 0.0
-	draw_set_transform(at + Vector2(62, 52), -0.42)                      # a swipe of his colour behind him, then the slab, then Kai
-	draw_texture_rect(WIDE, Rect2(-92, -66, 250, 112), false, Color(0.10, 0.62, 0.58))
+	var tone: Color = CREW[_who][1]
+	draw_set_transform(at + Vector2(62, 52), -0.42)                      # a swipe of their colour, the slab, then whoever it is
+	draw_texture_rect(WIDE, Rect2(-92, -66, 250, 112), false, tone)
 	draw_set_transform(Vector2.ZERO)
 	draw_texture_rect(PANEL, Rect2(at + Vector2(52, -4), Vector2(552, 121)), false)
+	draw_rect(Rect2(at + Vector2(96, 110), Vector2(470, 4)), tone)
 	_line.position = at + Vector2(146, 28)
-	draw_set_transform(at + Vector2(66, 114), lean, Vector2(1.0, 1.0 - lean))
-	draw_texture_rect(_kai_faces[_kai_mood], Rect2(-68, -183, 136, 183), false)
+	var face: Texture2D = _cast[_who][_mood]
+	draw_set_transform(at + Vector2(66, 114), lean - (0.0 if _who == "kai" else 0.05), Vector2(1.0, 1.0 - lean))
+	draw_texture_rect(face, Rect2(-68, -183, 136, 183) if _who == "kai" else Rect2(-72, -148.0 * face.get_height() / face.get_width() - 4.0, 148, 148.0 * face.get_height() / face.get_width()), false)
 	draw_set_transform(Vector2.ZERO)
-	_painted(at + Vector2(184, 6), "Kai", 25, Color(0.10, 0.62, 0.58))
-	for i in 16:                                                         # his voice on the line
+	_painted(at + Vector2(160 + _wide(CREW[_who][0], 25, MARKER) * 0.5, 6), CREW[_who][0], 25, tone)
+	for i in 16:                                                         # the voice on the line
 		var loud := absf(sin(_clock * (9.0 + i * 1.7) + i * 2.1)) * (14.0 if talking else 2.5) * (0.4 + 0.6 * sin((i + 0.5) / 16.0 * PI))
-		draw_line(at + Vector2(476 + i * 6, 14 - loud * 0.5), at + Vector2(476 + i * 6, 16 + loud * 0.5), Color(0.28, 0.94, 0.85, 0.9), 3.0)
+		draw_line(at + Vector2(476 + i * 6, 14 - loud * 0.5), at + Vector2(476 + i * 6, 16 + loud * 0.5), tone.lightened(0.4), 3.0)
+
+
+func _draw_title(w: float) -> void:
+	if _title.is_empty() or _dark > 0.0:
+		return
+	var t: float = _title[2]
+	var a := smoothstep(3.4, 3.0, t)
+	var big := 1.0 + 0.8 * (1.0 - _slap(t, 0.28)) + t * 0.012
+	var px := 84
+	while MARKER.get_string_size(_title[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 760.0:
+		px -= 4
+	draw_set_transform(Vector2(w * 0.5, size.y * 0.36), -0.045, Vector2(big, big))
+	draw_texture_rect(WIDE, Rect2(-470, -80, 980, 160), false, Color(_title[3], a))
+	draw_string_outline(MARKER, Vector2(-450, px * 0.34), _title[0], HORIZONTAL_ALIGNMENT_CENTER, 900, px, 10, Color(0.05, 0.02, 0.09, a))
+	draw_string(MARKER, Vector2(-450, px * 0.34), _title[0], HORIZONTAL_ALIGNMENT_CENTER, 900, px, Color(1, 1, 1, a))
+	draw_set_transform(Vector2.ZERO)
+	_text(Vector2(0, size.y * 0.36 + 112), _title[1], 30, Color(1, 1, 1, a * smoothstep(0.25, 0.5, t)), HORIZONTAL_ALIGNMENT_CENTER, w)
+
+
+## Where to go: a diamond standing over the place, or on the edge of the screen on the side it is on.
+func _draw_mark() -> void:
+	if mark == Vector3.INF:
+		return
+	var far := game.player.global_position.distance_to(mark)
+	if far < 2.5:
+		return
+	var cam := game.player.cam
+	var to := cam.global_transform.affine_inverse() * (mark + Vector3(0, 1.9, 0))
+	var at := cam.unproject_position(mark + Vector3(0, 1.9, 0)) if to.z < -0.1 else size * 0.5 + Vector2(to.x, 0.4).normalized() * 4000.0
+	var inside := Rect2(230, 130, size.x - 290, size.y - 320)
+	var c := at.clamp(inside.position, inside.end) if not inside.has_point(at) else at
+	c.y += sin(_clock * 3.0) * 4.0
+	var d := PackedVector2Array([c + Vector2(0, -17), c + Vector2(13, 0), c + Vector2(0, 17), c + Vector2(-13, 0)])
+	draw_colored_polygon(PackedVector2Array([c + Vector2(0, -23), c + Vector2(18, 0), c + Vector2(0, 23), c + Vector2(-18, 0)]), INK)
+	draw_colored_polygon(d, tone_of_mark)
+	draw_circle(c, 4.0, Color.WHITE)
+	_text(c + Vector2(-60, 44), "%d m" % roundi(far), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 120)
+
+
+## Inside the Lantern House: whose room this is, and whether the face he has on may be in it.
+func _draw_place(w: float) -> void:
+	var room: String = game.house.room(game.player.global_position)
+	if room == "" or game.heat > 0:
+		return
+	var fine: bool = game.house.allowed(game.player.thief.look(), game.player.global_position)
+	_painted(Vector2(w * 0.5, 44), room if fine else room + ": not with that face", 24, Color(0.10, 0.60, 0.56) if fine else RED, -0.02)
 
 
 ## Black bars, the party, and on the cut the name of the film.
@@ -426,7 +512,7 @@ func _people() -> void:
 		if far > 32.0 or absf(q.global_position.y - me.y) > 7.0:
 			continue
 		var at := _on_screen(q.get_global_transform_interpolated().origin + Vector3(0, 2.05, 0))
-		if q.alert > 0.04 or q.cop and q.mood != Person.CALM:
+		if q.alert > 0.04 or q.law() and q.mood != Person.CALM:
 			var tone := RED if q.mood == Person.CHASE else Color.WHITE.lerp(GOLD, q.alert * 2.0) if q.alert < 0.5 else GOLD.lerp(RED, q.alert * 2.0 - 1.0)
 			if at != Vector2.INF:                               # fills up as they make up their mind
 				var mark := "!" if q.mood == Person.CHASE or q.alert >= 1.0 else "?"
@@ -450,7 +536,7 @@ func _bubble(q: Person, at: Vector2, far: float) -> void:
 	var font: Font = MARKER if loud else HAND
 	var px := int(clampf(34.0 - far * 0.6, 20.0, 31.0) * (0.86 if loud else 1.0))
 	var box := Vector2(_wide(q.says, px, font) + 46.0, px + 34.0)
-	var c := at - Vector2(0, (76 if q.alert > 0.04 or q.cop and q.mood != Person.CALM else 34) + box.y * 0.5)
+	var c := at - Vector2(0, (76 if q.alert > 0.04 or q.law() and q.mood != Person.CALM else 34) + box.y * 0.5)
 	c.x = clampf(c.x, 215.0 + box.x * 0.5, maxf(size.x - box.x * 0.5 - 20.0, 215.0 + box.x * 0.5))
 	c.y = clampf(c.y, 210.0, size.y - 230.0)
 	var tilt := (0.035 if q.get_index() % 2 else -0.035) + (sin(_clock * 46.0) * 0.012 if loud and q.said < 0.5 else 0.0)
@@ -501,9 +587,9 @@ func _draw_map() -> void:
 	_map.draw_rect(Rect2(8, 9, 20, 16), Color(0.10, 0.34, 0.34))
 	_map.draw_rect(Rect2(28, 9, 24, 16), Color(0.24, 0.18, 0.34))
 	for q in game.people:
-		if q.cop:
+		if q.law():
 			var at := Vector2(q.global_position.x, q.global_position.z)
-			var tone := RED if q.mood == Person.CHASE else GOLD if q.mood != Person.CALM else Color(0.35, 0.60, 1.0)
+			var tone := RED if q.mood == Person.CHASE else GOLD if q.mood != Person.CALM else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25)
 			var ahead := Vector2(sin(q.body.rotation.y), cos(q.body.rotation.y))
 			_map.draw_colored_polygon(PackedVector2Array([at, at + ahead.rotated(-0.9) * 11.0, at + ahead * 14.0, at + ahead.rotated(0.9) * 11.0]), Color(tone, 0.22))
 			_map.draw_circle(at, 1.7, tone)
@@ -521,5 +607,9 @@ func _draw_map() -> void:
 	home = home.clamp(Vector2(13, 13), MAP.size - Vector2(13, 13))
 	_map.draw_circle(home, 9.0, Color(0.14, 0.72, 0.68))
 	_map.draw_string(FONT, home + Vector2(-9, 6), "D", HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Color.WHITE)
+	if mark != Vector3.INF:
+		var to := ((Vector2(mark.x, mark.z) - me).rotated(p.yaw) * PER_M + mid).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
+		_map.draw_colored_polygon(PackedVector2Array([to + Vector2(0, -10), to + Vector2(8, 0), to + Vector2(0, 10), to + Vector2(-8, 0)]), Color.WHITE)
+		_map.draw_colored_polygon(PackedVector2Array([to + Vector2(0, -7), to + Vector2(5.5, 0), to + Vector2(0, 7), to + Vector2(-5.5, 0)]), tone_of_mark)
 	var nose := Vector2(0, -9).rotated(p.yaw - p.body.rotation.y + PI)
 	_map.draw_colored_polygon(PackedVector2Array([mid + nose, mid + nose.rotated(2.5) * 0.8, mid - nose * 0.25, mid + nose.rotated(-2.5) * 0.8]), Color.WHITE)

@@ -4,6 +4,7 @@ render_mode unshaded, cull_back;
 uniform sampler2D tex : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 #include "res://world/party.gdshaderinc"
 #include "res://world/pops.gdshaderinc"
+global uniform float dim;                          // the Lantern House with its fuse pulled
 varying vec3 at;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -11,6 +12,9 @@ void vertex() {
 void fragment() {
 	vec3 paint = texture(tex, UV).rgb;
 	ALBEDO = paint * COLOR.rgb * COLOR.rgb * 6.0 + paint * (party_light(at) * 0.8 + moving_light(at, normalize(cross(dFdx(at), dFdy(at)))));
+	if (dim > 0.0 && at.x > 108.1 && at.x < 137.85 && abs(at.z) < 12.8 && at.y < 8.0) {
+		ALBEDO *= mix(vec3(1.0), vec3(0.17, 0.20, 0.36), dim);
+	}
 	vec2 tile = floor(at.xz - vec2(12.53, -19.87));
 	if (at.y > 17.47 && at.y < 17.51 && tile.x >= 0.0 && tile.x < 6.0 && tile.y >= 0.0 && tile.y < 6.0) {     // the dance floor lights up on the beat
 		float beat = party[0].w;

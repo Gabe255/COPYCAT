@@ -12,7 +12,13 @@ var guest := false                 # at the party: stays put, watches nobody's s
 var facing := 0.0                  # which way the post looks
 var wallet := 0
 var crew := false                  # on his side: never scared, never robbed
-var hostile := false               # a guard who is after him
+var guard := false                 # keeps a place, not the peace: chases like an officer, but never far from home
+var home := Vector3.INF
+var leash := 40.0
+var role := ""                     # staff, guard or boss of the Lantern House
+var round: Array = []              # where they go all night: [place, facing, seconds]
+var sharp := false                 # sees through a borrowed face up close
+var _leg := 0
 var temp := false                  # stepped out of a car; goes home when nobody is looking
 var hp := 100.0
 var down := 0.0                    # knocked out: seconds until they get up again
@@ -79,6 +85,10 @@ func say(line: String, secs := 2.4) -> void:
 	_say_for = secs
 
 
+func law() -> bool:
+	return cop or guard
+
+
 func look() -> String:
 	return body.who + body.skin
 
@@ -92,7 +102,9 @@ func sees(p: Player, reach := 0.0) -> bool:
 	if down > 0.0:
 		return false
 	var to := p.global_position - global_position
-	var far := maxf((17.0 if cop or hostile else 11.0) * (0.55 if p.sneaking else 1.0), reach)
+	var far := maxf((17.0 if law() else 11.0) * (0.55 if p.sneaking else 1.0), reach)
+	if role and game.house.dark > 0.0:
+		far *= 0.4
 	if mood == CHASE:
 		far = 30.0
 	if to.length() > far or absf(to.y) > 5.0:
@@ -135,7 +147,7 @@ func _physics_process(dt: float) -> void:
 	if hands > 0.0:
 		hands -= dt
 		_turn(p.global_position - global_position, dt)
-		if hands <= 0.0:
+		if hands <= 0.0 and role == "":
 			panic(p.global_position)
 		_walk(0.0, dt)
 		return
@@ -156,9 +168,9 @@ func _physics_process(dt: float) -> void:
 			say("My wallet! Somebody got my wallet!", 3.5)
 			game.trouble_at(global_position)
 	var pace := 0.0
-	if cop:
+	if law():
 		pace = _police(p, near, dt)
-	elif post == Vector3.INF:
+	elif post == Vector3.INF or round:
 		pace = _stroll(dt)
 	elif _fled:                                    # back to the stall, looking over their shoulder
 		if _goal != post:
@@ -188,21 +200,30 @@ func _notice(p: Player, near: float, dt: float) -> void:
 		alert = 0.0
 	elif t.stealing():
 		wrong = "steal"
-	elif cop and game.known() and not p.blended():
+	elif law() and (game.known() or sharp and game.heat > 0 and near < 9.0) and not p.blended():
 		wrong = "hot"
+	elif role and not game.house.allowed(t.look(), p.global_position):
+		wrong = "place"
 	elif cop and p.gun.aiming and "officer" not in t.look():
 		wrong = "gun"
-	elif not cop and t.now > 0 and near < 5.0 and t.look() == look():
+	elif not law() and t.now > 0 and near < 5.0 and t.look() == look():
 		wrong = "double"
 	if wrong != "" and sees(p):
-		var keen := 1.0 / (0.30 + near * 0.075) * (1.0 if wrong != "double" else 0.35) * (0.45 if wrong == "steal" and "officer" in t.look() else 1.0)
+		var keen: float = 1.0 / (0.30 + near * 0.075) * {"double": 0.35, "place": 0.30}.get(wrong, 1.0) * (0.45 if wrong == "steal" and "officer" in t.look() else 1.0)
 		alert = minf(alert + keen * dt, 1.0)
+		if wrong == "place" and alert > 0.25 and alert < 0.8 and _say_for <= 0.0:
+			say(["Sorry, this part's staff only.", "Are you lost, friend?", "You can't be back here."].pick_random())
 		if alert >= 1.0 and _may_shout(wrong):
 			if wrong == "double":
 				say(["Is that... ME?!", "Hold on. That's MY face.", "Mom only had ONE of me."].pick_random(), 3.0)
-			elif cop:
+			elif law():
 				_chase(p)
+				if sharp and not game.is_hot(t.look()):
+					game.talk("sharp")
 				game.accuse(t.look(), p.global_position, 2 if wrong == "gun" else 0)
+			elif wrong == "place":
+				say(["SECURITY!", "Hey! That's NOT one of ours!"].pick_random(), 3.0)
+				game.accuse(t.look(), p.global_position)
 			else:
 				say(["HEY! Put that back!", "THIEF! Somebody!", "I SAW that!", "Yo! He's stealing!"].pick_random(), 3.0)
 				game.accuse(t.look(), p.global_position)
@@ -211,7 +232,7 @@ func _notice(p: Player, near: float, dt: float) -> void:
 
 
 func _may_shout(wrong: String) -> bool:            # one shout at a time
-	if cop and mood == CHASE or _hush > 0.0:
+	if law() and mood == CHASE or _hush > 0.0:
 		return false
 	_hush = 9.0 if wrong == "double" else 4.0
 	return true
@@ -224,7 +245,7 @@ func struck(by: float, push: Vector3, p: Player = null) -> void:
 	hp -= by
 	_shove = push
 	if hp <= 0.0:
-		down = 45.0 if cop or hostile else 26.0
+		down = 45.0 if law() else 26.0
 		body.down = true
 		body.aiming = false
 		body.on_back = push.dot(body.global_basis.z) < 0.0
@@ -235,10 +256,10 @@ func struck(by: float, push: Vector3, p: Player = null) -> void:
 		alert = 0.0
 		mood = CALM
 		says = ""
-		if cop or hostile:
+		if law():
 			body.hold("")
 			game.drop_rounds(global_position + push.normalized() * 0.6)
-	elif cop and p:
+	elif law() and p:
 		_chase(p)
 	elif p:
 		panic(p.global_position)
@@ -256,7 +277,7 @@ func _wake() -> void:
 
 ## Bang. Most people run; some just get very small.
 func panic(from: Vector3) -> void:
-	if cop or crew or hostile or down > 0.0 or hands > 0.0:
+	if law() or crew or down > 0.0 or hands > 0.0:
 		return
 	if fear <= 0.0:
 		_huddle = guest or randf() < 0.22
@@ -284,7 +305,7 @@ func _run_from(from: Vector3) -> void:
 
 ## Somebody is pointing something at them.
 func stick_up(p: Player) -> void:
-	if crew or cop or hostile or down > 0.0 or global_position.distance_to(p.global_position) > 11.0:
+	if crew or law() or down > 0.0 or global_position.distance_to(p.global_position) > 11.0:
 		return
 	if hands <= 0.0:
 		say(["Whoa whoa WHOA!", "Take it! Take whatever!", "Okay! Okay! Hands are up!"].pick_random(), 2.2)
@@ -353,7 +374,7 @@ func stand_down() -> void:
 	alert = 0.0
 	_hush = 0.0
 	body.aiming = false
-	if cop:
+	if law():
 		body.hold("")
 	_goal = Vector3.INF
 	_way.clear()
@@ -395,9 +416,12 @@ func _shoot(p: Player, near: float, dt: float) -> bool:
 
 
 func _police(p: Player, near: float, dt: float) -> float:
+	if guard and mood != CALM and home.distance_to(last_seen) > leash:
+		stand_down()
+		say(["Not my problem out there.", "And STAY out!"].pick_random())
 	match mood:
 		CHASE:
-			if game.known() and sees(p):
+			if (game.known() or sharp and near < 9.0) and sees(p):
 				_lost = 0.0
 				game.in_sight()
 			else:
@@ -440,6 +464,17 @@ func _police(p: Player, near: float, dt: float) -> float:
 
 
 func _stroll(dt: float) -> float:
+	if round:
+		if _goal == Vector3.INF:
+			_go(round[_leg][0])
+			_wait = round[_leg][2]
+		elif _done():
+			_turn(Vector3(sin(round[_leg][1]), 0.0, cos(round[_leg][1])), dt * 0.5)
+			_wait -= dt
+			if _wait <= 0.0 and round.size() > 1:
+				_leg = (_leg + 1) % round.size()
+				_goal = Vector3.INF
+		return 1.35
 	if _goal == Vector3.INF or _done():
 		_wait -= dt
 		if _wait <= 0.0:

@@ -1,0 +1,77 @@
+class_name Lines
+## Every line anybody says in Miles's ear or to his face: who, the words, which of their six expressions.
+## A word between *stars* is the one they lean on. art/voice.py reads this list, so the words and the voices always match.
+
+const ALL := {
+	# on the street
+	"party": ["kai", "Party's full of free faces. *Touch* somebody, and you're them.", Hud.SMIRK],
+	"made": ["kai", "They made your face. So, *lose* the face.", Hud.SHOCK],
+	"heat": ["kai", "That's the *whole precinct!* Get off the street!", Hud.SHOCK],
+	"first": ["kai", "New face, clean record. Don't run into the *original.*", Hud.SMIRK],
+	"watched": ["kai", "They *watched* you do that! Get out of sight first!", Hud.SHOCK],
+	"lost": ["kai", "They're looking for *somebody else* now. Walk. Don't run.", Hud.SMIRK],
+	"bag": ["kai", "It's in the bag. Get it to *Dre's garage* before you spend it.", Hud.FOCUS],
+	"target": ["kai", "Ha! That's the *number!* Dre wants a bigger one next.", Hud.LAUGH],
+	"more": ["kai", "Good start. Not enough. *Keep going.*", Hud.THINK],
+	"freed": ["kai", "I told them you were with me. The bag's *gone,* though.", Hud.CALM],
+	"spent": ["kai", "That's all you got! You're *you* again. Move!", Hud.SHOCK],
+	"sharp": ["elena", "Nice face. It isn't *yours,* though.", Hud.SMIRK],
+	# 1: Wrong Face, Wrong Place
+	"chain": ["kai", "See? Nobody looks twice at you now. DJ's *gold chain* is by the speakers. Help yourself.", Hud.SMIRK],
+	"waving": ["kai", "Uh, Miles? The guy in the *silver suit* is waving at you. You know him?", Hud.THINK],
+	"accident": ["guest", "You've grown quite a bit since the *accident.*", 0],
+	"who": ["miles", "...Who *are* you?", Hud.SHOCK],
+	"nobody": ["kai", "Who are you *talking* to? I'm on the roof camera. There's nobody there.", Hud.SHOCK],
+	"down": ["kai", "Okay. Be weird *later.* Fire escape, then Dre's garage. We need five hundred *tonight.*", Hud.FOCUS],
+	# 2: Rent
+	"rent": ["dre", "There he is! Whatever's in that bag, put it on the *table.* We're five hundred short on rent.", Hud.SMIRK],
+	"rounds": ["dre", "Five hundred. Look at you! Here, take this. *Rubber rounds.* They sleep it off, you sleep at night. That's the rule.", Hud.SMIRK],
+	"stickers": ["lex", "Hi! I'm *Lex!* I hid stickers all over the city. Find them all, and I'll make you something cool!", Hud.LAUGH],
+	# 3: Borrowed Time
+	"jade": ["jade", "So you're the one with all the faces. I'm *Jade.* I drive. And what I need is a *Vesper.*", Hud.SMIRK],
+	"vesper": ["jade", "There's one parked by the *cinema.* Bring it to me, and bring it *pretty.* I pay less for every scratch.", Hud.CALM],
+	"parade": ["jade", "Oh good, sirens. Lose them *first.* I'm not having a parade in Dre's garage.", Hud.FOCUS],
+	"pretty": ["jade", "Not a scratch. Okay. I *hate* that I'm impressed.", Hud.LAUGH],
+	"bent": ["jade", "That *was* a car. Now it's a sculpture. You get half.", Hud.FOCUS],
+	"wrecked": ["jade", "You blew it up. You actually... *Find another one.* I'll wait.", Hud.SHOCK],
+	# 4: Night Shift
+	"dock": ["dre", "Somebody's moving *crates* off the pier tonight, in a van that isn't theirs. So it may as well not be theirs with *us.*", Hud.THINK],
+	"shift": ["kai", "Three guards. They only trust each other. So be *one of them.* Or be loud.", Hud.FOCUS],
+	"eggs": ["kai", "That's the van! Drive it like it's full of *eggs.*", Hud.LAUGH],
+	"mirrors": ["dre", "Let's see... *mirrors?* It's all mirrors. Little silver ones. Who puts three guards on *mirrors?*", Hud.SHOCK],
+	"silver": ["kai", "Same silver as your friend's suit. I don't love that.", Hud.THINK],
+	# 5: Seeing Double
+	"cat": ["dre", "The *Midnight Cat.* Two million in the papers. Twenty-five hundred from my guy. It lives at the *Lantern House.*", Hud.SMIRK],
+	"case": ["kai", "Walk in the front. It's a party, you're allowed. Look at the *cat* through the glass. Then look at the door.", Hud.FOCUS],
+	"door": ["kai", "That door opens for *one face.* Vivian Lark. Silver hair, ivory jacket, owns the place. Go shake her hand.", Hud.SMIRK],
+	"got_her": ["kai", "Got her. Now change where *nobody's looking,* and walk like you pay everybody.", Hud.SMIRK],
+	"staff": ["kai", "That's staff only. Be somebody who *works* here.", Hud.THINK],
+	"herself": ["kai", "Every camera in there just saw Vivian Lark rob *Vivian Lark.* Beautiful. Get out!", Hud.LAUGH],
+	"cruz": ["elena", "Detective Cruz. I have a woman on camera robbing herself, and she's standing right *next* to me.", Hud.THINK],
+	"any_of_you": ["elena", "Whoever you are, I would *love* to meet you. Any of you.", Hud.SMIRK],
+	"sister": ["lex", "Um. So. Small thing. Detective Cruz? That's my *sister.*", Hud.SHOCK],
+	"not_small": ["jade", "That is *not* a small thing, Lex.", Hud.FOCUS],
+	# 6: Come As Yourself
+	"card": ["kai", "Somebody left a card at Dre's. No name. Just a little silver mirror, and... Ferris wheel. *Come as yourself.*", Hud.THINK],
+	"trap": ["kai", "It's a trap. Obviously it's a *trap.* I'll keep the line open.", Hud.FOCUS],
+	"own_face": ["guest", "You brought your *own* face. Good. Most people never learn which one that is.", 0],
+	"what": ["miles", "What do you *know* about me?", Hud.FOCUS],
+	"counting": ["guest", "That nobody else can do what you do. And that somebody has been *counting* your faces.", 0],
+	"run": ["guest", "Run now. She is very *good,* that detective.", 0],
+	"police": ["elena", "Police! *Nobody* leaves this pier. I don't care whose face they've got.", Hud.FOCUS],
+	"move": ["jade", "Front of the pier, engine's running. Move, move, *move!*", Hud.SHOCK],
+	"clear": ["kai", "You're clear. You're *clear!* Get up on the roof. Dre made the bad coffee.", Hud.LAUGH],
+	"knew": ["miles", "He knew about the *accident,* Kai.", Hud.THINK],
+	"how": ["kai", "Then we find out *how.*", Hud.FOCUS],
+	"good_week": ["dre", "Rent's paid. Cat's sold. I'm calling that a *good week.*", Hud.LAUGH],
+	"photo": ["lex", "Group photo! Miles, pick a face. No, your *own* one. Dork.", Hud.LAUGH],
+	# whenever
+	"shop": ["dre", "Everything here fell off a truck. I was *driving* the truck.", Hud.LAUGH],
+	"wish": ["dre", "I'm building something. Don't ask what. Just bring me what's on the *list.*", Hud.THINK],
+	"wished": ["dre", "Ooh. That's the one. I'm going to take it *completely* apart.", Hud.LAUGH],
+	"race": ["jade", "Lights all the way round the city. Beat my time, and I'll *pretend* I'm not mad.", Hud.SMIRK],
+	"won": ["jade", "No. No! Again. Best of *nine.*", Hud.SHOCK],
+	"beaten": ["jade", "Cute. My *grandmother* corners faster than that.", Hud.LAUGH],
+	"half": ["lex", "That's *half* of them! You're like a truffle pig, but for stickers!", Hud.LAUGH],
+	"all": ["lex", "All of them?! Okay. Okay! Come get your *prize!*", Hud.SHOCK],
+}

@@ -13,6 +13,7 @@ func _ready() -> void:
 	game = load("res://world/game.tscn").instantiate()
 	add_child(game)
 	p = game.player
+	p.gun.give("pistol", 30)
 	await _wait(0.5)
 	var cop: Person = game.people.filter(func(q: Person) -> bool: return q.cop)[0]
 	# clean slate, then guns

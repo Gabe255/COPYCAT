@@ -8,8 +8,8 @@ const KINDS := {
 
 var player: Player
 var game: Game
-var spare := {"pistol": 30}        # the guns he owns, and the rounds for each
-var clip := {"pistol": 6}
+var spare := {}                    # the guns he owns, and the rounds for each
+var clip := {}
 var now := ""                      # empty hands
 var aiming := false
 var mark: Person                   # who the sights are on
@@ -23,6 +23,7 @@ var _idle := 0.0
 func give(kind: String, rounds: int) -> void:
 	if not spare.has(kind):
 		spare[kind] = 0
+		_last = kind
 		clip[kind] = KINDS[kind].clip
 	spare[kind] += rounds
 
@@ -53,6 +54,8 @@ func _physics_process(dt: float) -> void:
 		swap()
 	var pull := free and Input.is_action_pressed("fire")
 	aiming = free and (Input.is_action_pressed("aim") or pull or _up > 0.0)
+	if spare.is_empty():                                       # nobody has given him one yet
+		aiming = false
 	if aiming and now == "":
 		draw(_last)
 	if now == "":
@@ -102,7 +105,7 @@ func _find_mark(dt: float) -> void:
 			continue
 		var at := q.chest()
 		var to := from.direction_to(at)
-		var off := look.angle_to(to) * (1.0 if q.cop or q.hostile else 1.7)
+		var off := look.angle_to(to) * (1.0 if q.law() else 1.7)
 		if off < best and from.distance_to(at) < KINDS[now].far and player.can_see(at):
 			best = off
 			mark = q
@@ -115,7 +118,7 @@ func _find_mark(dt: float) -> void:
 	if close > 0.055:
 		if not player.touch.active and not player.touch.pad:
 			mark = null
-	elif not mark.cop:
+	elif not mark.law():
 		mark.stick_up(player)
 
 

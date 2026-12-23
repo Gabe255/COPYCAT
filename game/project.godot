@@ -34,6 +34,10 @@ beams={
 "type": "mat4",
 "value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 }
+dim={
+"type": "float",
+"value": 0.0
+}
 shine={
 "type": "float",
 "value": 1.0

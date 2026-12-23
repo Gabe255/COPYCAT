@@ -11,6 +11,7 @@ func _ready() -> void:
 	var p := game.player
 	p.touch.active = OS.get_environment("TOUCH") == "1"
 	await _wait(0.6)
+	p.gun.give("pistol", 30)
 	var only := OS.get_environment("ONLY").split(",", false)
 	if only.is_empty() or "drive" in only:
 		var c: Car = game.traffic.make("sports", Vector3(-20, 0, 2.2), 0.0)
@@ -91,6 +92,46 @@ func _ready() -> void:
 		await _put(p, Vector3(5.4, 0.3, 84), PI)
 		await _wait(0.5)
 		await _shot("wheel")
+	if "spots" in only:
+		var cam := Camera3D.new()
+		add_child(cam)
+		cam.fov = 75.0
+		game.hud.visible = false
+		for v: Array in [["spot1", Vector3(18, 2.4, 3.5), Vector3(18, 1.2, 16)], ["spot2", Vector3(10.5, 2.6, 10.5), Vector3(22, 0.8, 20)], ["spot3", Vector3(27, 2.6, 23.5), Vector3(14, 0.8, 12)], ["spot4", Vector3(0, 6, 72), Vector3(0, 1, 100)]]:
+			cam.look_at_from_position(v[1], v[2])
+			cam.make_current()
+			await _wait(0.3)
+			await _shot(v[0])
+	if "house" in only:
+		var h := game.house
+		await _put(p, Vector3(110.4, 0.4, 3.4), -PI / 2.0 + 0.35)
+		await _wait(0.6)
+		await _shot("house1")
+		await _put(p, Vector3(119.4, 0.4, -1.2), -PI / 2.0 - 0.15)
+		await _wait(0.5)
+		await _shot("house2")
+		game.talk("cat")
+		p.thief.faces.append({"look": Lantern.LARK, "who": "people/blazer", "skin": "_0", "name": "Vivian Lark"})
+		p.thief.become(1)
+		await _put(p, Vector3(134.4, 0.4, -0.7), PI / 2.0 - 0.3)
+		await _wait(1.6)
+		await _shot("house3")
+		await _put(p, Vector3(129.6, 0.4, 1.0), PI / 2.0 + 0.5)
+		Input.action_press("act")
+		await _wait(1.2)
+		await _shot("house4")
+	if "house5" in only:
+		await _put(p, Vector3(127.0, 0.4, -10.4), PI + 0.5)
+		await _wait(0.4)
+		await _shot("house5")
+		await _put(p, Vector3(129.4, 0.4, 5.0), PI)
+		await _shot("house6")
+		game.house._blackout()
+		await _put(p, Vector3(117.0, 0.4, 6.0), -PI / 2.0 + 0.7)
+		await _wait(0.4)
+		await _shot("house7")
+		await _put(p, Vector3(140.0, 0.4, 5.0), 0.4)
+		await _shot("house8")
 	get_tree().quit()
 
 

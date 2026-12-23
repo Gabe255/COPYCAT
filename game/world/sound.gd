@@ -12,6 +12,7 @@ static var _engine: AudioStreamPlayer
 static var _skid: AudioStreamPlayer
 static var _siren: AudioStreamPlayer
 static var _train: AudioStreamPlayer
+static var _alarm: AudioStreamPlayer
 static var quiet := 0.0           # 1 while he is somewhere he should not be: the tiptoe music
 static var beat := 0.0            # beats since the night began; everything that dances reads this
 static var _roof := 1.0
@@ -38,6 +39,8 @@ static func ready(on: Node) -> void:
 	_skid = _loop("skid", -60.0)
 	_siren = _loop("siren", -60.0)
 	_train = _loop("train", -60.0)
+	_alarm = _loop("alarm", -60.0)
+	_alarm.stop()
 	beat = 0.0
 
 
@@ -49,6 +52,11 @@ static func _loop(named: String, db: float) -> AudioStreamPlayer:
 	_on.add_child(p)
 	p.play()
 	return p
+
+
+static func alarm(on: bool) -> void:
+	_alarm.volume_db = -17.0
+	_alarm.playing = on
 
 
 static func play(named: String, db := -6.0, pitch := 1.0) -> void:

@@ -27,7 +27,7 @@ func look() -> String:
 
 
 func stealing() -> bool:
-	return hold > 0.12 and target.get("kind", "") in ["loot", "pocket"]
+	return hold > 0.12 and (target.get("kind", "") in ["loot", "pocket"] or target.get("verb", "") == "PULL")
 
 
 func worth() -> int:
@@ -68,7 +68,7 @@ func _physics_process(dt: float) -> void:
 	if now > 0:
 		stamina = maxf(stamina - WEAR * dt, 0.0)
 		if stamina <= 0.0 and _to < 0:
-			game.kai("spent")
+			game.talk("spent")
 			become(0, true)
 	else:
 		stamina = minf(stamina + REST * dt, 100.0)
@@ -84,6 +84,10 @@ func _find() -> void:
 		if l.there and at.distance_to(l.node.global_position) < best:
 			best = at.distance_to(l.node.global_position)
 			target = {"kind": "loot", "verb": "TAKE", "name": l.name, "worth": l.worth, "node": l.node, "secs": l.secs, "it": l}
+	for u in game.uses:                                                 # switches, doors, people with something to say
+		var d := at.distance_to(u.node.global_position)
+		if target.is_empty() and d < u.near and (not u.has("when") or u.when.call()):
+			target = {"kind": "use", "verb": u.verb, "name": u.name, "worth": 0, "node": u.node, "secs": u.secs, "do": u.do}
 	if target.is_empty() and not bag.is_empty() and at.distance_to(game.drop.global_position) < 2.3:
 		target = {"kind": "drop", "verb": "CASH IN", "name": "at Dre's", "worth": worth(), "node": game.drop, "secs": 0.7}
 	if player.car:
@@ -138,6 +142,8 @@ func _do(what: Dictionary) -> void:
 			game.drive_off(what.node)
 		"out":
 			player.get_out()
+		"use":
+			what.do.call()
 		"drop":
 			game.cash_in(worth())
 			bag.clear()
@@ -166,6 +172,12 @@ func copy(q: Person) -> void:
 		_first = true
 		if q.alert < 0.3 and q.down <= 0.0 and q.hands <= 0.0:
 			q.say(["Ow! Static.", "Huh? Do I know you?", "Personal space, man.", "...Weird. Got chills."].pick_random() if not q.cop else ["Hands off the uniform.", "Did you just POKE me?"].pick_random())
+	if game.house.room(player.global_position) != "":                    # not in here, with everybody looking
+		game.note("Got %s" % q.face_name.get_slice(" ", 0), "face", "change where nobody can see")
+		Sound.play("tick")
+		_first = false
+		game.house.copied(q)
+		return
 	become(n)
 
 

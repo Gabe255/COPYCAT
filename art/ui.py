@@ -42,6 +42,33 @@ def panel(h=236, w=1080, slant=.16):
     save("panel", (ink * over[..., None] + np.array((22, 158, 148.)) * (under * (1 - over))[..., None]) / np.maximum(a, 1e-3)[..., None], a)
 
 
+CREW = dict(jade=((214, 42, 44), "jade", ((257, 272), (341, 272), (425, 272), (425, 366), (341, 366), (257, 366)), 73, 73),          # calm, smirk, laugh, think, shock, focus: where each is on the sheet
+            dre=((240, 122, 30), "dre", ((760, 28), (842, 28), (924, 28), (760, 209), (842, 118), (760, 118)), 73, 70),
+            lex=((150, 92, 226), "lex", ((233, 35), (313, 35), (395, 35), (241, 148), (400, 148), (320, 148)), 72, 86),
+            miles=((112, 52, 200), "miles", ((763, 33), (928, 129), (928, 129), (845, 33), (928, 33), (845, 129)), 72, 74),
+            elena=((138, 34, 62), "elena", ((751, 30), (916, 226), (916, 125), (833, 30), (751, 125), (916, 30)), 76, 74))
+
+
+def cards():
+    """The rest of the crew on the line: each expression torn out of their sheet, on a slip of their own colour."""
+    for who, (tone, sheet, spots, w, h) in CREW.items():
+        im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"../assets/references/characters/{sheet}.png")).convert("RGB"); f = im.width / 1000
+        for k, (x, y) in enumerate(spots):
+            q = im.crop([round(v * f) for v in (x, y, x + w, y + h)]).resize((276, round(276 * h / w)), Image.LANCZOS); a = np.asarray(q, float); H, W = a.shape[0] + 24, 300; o, i = torn(H, W, 4, 5.0)
+            b = np.tile(np.array(tone, float), (H, W, 1)) * (1 + noise(H, W, 6)[..., None] * .10); m = np.zeros((H, W)); b2 = b.copy(); b2[12:-12, 12:-12] = a; m[12:-12, 12:-12] = 1
+            y_, x_ = np.mgrid[0:H, 0:W]; m = step(-.8, 1.2, np.minimum.reduce([x_ - 13, W - 14 - x_, y_ - 13, H - 14 - y_]) + noise(H, W, 4) * 3 + noise(H, W, 1.2) * 1.5) * m
+            save(f"{who}_{k}", b * (1 - m[..., None]) + b2 * m[..., None], step(-.6, .9, o))
+
+
+def mirror():
+    """The man in silver has no face on file: a small oval mirror, and a crack."""
+    H, W = 300, 300; o, i = torn(H, W, 4, 5.0); y, x = np.mgrid[0:H, 0:W].astype(float); r = np.hypot((x - 150) / 88, (y - 150) / 116); b = np.array((44, 46, 60.)) + noise(H, W, 9)[..., None] * 6
+    glass = np.array((176, 188, 206.)) * (.62 + .42 * step(-1, 1, np.sin((x * .8 + y) * .021 + .6)) ** 3 + .10 * noise(H, W, 26))[..., None]; b = np.where((r < 1.13)[..., None], np.array((216, 220, 230.)) * (.72 + .3 * step(300, 0, y))[..., None], b); b = np.where((r < 1)[..., None], glass, b)
+    for x0, y0, x1, y1 in ((172, 60, 140, 118), (140, 118, 164, 150), (164, 150, 118, 214), (140, 118, 84, 132), (164, 150, 220, 178)):
+        t = np.clip(((x - x0) * (x1 - x0) + (y - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1); d = np.hypot(x - x0 - t * (x1 - x0), y - y0 - t * (y1 - y0)); b = np.where(((d < 1.7) & (r < 1))[..., None], (36, 38, 52), b)
+    m = step(-.8, 1.2, i - 4)[..., None]; save("guest_0", np.array((190, 196, 210.)) * (1 - m) + b * m, step(-.6, .9, o))
+
+
 def faces():
     for k, (x0, x1) in enumerate(((17, 165), (162, 310), (305, 453), (446, 594), (589, 737), (726, 874))):       # his six expressions, lifted off the paper they are drawn on
         q = SHEET.crop([round(v * 1.024) for v in (x0, 748, x1, 962)]).resize((296, 428), Image.LANCZOS); a = np.asarray(q, float)[6:404]; h, w = a.shape[:2]; y, x = np.mgrid[0:h, 0:w].astype(float)
@@ -52,4 +79,4 @@ def faces():
 
 
 paper("night", 160, 420, (21, 16, 29), (104, 72, 178), 7.0); paper("talk", 128, 256, (34, 25, 50), (142, 104, 226), 7.0); paper("shout", 128, 256, (255, 214, 74), (226, 132, 24))
-brush("brush", 96, 420, .75); brush("wide", 190, 900, 1.0); panel(); faces()
+brush("brush", 96, 420, .75); brush("wide", 190, 900, 1.0); panel(); faces(); cards(); mirror()
