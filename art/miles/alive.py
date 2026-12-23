@@ -24,9 +24,9 @@ for path in sys.argv[1:]:
     body = part["body"]; v, n, uv, col = (get(body[k]) for k in ("POSITION", "NORMAL", "TEXCOORD_0", "COLOR_0")); who = os.path.basename(path)[:-4]
     ax, y, z = abs(v[:, 0]), v[:, 1], v[:, 2]
     # the line between the lips, as the head was sculpted; right at the line the cut's two walls are told apart by which way they face
-    line = 1.6390 + (6.2 * ax ** 2 if who == "lex" else 0) if who in ("jade", "lex", "elena", "lady", "sun", "blazer") else 1.6331 - 5.1 * ax ** 2
+    line = 1.6390 + (6.2 * ax ** 2 if who == "lex" else 0) if who in ("jade", "lex", "elena", "lady", "sun", "blazer", "mom") else 1.6331 - 5.1 * ax ** 2
     below = np.where((abs(y - line) < .0014) & (abs(n[:, 1]) > .35), n[:, 1] > 0, y < line)
-    half = .026 if who in ("jade", "lex", "elena", "lady", "sun", "blazer") else .034
+    half = .026 if who in ("jade", "lex", "elena", "lady", "sun", "blazer", "mom") else .034
     chin = step(line - .004, line - .030, y)                                          # the chin goes down whole, the lips only in the middle
     jaw = below * (1 - step(half * .35, half * (1.0 + .9 * chin), ax)) * step(.030, .060, z) * step(1.565, 1.592, y)
     col[:, 3] = ((1 - jaw) * 65535).astype("u2")

@@ -48,7 +48,7 @@ for path in sys.argv[1:]:
     extra = np.c_[of("Arm", "ForeArm", "Hand"), of("Leg", "Shin", "Foot"), np.abs(col[:, 1] / 65535 - .25) < .1].astype(float); real = (uv[f, 0] < 1.5).all(1) & (extra[f, 2] > .5).all(1)
     pictures = [p for p in glob.glob(path[:-4] + "_*.png") if p.rsplit("_", 1)[1][:-4].isdigit() or p.endswith("_body.png")]; n = Image.open(pictures[0]).size[0]
     pos, ex, hit = raster(uv, f[real], v.astype("f4"), extra.astype("f4"), n); H = np.zeros((n, n), "f4")
-    H[hit] = np.clip(crease(pos[hit].astype(float), np.clip(ex[hit][:, 0], 0, 1), np.clip(ex[hit][:, 1], 0, 1), bone, who in ("elena", "suit", "officer", "rex", "vincent", "blazer")), 0, 1)
+    H[hit] = np.clip(crease(pos[hit].astype(float), np.clip(ex[hit][:, 0], 0, 1), np.clip(ex[hit][:, 1], 0, 1), bone, who in ("elena", "suit", "officer", "rex", "vincent", "blazer", "mom", "dad")), 0, 1)
     d, (iy, ix) = distance_transform_edt(~hit, return_indices=True); H = np.where(d < 8, H[iy, ix], 0); H = gaussian_filter(H, n / 1024 * .8)
     for p in pictures: im = np.asarray(Image.open(p).convert("RGB")); Image.fromarray(np.dstack([im, (40 + H * 215).astype("u1")])).save(p, optimize=False, compress_level=6)
     print(who, len(pictures), "pictures", n, "px, cloth", round(float(hit.mean()), 2), "creased", round(float((H[hit] > .3).mean()), 2))

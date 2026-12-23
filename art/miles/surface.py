@@ -55,7 +55,7 @@ for path in sys.argv[sys.argv.index("--") + 1:]:
             p = (np.abs(v[:, 0]) > .30) & (kind == CLOTH) & (v[:, 1] > .93) & (v[:, 1] < 1.24); kind[p] = SKIN
         face = (kind == SKIN) & (v[:, 1] > 1.58) & (v[:, 2] > .035); a = np.where(face, np.maximum(a, .62), a)      # the painted face already has its own shadows
         real = u[:, 0] < 1.5; col[real, 0] = (a[real] * 65535).astype("u2"); col[real, 1] = (kind[real] * 65535).astype("u2"); col[real, 2] = 0
-        tidy(v, get(A["NORMAL"]), u, col, .026 if who in ("jade", "lex", "elena", "lady", "sun", "blazer") else .034)
+        tidy(v, get(A["NORMAL"]), u, col, .026 if who in ("jade", "lex", "elena", "lady", "sun", "blazer", "mom") else .034)
         print(who, "open", np.round(np.percentile(a, [5, 50, 95]), 2), found)
     doc["asset"]["extras"] = doc["asset"].get("extras", "") + " surface"; text = json.dumps(doc, separators=(",", ":")).encode(); text += b" " * (-len(text) % 4); blob = raw[base:]
     open(path, "wb").write(struct.pack("<III", 0x46546C67, 2, 28 + len(text) + len(blob)) + struct.pack("<II", len(text), 0x4E4F534A) + text + struct.pack("<II", len(blob), 0x004E4942) + blob)

@@ -5,6 +5,8 @@ func _ready() -> void:
 	var a := Avatar.new()
 	if OS.get_environment("WHO") != "":
 		a.who = OS.get_environment("WHO")
+	a.skin = OS.get_environment("SKIN") if OS.get_environment("SKIN") else a.skin
+	a.young = OS.get_environment("YOUNG") != ""
 	add_child(a)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()

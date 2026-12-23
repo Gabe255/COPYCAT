@@ -19,5 +19,5 @@ if __name__ == "__main__":
 
         def get(i, k, t):
             a = doc["accessors"][i]; b = doc["bufferViews"][a["bufferView"]]; return np.frombuffer(raw, t, a["count"] * k, 28 + size + b.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(-1, k)
-        tidy(get(A["POSITION"], 3, "f4"), get(A["NORMAL"], 3, "f4"), get(A["TEXCOORD_0"], 2, "f4"), get(A["COLOR_0"], 4, "u2"), .026 if any(w in path for w in ("jade", "lex", "elena", "lady", "sun", "blazer")) else .034)
+        tidy(get(A["POSITION"], 3, "f4"), get(A["NORMAL"], 3, "f4"), get(A["TEXCOORD_0"], 2, "f4"), get(A["COLOR_0"], 4, "u2"), .026 if any(w in path for w in ("jade", "lex", "elena", "lady", "sun", "blazer", "mom")) else .034)
         open(path, "wb").write(raw)

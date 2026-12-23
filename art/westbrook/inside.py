@@ -1,4 +1,4 @@
-"""Rooms you can walk into: blender -b -P inside.py -- out_folder number [samples]. 0 corner shop, 1 jeweller, 2 flat.
+"""Rooms you can walk into: blender -b -P inside.py -- out_folder number [samples]. 0 corner shop, 1 jeweller, 2 flat, 3 where the brothers grew up, 4 a back yard, sixteen years ago.
 Writes <name>.glb (the room and everything in it that moves), <name>_light.png, <name>_env.png and <name>.json (what is solid, lamps, places)."""
 import sys, os, math, json, random, struct
 import numpy as np
@@ -401,7 +401,140 @@ def flat():
     marks.update(deep=D, wide=W, door=[2.9, .75], back=[2.5, D - .75], start=[1.5, 5.4], bed=[-3.3, 7.78, .50], wake=[-1.9, 7.0], rounds=[[-1.8, 5.8], [-1.0, 3.6], [1.2, 5.2], [2.6, 5.0], [-1.6, 6.4]], noisy=[["duck", -1.35, 5.75, .38], ["board", -.2, 4.3, .65], ["board", -1.8, 5.1, .45], ["board", 3.2, 4.6, .6], ["cat", -3.1, 1.6, .9]])
 
 
-ROOMS = [("corner", corner), ("gems", gems), ("flat", flat)]
+PURPLE, TEAL, CREAM = (.44, .24, .62), (.16, .52, .50), (.95, .90, .78)
+
+
+def chair(x, y, c, back):
+    """Tucked in with its back to y * back."""
+    hard(x, y, 0, .44, .42, .46); box(x, y, .43, .44, .42, .045, c, .015); [box(x + a * .18, y + b * .17, 0, .04, .04, .43, c, .006) for a in (-1, 1) for b in (-1, 1)]
+    [box(x + a * .18, y + back * .19, .46, .04, .035, .50, c, .008) for a in (-1, 1)]; [box(x, y + back * .19, .60 + k * .15, .34, .022, .09, tuple(v * 1.1 for v in c), .008) for k in range(3)]; box(x, y, .475, .38, .36, .035, PURPLE if x < 1.3 else TEAL, .016)
+
+
+def snap(x, y, z, a, h, frame, who, turn):
+    """A framed picture of one or two small people, seen from across the room."""
+    dx, dy = math.sin(turn), -math.cos(turn); sx, sy = math.cos(turn), math.sin(turn); box(x, y, z, a, .025, h, frame, .006, turn); box(x + dx * .010, y + dy * .010, z + .025, a - .05, .012, h - .05, R.choice([(.95, .80, .56), (.62, .80, .88), (.90, .70, .62)]), 0, turn)
+    for i, (skin, coat, hat) in enumerate(who):
+        q = (i - (len(who) - 1) / 2) * a * .36; t = h * (.40 if i % 2 else .46); X, Y = x + sx * q + dx * .02, y + sy * q + dy * .02; ball(X, Y, z + t + .02, min(a, h) * .115, skin, n=10); ball(X, Y, z + t * .40, min(a, h) * .19, coat, n=10); ball(X + dx * -.004, Y + dy * -.004, z + t + .02 + min(a, h) * .07, min(a, h) * .11, hat, .6, n=10)
+
+
+def home():
+    """Where they grew up: one warm room, a table that is always laid for four, and every school picture anybody ever took."""
+    W, D, H = ROOM[:] = 9.2, 8.0, 2.8; x0, x1 = -W / 2, W / 2; clay, tile_, wood, dark = (.86, .60, .42), (.34, .56, .54), (.50, .29, .17), (.34, .20, .13); skirt = (.94, .88, .76); skin = (.50, .31, .22)
+    planks(x0, x1, 0, D, (.60, .37, .22), .15, .20); box(0, D / 2, H, W + .4, D + .4, .1, (.90, .84, .76), 0)
+    wall(0, -.1, 0, W + .4, .2, H, clay); wall(x0 - .1, D / 2, 0, .2, D, H, clay); wall(x1 + .1, D / 2, 0, .2, D, H, clay); wall(0, D + .1, 0, W + .4, .2, H, tile_)
+    [box(*q, .12, skirt, .006) for q in ((0, .02, 0, W, .03), (x0 + .02, D / 2, 0, .03, D), (x1 - .02, D / 2, 0, .03, D), (0, D - .02, 0, W, .03))]; [box(*q, .05, skirt, .006) for q in ((0, .02, 1.02, W, .035), (x0 + .02, D / 2, 1.02, .035, D), (x1 - .02, 2.2, 1.02, .035, 4.4))]
+    door(3.0, 0, .95, 2.1, (.46, .20, .24)); doorway(3.0, 0, .95, 2.1, skirt); box(3.0, .75, .002, .95, .6, .014, (.44, .24, .62), .004); words("WIPE\nYOUR FEET", 3.0, .75, .02, .13, CREAM, math.pi, "Bungee", flat=True, deep=.002)
+    [box(1.62 + i * .17, .05, 1.55, .025, .06, .05, (.85, .72, .38), .005, metal=.6) for i in range(5)]; box(1.96, .04, 1.52, .95, .03, .11, wood, .006); box(1.70, .10, .92, .30, .10, .66, (.28, .36, .50), .05); box(2.10, .10, 1.00, .26, .09, .56, (.72, .30, .28), .05); [box(1.55 + i * .30, .26, 0, .11, .27, .10, c, .03) for i, c in enumerate([(.90, .88, .84), (.25, .22, .28), (.62, .40, .24)])]
+    # the front room: sofa, a rug from before either of them, Dad's chair, the television Dad is not watching
+    box(-2.5, 2.1, .003, 3.1, 2.3, .015, (.62, .24, .26), .006); box(-2.5, 2.1, .008, 2.8, 2.0, .014, (.24, .20, .40), 0); [box(-2.5 + q * .55, 2.1, .012, .10, 2.0, .014, (.90, .62, .30), 0) for q in (-2, -1, 1, 2)]; box(-2.5, 2.1, .012, .7, .7, .014, CREAM, 0, math.pi / 4)
+    seat(-2.5, 3.35, 2.3, .95, (.56, .30, .34), 1); box(-2.5, 3.62, .80, 1.5, .26, .03, (.90, .74, .42), .012); [box(-3.2 + i * 1.4, 3.42, .52, .42, .16, .38, c, .07, tilt=(-.35, 0, .1 - i * .3)) for i, c in enumerate([PURPLE, TEAL])]
+    seat(-.55, 1.95, .95, .9, (.30, .38, .34), 1); box(-.55, 2.15, .52, .5, .5, .10, (.85, .70, .45), .04)
+    hard(-2.5, .32, 0, 1.9, .46, .52); box(-2.5, .32, 0, 1.9, .44, .50, dark, .015); [box(-2.95 + i * .9, .55, .06, .82, .02, .38, wood, .008) for i in range(2)]; box(-2.5, .30, .50, .5, .22, .03, (.1, .1, .12), .01); box(-2.5, .28, .53, 1.35, .06, .80, (.08, .08, .10), .012); box(-2.5, .315, .57, 1.25, .012, .72, (.24, .52, .86), 0, emit=1.3); [box(-2.5 + a, .324, .57 + b, w, .006, h, c, 0, emit=1.3) for a, b, w, h, c in ((0, 0, 1.25, .22, (.30, .62, .30)), (-.3, .22, .10, .22, (.95, .92, .85)), (.25, .20, .10, .26, (.90, .35, .30)), (0, .60, .5, .07, (.95, .85, .4)))]; light(-2.5, .8, .95, (.42, .62, 1), 16, .8)
+    hard(-2.5, 1.95, 0, .95, .5, .4); box(-2.5, 1.95, .34, .95, .5, .05, wood, .015); [box(-2.5 + a * .4, 1.95 + b * .19, 0, .05, .05, .34, wood, .008) for a in (-1, 1) for b in (-1, 1)]; box(-2.65, 2.0, .39, .055, .17, .022, (.12, .12, .14), .008, .4); box(-2.30, 1.92, .39, .22, .28, .012, CREAM, .002, .2); cyl(-2.72, 1.80, .39, .04, .09, (.90, .55, .35), n=16)
+    cyl(-4.2, .55, 0, .16, .03, dark); cyl(-4.2, .55, .03, .014, 1.45, GOLD, metal=.8, rough=.2); cyl(-4.2, .55, 1.40, .26, .30, (1, .78, .48), .16, n=28, emit=1.7); light(-4.2, .55, 1.35, (1, .70, .38), 46, .25); plant(-.75, .45, 0, 1.7, PURPLE)
+    # the window: next door's bricks, somebody else's supper
+    X, a = x0 - .02, 1.9; box(X, 2.5, .85, .03, a, 1.35, (.16, .16, .40), emit=.7); [box(X + .02, 2.5 + R.uniform(-a / 2, a / 2) * .9, .87 + R.uniform(0, .95), .012, R.choice([.06, .09]), .09, R.choice([(1, .8, .45), (1, .6, .5), (.6, .85, 1)]), 0, emit=1.3) for _ in range(26)]
+    [box(X + .05, 2.5 + q, .85, .05, .05, 1.35, skirt, .006) for q in (-a / 2, 0, a / 2)]; [box(X + .05, 2.5, z, .05, a, .05, skirt, .006) for z in (.83, 1.5, 2.18)]; box(X + .10, 2.5, .80, .20, a + .2, .04, skirt, .01); [box(X + .10 + .025 * (i % 2), 2.5 + q * (a / 2 + .06 + i * .07), .15, .04, .08, 2.2, (.92, .72, .34), .015) for i in range(4) for q in (-1, 1)]; cyl(X + .10, 2.5, 2.34, .014, 2.6, GOLD, tilt=(math.pi / 2, 0, 0), metal=.7); light(X + .3, 2.5, 1.6, (.45, .55, 1), 16, 1.2); plant(X + .12, 3.05, .84, .55); plant(X + .12, 1.95, .84, .5, TEAL)
+    # the wall of them
+    hard(-4.22, 5.55, 0, .5, 1.9, .84); box(-4.25, 5.55, .06, .46, 1.9, .74, wood, .015); box(-4.25, 5.55, .80, .52, 1.96, .035, dark, .01); [box(-4.01, 5.55 + (i - 1) * .62, .12 + k * .33, .02, .56, .29, tuple(v * 1.2 for v in wood), .01) for i in range(3) for k in range(2)]; [ball(-3.99, 5.55 + (i - 1) * .62, .27 + k * .33, .018, GOLD, metal=.7) for i in range(3) for k in range(2)]
+    M, K, MA, PA = (skin, PURPLE, (.10, .08, .09)), (skin, TEAL, (.10, .08, .09)), ((.48, .30, .22), (.85, .62, .25), PURPLE), ((.42, .27, .20), (.50, .34, .22), (.55, .54, .55))
+    for y, z, a, h, who in ((4.75, 1.62, .42, .52, [MA, PA]), (5.30, 1.72, .30, .38, [M]), (5.30, 1.28, .34, .34, [K]), (5.76, 1.60, .46, .36, [M, K]), (5.76, 1.20, .30, .32, [M]), (6.28, 1.70, .34, .42, [K]), (6.30, 1.22, .46, .38, [MA, M, K]), (4.76, 1.18, .36, .34, [M, K])): snap(x0 + .03, y, z, a, h, R.choice([dark, GOLD, CREAM, wood]), who, math.pi / 2)
+    cyl(-4.28, 6.25, .84, .075, .20, (.85, .62, .28), .05, n=20, rough=.15); [cyl(-4.28 + math.sin(i * 2.4) * .05, 6.25 + math.cos(i * 2.4) * .05, 1.0, .006, .26, (.36, .52, .28), n=6) for i in range(5)]; words("MILES 3  KAI 4", -4.02, 4.82, .90, .06, CREAM, math.pi / 2) if False else None
+    with part("album", (-4.20, 5.35, .84)): box(-4.20, 5.35, .84, .34, .46, .16, (.66, .44, .28), .012); box(-4.20, 5.35, .99, .37, .49, .035, (.72, .50, .32), .012); box(-4.025, 5.35, .885, .006, .22, .075, CREAM, .002); [box(-4.20 + R.uniform(-.08, .08), 5.35 + R.uniform(-.12, .12), 1.026 + i * .003, .10, .13, .003, c, 0, R.uniform(-.5, .5)) for i, c in enumerate([CREAM, (.95, .85, .70), CREAM])]
+    # the table
+    hard(1.3, 4.6, 0, 2.0, 1.05, .76); box(1.3, 4.6, .71, 2.0, 1.05, .05, wood, .02, rough=.18); [box(1.3 + a * .88, 4.6 + b * .42, 0, .08, .08, .71, wood, .01) for a in (-1, 1) for b in (-1, 1)]; box(1.3, 4.6, .762, 1.9, .34, .006, (.86, .50, .28), 0); [box(1.3 + (i - 6) * .15, 4.6, .768, .05, .30, .004, PURPLE if i % 2 else CREAM, 0, math.pi / 4) for i in range(13)]
+    for x, y, b in ((.85, 3.72, -1), (1.75, 3.72, -1), (.85, 5.48, 1), (1.75, 5.48, 1)):
+        chair(x, y, dark, b); q = 4.6 + b * .34; cyl(x, q, .762, .135, .016, CREAM, .145, n=28, rough=.15); cyl(x, q, .776, .10, .006, (.88, .62, .34), n=22); [ball(x + R.uniform(-.06, .06), q + R.uniform(-.05, .05), .79, R.uniform(.014, .026), c, n=8) for c in ((.55, .30, .18), (.80, .40, .20), (.40, .56, .26), (.62, .34, .20), (.95, .80, .5))]; cyl(x + .22, q + b * -.05, .762, .032, .12, (.62, .78, .84), .038, n=14, rough=.08); [box(x + s * .18, q, .764, .012, .17, .006, STEEL, 0, metal=.8, rough=.2) for s in (-1, 1)]
+    cyl(1.02, 4.62, .772, .17, .15, (.80, .30, .24), n=30, rough=.15); cyl(1.02, 4.62, .915, .155, .012, (.52, .28, .16), n=28); [ball(1.02 + R.uniform(-.11, .11), 4.62 + R.uniform(-.11, .11), .925, .022, R.choice([(.85, .45, .2), (.45, .6, .3), (.60, .34, .22)]), n=8) for _ in range(14)]; [box(1.02 + s * .19, 4.62, .87, .05, .07, .025, (.80, .30, .24), .01) for s in (-1, 1)]
+    box(1.62, 4.60, .772, .34, .22, .05, (.72, .50, .28), .02); [box(1.52 + i * .10, 4.60, .80, .085, .15, .06, (.93, .72, .36), .02, rough=.4) for i in range(3)]; cyl(2.02, 4.62, .772, .11, .07, (.92, .90, .86), .13, n=24); [ball(2.02 + R.uniform(-.07, .07), 4.62 + R.uniform(-.07, .07), .85, .03, (.40, .60, .28), n=8) for _ in range(12)]; cyl(.60, 4.55, .772, .045, .20, (.75, .85, .90), .055, n=18, rough=.06)
+    with part("vase", (1.32, 4.66, .77)):
+        cyl(1.32, 4.66, .772, .05, .17, PURPLE, .04, n=20, rough=.12)
+        for i in range(9): a, q = i * 2.4, .035 + .012 * i; cyl(1.32 + math.sin(a) * q * .5, 4.66 + math.cos(a) * q * .5, .92, .005, .16 + .02 * (i % 3), (.30, .50, .26), n=6); X, Y, Z = 1.32 + math.sin(a) * q, 4.66 + math.cos(a) * q, 1.10 + .025 * (i % 3); c = [(.98, .78, .25), (.92, .40, .45), (.98, .94, .88)][i % 3]; [ball(X + math.sin(k * 1.2566) * .024, Y + math.cos(k * 1.2566) * .024, Z, .020, c, .7, n=8) for k in range(5)]; ball(X, Y, Z + .010, .014, (.55, .30, .15), n=8)
+    cyl(1.3, 4.6, H - 1.02, .30, .22, (.96, .70, .34), .10, n=32, emit=.9); cyl(1.3, 4.6, H - 1.04, .10, .06, (1, .92, .75), n=16, emit=3.5); cyl(1.3, 4.6, H - .80, .008, .80, (.15, .14, .16), n=8); light(1.3, 4.6, H - 1.10, (1, .74, .44), 92, .34)
+    # the kitchen, and what is always on the stove
+    hard(2.35, D - .33, 0, 4.4, .64, .92); box(2.35, D - .33, .08, 4.4, .60, .80, (.90, .78, .52), .012); box(2.35, D - .33, .88, 4.44, .66, .045, (.30, .22, .20), .01, rough=.1)
+    [box(.44 + i * .55, D - .645, .13, .50, .02, .70, (.96, .86, .62), .012) for i in range(8) if i not in (3, 4)]; [box(.44 + i * .55, D - .665, .66, .16, .02, .02, GOLD, .005, metal=.7) for i in range(8) if i not in (3, 4)]
+    box(2.36, D - .34, .02, 1.02, .64, .90, (.92, .92, .90), .015, rough=.2); box(2.36, D - .67, .20, .82, .02, .42, (.14, .13, .16), .01, rough=.08); box(2.36, D - .70, .70, .84, .03, .03, STEEL, .01, metal=.8); [cyl(2.02 + i * .17, D - .68, .815, .025, .03, (.2, .2, .22), tilt=(math.pi / 2, 0, 0), n=14) for i in range(5)]; [ring(2.36 + a * .24, D - .33 + b * .14, .93, .09, .010, (.12, .12, .14)) for a in (-1, 1) for b in (-1, 1)]
+    cyl(2.60, D - .20, .94, .14, .20, (.36, .52, .66), n=26, rough=.12); cyl(2.60, D - .20, 1.14, .145, .02, (.36, .52, .66), .10, n=26, rough=.12); ball(2.60, D - .20, 1.18, .02, (.15, .12, .14)); cyl(2.12, D - .46, .94, .13, .05, (.16, .15, .18), .15, n=24); box(2.12, D - .74, .965, .03, .26, .02, (.16, .15, .18), .006); box(2.36, D - .25, 1.70, 1.02, .42, .34, (.92, .92, .90), .02); light(2.36, D - .4, 1.66, (1, .82, .56), 20, .5)
+    box(4.0, D - .33, .925, .56, .42, .012, STEEL, .01, metal=.8, rough=.15); cyl(4.0, D - .12, .93, .016, .26, STEEL, n=10, metal=.8, rough=.15); box(4.0, D - .20, 1.18, .025, .18, .025, STEEL, .008, metal=.8); box(3.35, D - .33, .925, .36, .30, .03, (.70, .48, .28), .01); [cyl(3.30 + i * .11, D - .30, .955, .035, .05, c, n=12) for i, c in enumerate([(.90, .45, .2), (.45, .62, .3)])]; [cyl(.35 + i * .15, D - .20, .925, .055, .18 - i * .03, c, n=18) for i, c in enumerate([CREAM, (.85, .60, .35), TEAL])]
+    for a, b, c in ((.15, 1.72, (.90, .78, .52)), (3.02, 4.55, (.90, .78, .52))): w = b - a; hard((a + b) / 2, D - .18, 1.55, w, .36, .72); box((a + b) / 2, D - .18, 1.55, w, .34, .72, c, .012); n = round(w / .5); [box(a + (i + .5) * w / n, D - .36, 1.59, w / n - .04, .02, .64, (.96, .86, .62), .012) for i in range(n)]; box((a + b) / 2, D - .20, 1.53, w - .1, .08, .015, (1, .85, .6), 0, emit=2.0); light((a + b) / 2, D - .25, 1.50, (1, .80, .52), 13, .8)
+    hard(-.55, D - .40, 0, .80, .72, 1.85); box(-.55, D - .38, 0, .80, .70, 1.85, (.88, .36, .30), .04, rough=.12); box(-.55, D - .735, 1.22, .78, .02, .012, (.4, .15, .14), 0); [box(-.24, D - .77, z, .025, .04, .32, STEEL, .008, metal=.7) for z in (.85, 1.32)]
+    for x, z, a, h, c, line, c2 in ((-.72, 1.42, .22, .28, CREAM, "M", PURPLE), (-.46, 1.50, .20, .24, (.98, .92, .60), "K", TEAL), (-.70, .92, .28, .20, (.80, .90, .95), "A+", (.80, .25, .25)), (-.42, .72, .20, .28, CREAM, "MOM", (.85, .40, .45))): box(x, D - .742, z, a, .006, h, c, 0, 0, (0, R.uniform(-.10, .10), 0)); words(line, x, D - .75, z + h * .55, min(h * .42, a / len(line)), c2, 0, "Bungee", deep=.002); ball(x, D - .752, z + h - .02, .014, R.choice(BRIGHT), n=8)
+    # and their old room, which nobody has touched
+    door(-2.9, D, .95, 2.1, (.42, .32, .52)); doorway(-2.9, D, .95, 2.1, skirt); poster(-3.02, D - .045, 1.36, .44, .30, (.98, .80, .28), (.2, .1, .25), "NO\nPARENTS"); [box(-2.62 + a, D - .05, z, .11, .008, .11, c, 0, 0, (0, .4 * a + .3, 0)) for a, z, c in ((0, 1.30, PURPLE), (.08, 1.05, TEAL), (-.12, .78, (.95, .60, .3)))]; poster(-1.75, D - .02, 1.35, .80, .60, (.98, .92, .80), (.60, .25, .28), "EAT\nFIRST", 0)
+    box(x1 - .05, 2.2, 1.22, .03, 1.5, .95, dark, .01); box(x1 - .07, 2.2, 1.27, .02, 1.4, .85, (.35, .62, .72), 0); [box(x1 - .083, 2.2 + a, 1.27 + z, .008, w, h, c, 0) for a, z, w, h, c in ((0, 0, 1.4, .34, (.86, .66, .40)), (-.35, .30, .40, .30, (.60, .34, .30)), (.25, .28, .34, .42, (.72, .46, .34)), (.40, .62, .16, .16, (.98, .88, .55)))]; plant(4.2, 3.6, 0, 1.9, (.80, .48, .32))
+    marks.update(deep=D, wide=W, door=[3.0, .75], back=[-2.9, D - .75], start=[2.6, 1.6], seats=dict(miles=[.85, 3.72], kai=[1.75, 3.72], mom=[.85, 5.48], dad=[1.75, 5.48]), album=[-3.7, 5.35], stove=[2.36, 6.75], sink=[3.9, 6.75], noisy=[], rounds=[], middle=[.4])
+
+
+def boards(x, y, long, along, c, high=1.85, gap=None):
+    """A fence of old planks, none of them quite straight. One of them has been loose for years."""
+    n = int(long / .205)
+    for i in range(n):
+        q = -long / 2 + (i + .5) * long / n; X, Y = (x + q, y) if along == "x" else (x, y + q)
+        if gap and abs(X - gap) < .33: continue
+        h = high + R.uniform(-.05, .05); t = R.uniform(-.012, .012); k = tuple(v * R.uniform(.82, 1.08) for v in c); box(X, Y, 0, *((.185, .03) if along == "x" else (.03, .185)), h, k, .006, tilt=(0, t, 0) if along == "x" else (t, 0, 0)); box(X, Y, h, *((.10, .03) if along == "x" else (.03, .10)), .05, k, .006)
+    for z in (.45, 1.4): box(x, y + (.035 if along == "x" else 0), z, *((long, .05) if along == "x" else (.05, long)), .09, tuple(v * .8 for v in c), .006)
+
+
+def yard():
+    """Mr. Abernathy's back yard, the summer they were nine and eight. The ball went over the fence."""
+    W, D, H = ROOM[:] = 15.0, 13.0, 7.0; x0, x1 = -W / 2, W / 2; wood, brick, grass = (.62, .44, .30), (.70, .38, .29), (.38, .58, .24); skin = (.80, .58, .44)
+    wall(0, D + .15, 0, W + 4, .3, H, brick); [hard(*q, H) for q in ((0, -.12, 0, W + .4, .24), (x0 - .12, D / 2, 0, .24, D), (x1 + .12, D / 2, 0, .24, D))]
+    planks(x0 - 4, x1 + 4, -4, D, grass, .62, .95); [ball(R.uniform(x0, x1), R.uniform(.3, D - .4), .0, R.uniform(.05, .11), tuple(v * R.uniform(.8, 1.25) for v in grass), .9, n=6) for _ in range(150)]
+    boards(0, 0, W, "x", wood, gap=-5.4); boards(x0, D / 2, D, "y", wood); boards(x1, D / 2, D, "y", wood); box(-5.08, -.06, 0, .185, .03, 1.8, tuple(v * .9 for v in wood), .006, tilt=(0, .38, 0))
+    # the back of the building
+    [box(0, D - .005, .30 + i * .30, W + 4, .012, .018, (.56, .30, .24), 0) for i in range(22)]; box(0, D - .04, 0, W + 4, .1, .34, (.62, .58, .54), .01)
+    for x, z, lit in ((-5.4, 1.0, 0), (-2.9, 1.0, 1), (4.9, 1.0, 0), (-5.4, 4.2, 1), (-2.9, 4.2, 0), (.6, 4.2, 1), (4.9, 4.2, 0)):
+        box(x, D - .03, z, 1.15, .05, 1.55, (.98, .78, .46) if lit else (.34, .44, .56), 0, emit=.9 if lit else 0, rough=.08); [box(x + q, D - .06, z, .07, .06, 1.55, CREAM, .008) for q in (-.58, 0, .58)]; [box(x, D - .06, z + q, 1.22, .06, .07, CREAM, .008) for q in (0, .75, 1.52)]; box(x, D - .12, z - .10, 1.40, .24, .10, (.72, .66, .60), .012); [box(x + (i - 2.5) * .10, D - .07, z + .86, .085, .02, .64, (.95, .92, .84), .01) for i in (0, 1, 4, 5)]
+        if z > 2: box(x, D - .20, z - .02, 1.1, .20, .18, (.55, .30, .24), .02); [ball(x + (i - 3) * .16, D - .20, z + .22 + .03 * (i % 2), .09, R.choice([(.92, .36, .40), (.98, .72, .30), (.38, .56, .28)]), n=8) for i in range(7)]
+    door(1.7, D - .06, .95, 2.1, (.28, .46, .44)); doorway(1.7, D - .06, .95, 2.1, CREAM); wall(1.7, D - .55, 0, 1.6, .9, .16, (.66, .62, .58), .015); box(1.7, D - .55, 2.45, 1.9, 1.0, .05, (.80, .32, .28), .02, tilt=(-.22, 0, 0)); [box(1.7 + (i - 2.5) * .32, D - .56, 2.475, .16, 1.0, .05, CREAM, .02, tilt=(-.22, 0, 0)) for i in range(0, 6)]; cyl(7.0, D - .12, 0, .06, H, (.52, .50, .50), n=12); words("14", 2.45, D - .03, 1.9, .20, CREAM)
+    # washing on the line: the only thing out here to hide behind
+    for x in (-4.6, 2.2): hard(x, 6.4, 0, .16, .16, 2.3); cyl(x, 6.4, 0, .05, 2.3, (.80, .80, .78), n=12); box(x, 6.4, 2.16, .05, .8, .05, (.80, .80, .78), .01)
+    [cyl(-1.2, 6.4 + q, 2.19, .006, 6.8, (.9, .9, .88), tilt=(0, math.pi / 2, 0), n=6) for q in (-.36, .36)]
+    for i, (x, w, h, c, q) in enumerate(((-3.7, 1.35, 1.50, (.96, .94, .90), -.36), (-2.1, 1.20, 1.45, (.62, .76, .86), -.36), (-.45, 1.35, 1.52, (.94, .72, .50), .36), (1.2, 1.1, 1.38, (.84, .60, .70), -.36))):
+        with part(f"sheet{i}", (x, 6.4 + q, 2.19)):
+            u, v_ = np.meshgrid(np.linspace(-.5, .5, 25), np.linspace(0, 1, 15)); off = .035 * np.sin(u * 17 + i) * (.3 + .7 * v_) + .02 * np.sin(u * 31 + 2 * i) * v_
+            for s in (1, -1): p = np.stack([x + u * w, 6.4 + q + off + s * .006, 2.19 - v_ * h], -1); n = np.cross(np.gradient(p, axis=1), np.gradient(p, axis=0)); n *= s / np.linalg.norm(n, axis=-1, keepdims=True); n *= -np.sign(n[0, 0, 1]) * s * np.sign(s); k = np.arange(25 * 15).reshape(15, 25); a, b, c_, d = k[:-1, :-1].ravel(), k[:-1, 1:].ravel(), k[1:, 1:].ravel(), k[1:, :-1].ravel(); f = np.r_[np.c_[a, b, c_], np.c_[a, c_, d]]; n = n * (1 if (n[:, :, 1].mean() < 0) == (s < 0) else -1); add(p.reshape(-1, 3), n.reshape(-1, 3), f if s < 0 else f[:, ::-1], tuple(v * (1 if s > 0 else .94) for v in c), rough=.95)
+            [box(x + t * w * .42, 6.4 + q, 2.15, .02, .03, .09, (.85, .62, .35), .004) for t in (-1, 0, 1)]
+        hard(x, 6.4 + q, .5, w, .08, 1.7)
+    # the tree, the dog's house, the pool, the tomatoes he measures every morning
+    hard(-5.6, 9.6, 0, .55, .55, 4); cyl(-5.6, 9.6, 0, .30, 2.9, (.44, .30, .22), .19, n=16); [cyl(-5.6 + a * .45, 9.6 + b * .4, 2.6, .10, 1.5, (.44, .30, .22), .05, tilt=(-b * .6, a * .6, 0), n=10) for a, b in ((1, .3), (-1, .2), (.1, -1))]
+    [ball(-5.6 + math.sin(i * 2.4) * (.35 + .085 * i), 9.6 + math.cos(i * 2.4) * (.30 + .075 * i), 4.0 + .9 * math.sin(i * 1.7) - .018 * i, R.uniform(.62, .95), (.30 * R.uniform(.8, 1.2), .52 * R.uniform(.85, 1.15), .20), .8, n=10, rough=.9) for i in range(24)]; cyl(-4.4, 9.2, .38, .24, .06, (.20, .18, .20), .24, n=22); [cyl(-4.4 + s * .16, 9.2, .42, .008, 3.0, (.75, .62, .42), n=6) for s in (-1, 1)]
+    hard(-1.6, 10.6, 0, 1.1, 1.1, 1.0); box(-1.6, 10.6, 0, 1.0, 1.0, .75, (.82, .34, .28), .02); [box(-1.6 + s * .30, 10.6, .84, .80, 1.2, .06, (.30, .32, .42), .015, tilt=(0, s * .72, 0)) for s in (-1, 1)]; box(-1.6, 10.08, .02, .42, .06, .52, (.10, .07, .08), .02); box(-1.6, 10.6, .7, .62, .98, .22, (.82, .34, .28), .01); words("BISCUIT", -1.6, 10.085, .64, .13, CREAM)
+    with part("dog", (-1.6, 9.45, 0)):
+        c, e = (.86, .60, .34), (.40, .25, .16); ball(-1.75, 9.45, .17, .20, c, .80); ball(-1.42, 9.45, .16, .185, c, .82); [ball(-1.35 + a * .22, 9.45 + b * .20, .06, .075, c, .75, n=10) for a in (-1.6, .9) for b in (-1, 1)]; ball(-1.10, 9.40, .17, .135, c, .92); ball(-.98, 9.37, .12, .075, CREAM, .75, n=10); ball(-.915, 9.36, .135, .024, (.12, .09, .1), n=8); [ball(-1.14, 9.40 + s * .12, .19, .065, e, 1.3, n=10) for s in (-1, 1)]; [box(-1.0, 9.38 + s * .065, .205, .035, .03, .008, (.18, .10, .08), .002) for s in (-1, 1)]; cyl(-2.02, 9.52, .10, .025, .26, e, .012, tilt=(0, -1.25, .4), n=10); ring(-1.21, 9.42, .15, .115, .016, (.85, .25, .25), (0, math.pi / 2, 0)); ball(-1.17, 9.30, .06, .022, GOLD, metal=.8)
+    hard(5.0, 4.0, 0, 1.7, 1.7, .32); cyl(5.0, 4.0, 0, .95, .30, (.34, .66, .86), 1.0, n=36, rough=.2); cyl(5.0, 4.0, .22, .92, .02, (.50, .82, .92), n=36, rough=.04); [ball(5.0 + math.sin(i * 1.05) * .985, 4.0 + math.cos(i * 1.05) * .985, .16, .06, [(.98, .80, .3), (.95, .45, .45)][i % 2], n=8) for i in range(6)]; ball(4.7, 4.2, .28, .075, (1, .84, .25), .9); ball(4.7, 4.14, .37, .045, (1, .84, .25))
+    hard(6.2, 8.6, 0, 1.8, 3.2, .5); box(6.2, 8.6, 0, 1.8, 3.2, .16, wood, .015); box(6.2, 8.6, .10, 1.66, 3.06, .08, (.30, .19, .13), .01)
+    for i in range(8): x, y = 5.8 + (i % 2) * .8, 7.45 + (i // 2) * .75; cyl(x, y, .15, .014, 1.25, (.78, .62, .40), n=8); [ball(x + R.uniform(-.13, .13), y + R.uniform(-.13, .13), .35 + k * .13, R.uniform(.09, .14), (.28, .50, .22), .8, n=8, rough=.9) for k in range(7)]; [ball(x + R.uniform(-.18, .18), y + R.uniform(-.18, .18), .4 + k * .2, .048, (.92, .24, .16), n=10, rough=.2) for k in range(4)]
+    words("DO NOT\nTOUCH", 5.15, 7.05, .62, .13, (.25, .12, .12), 0, deep=.004); box(5.15, 7.07, .42, .62, .03, .40, CREAM, .008); box(5.15, 7.08, 0, .05, .04, .5, wood, .006)
+    for x, y, c in ((3.0, 5.35, (.85, .28, .25)), (-.6, 3.2, (.25, .45, .72)), (4.45, 9.9, (.40, .60, .30))): hard(x, y, 0, .28, .28, .6); lathe([(0, 0), (.13, .01), (.14, .12), (.10, .26), (.05, .30)], 16, c, (x, y, 0)); ball(x, y, .34, .085, skin); lathe([(0, .62), (.02, .56), (.095, .39), (0, .38)], 16, tuple(v * 1.05 for v in (.88, .30, .26)), (x, y, 0)); ball(x, y - .06, .29, .075, (.97, .96, .94), 1.1, n=10)
+    hard(-6.6, 3.4, 0, .75, .75, 1.0); cyl(-6.6, 3.4, 0, .34, .92, (.62, .64, .66), .37, n=24, metal=.6, rough=.35); cyl(-6.6, 3.4, .92, .39, .06, (.70, .72, .74), .30, n=24, metal=.6, rough=.35); hard(-6.6, 2.4, 0, .7, .7, .9); cyl(-6.6, 2.4, 0, .32, .80, (.62, .64, .66), .35, n=24, metal=.6, rough=.35); [ball(-6.6 + R.uniform(-.2, .2), 2.4 + R.uniform(-.2, .2), .84, .15, (.16, .15, .18), .8, n=8) for _ in range(5)]
+    hard(4.7, 11.7, 0, .8, .6, .9); [cyl(4.7 + math.sin(a) * .26, 11.7 + math.cos(a) * .26, 0, .015, .62, (.16, .15, .17), n=8) for a in (0, 2.1, 4.2)]; ball(4.7, 11.7, .74, .33, (.80, .26, .22), .75, n=22, metal=.3, rough=.2); box(4.7, 11.36, .92, .24, .03, .02, wood, .008)
+    [cyl(x, y, -.008, .24, .02, tuple(v * R.uniform(.9, 1.1) for v in (.72, .68, .62)), n=14) for x, y in ((1.7, 11.6), (1.55, 10.8), (1.25, 10.0), (.80, 9.2), (.25, 8.5), (-.3, 7.8))]
+    # Mr. Abernathy, at rest: the chair, the radio, the lemonade
+    hard(3.0, 10.7, 0, .75, 2.0, .42); [cyl(3.0 + s * .36, 10.7, .30, .016, 1.95, STEEL, tilt=(math.pi / 2, 0, 0), n=10, metal=.8) for s in (-1, 1)]; [box(3.0, 9.85 + i * .20, .30, .70, .13, .02, [(.95, .92, .85), (.32, .60, .55)][i % 2], .004) for i in range(10)]; [cyl(3.0 + s * .36, y, 0, .014, .31, STEEL, n=8, metal=.8) for s in (-1, 1) for y in (9.9, 11.5)]; box(3.0, 11.58, .30, .60, .34, .14, (.90, .72, .40), .06)
+    hard(3.9, 10.9, 0, .4, .4, .5); box(3.9, 10.9, .40, .46, .42, .04, wood, .01); [box(3.9 + a * .18, 10.9 + b * .16, 0, .04, .04, .40, wood, .005) for a in (-1, 1) for b in (-1, 1)]; box(3.84, 10.98, .44, .26, .10, .16, (.85, .45, .30), .025); cyl(3.78, 10.925, .50, .04, .02, (.25, .2, .2), tilt=(math.pi / 2, 0, 0), n=16); cyl(3.94, 10.94, .60, .004, .34, STEEL, tilt=(0, .4, 0), n=6, metal=.8); cyl(4.0, 10.78, .44, .035, .11, (.98, .90, .50), .04, n=14, rough=.06)
+    with part("ball", (2.35, 10.25, 0)): ball(2.35, 10.25, .125, .125, (.93, .45, .18), n=24, rough=.5); [ring(2.35, 10.25, .125, .1245, .0035, (.18, .10, .08), t, n=36) for t in ((0, 0, 0), (math.pi / 2, 0, 0), (0, math.pi / 2, 0))]
+    with part("squeak", (.9, 7.55, 0)): [ball(.9 + a, 7.55, .05, .055, (.95, .35, .55), n=10) for a in (-.10, .10)]; cyl(.9, 7.55, .03, .035, .20, (.95, .35, .55), tilt=(0, math.pi / 2, 0), n=12) if False else box(.9, 7.55, .025, .20, .05, .05, (.95, .35, .55), .02)
+    for q, (cx, cy) in enumerate(((-2.7, 4.6), (.6, 9.9), (3.6, 7.3))): [box(cx + R.gauss(0, .30), cy + R.gauss(0, .26), .004 + .008 * (i % 5), .09, .06, .006, R.choice([(.80, .46, .20), (.70, .34, .18), (.86, .62, .26)]), 0, R.uniform(0, 3), (R.uniform(-.5, .5), R.uniform(-.5, .5), 0)) for i in range(46)]
+    # over the fences: the rest of the block, and the sky that went on for ever
+    for i in range(34):
+        a = i / 34 * math.tau; far = R.uniform(26, 38); w, h = R.uniform(4, 8), R.uniform(5, 12); x, y = math.sin(a) * far, 6 + math.cos(a) * far; k = R.uniform(.75, 1.05)
+        if y > D - 1: h += 4
+        with part("city"): box(x, y, -1, w, w, h, (.72 * k, .46 * k, .42 * k), 0, -a, emit=.34); [box(x + math.cos(a) * ((j % 4) - 1.5) * w * .2 - math.sin(a) * w * .505, y - math.sin(a) * ((j % 4) - 1.5) * w * .2 - math.cos(a) * w * .505, 1 + (j // 4) * 1.5, w * .10, .05, .8, (1, .80, .50), 0, -a, emit=.75) for j in range(4 * int(h / 1.6)) if R.random() < .4]
+        if i % 11 == 3: cyl(x, y, h - 1, .1, 1.6, (.45, .30, .28), n=6); cyl(x, y, h + .4, 1.1, 1.8, (.52, .33, .30), n=14); cyl(x, y, h + 2.2, 1.25, .7, (.45, .28, .28), .05, n=14)
+    rows_ = [(-.12, (1.0, .62, .36)), (.02, (1.0, .66, .38)), (.12, (1.0, .64, .44)), (.28, (.95, .58, .54)), (.50, (.70, .52, .66)), (.80, (.46, .46, .72)), (1.2, (.34, .40, .70)), (1.57, (.30, .37, .68))]
+    for (e0, c0), (e1, c1) in zip(rows_, rows_[1:]):
+        for i in range(32):
+            a0, a1 = i / 32 * math.tau, (i + 1) / 32 * math.tau; q = np.array([(math.sin(a) * math.cos(e) * 60, 6 + math.cos(a) * math.cos(e) * 60, math.sin(e) * 60) for a, e in ((a0, e0), (a1, e0), (a1, e1), (a0, e1))]); n = -(q - [0, 6, 0]) / 60; west = .5 + .5 * math.sin((a0 + a1) / 2 - math.pi)
+            with part("sky"):
+                g0 = len(geo.get("sky", dict(c=[]))["c"]); add(q, n, [(0, 2, 1), (0, 3, 2)], (1, 1, 1), emit=1.); k = np.array([np.power(np.array(c), 2.2) * (1. + .9 * west * (e < .4)) for c, e in ((c0, e0), (c0, e0), (c1, e1), (c1, e1))]); geo["sky"]["c"][-1][:, :3] = k
+    for i in range(16): a = i * 2.4; e = .16 + .05 * (i % 5); d = 52; [ball(math.sin(a) * d * math.cos(e) + R.uniform(-4, 4), 6 + math.cos(a) * d * math.cos(e) + R.uniform(-4, 4), math.sin(e) * d + R.uniform(-.6, .6), R.uniform(1.2, 2.8), (1, .74, .60), .42, n=10, emit=.95) for _ in range(6)] if False else None
+    s = bpy.data.lights.new("sun", "SUN"); s.color = (1, .60, .30); s.energy = 9.; s.angle = .02; o = bpy.data.objects.new("sun", s); o.rotation_euler = (math.radians(24), math.radians(-60), 0); bpy.context.scene.collection.objects.link(o); lamps.append([-26., 2., 17., 1, .62, .32, 5200.])
+    marks.update(deep=D, wide=W, door=[-5.4, .6], back=[1.7, D - 1.2], start=[-5.4, 1.5], bed=[3.0, 10.75, .36], wake=[2.1, 10.9], rounds=[[1.0, 9.2], [-1.0, 7.7], [.2, 4.6], [3.9, 6.6], [1.9, 9.6]], ball=[2.35, 10.25], noisy=[["duck", .9, 7.55, .34], ["leaves", -2.7, 4.6, .62], ["leaves", .6, 9.9, .62], ["leaves", 3.6, 7.3, .62], ["cat", -1.4, 9.2, 1.0]], middle=[0])
+
+
+ROOMS = [("corner", corner), ("gems", gems), ("flat", flat), ("home", home), ("yard", yard)]
 
 
 # ------------------------------------------------------------------ light, colour and writing it all down
@@ -423,7 +556,7 @@ def pack_charts():
 
 def soft(a):
     """Eyes get used to the dark: the shadows come up, the bright places stay."""
-    return a * np.maximum(a.mean(-1, keepdims=True), 1e-4) ** ((.88, .74, .64)[WHICH] - 1)
+    return a * np.maximum(a.mean(-1, keepdims=True), 1e-4) ** ((.88, .74, .64, .80, .92)[WHICH] - 1)
 
 
 def main():
@@ -463,7 +596,7 @@ def main():
     for q in np.array([(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0), (0, 1, 0)], float): u = np.cross(q, (0, 0, 1) if abs(q[2]) < .5 else (1, 0, 0)); e = np.cross(q, u); tri.append([q * .03 + .02 * (u * math.cos(t) + e * math.sin(t)) for t in (0, 2.0944, 4.18879)])
     co = (c0[:, None, None] + np.array(tri)[None]).reshape(-1, 3); k = len(co); pm = bpy.data.meshes.new("probes"); pm.from_pydata(co.tolist(), [], np.arange(k).reshape(-1, 3).tolist()); pm.materials.append(bpy.data.materials.new("white")); lit = pm.color_attributes.new("light", "FLOAT_COLOR", "CORNER"); pm.color_attributes.active_color = lit; po = bpy.data.objects.new("probes", pm); sc.collection.objects.link(po); po.visible_shadow = po.visible_diffuse = False
     bake(po, "VERTEX_COLORS"); v = np.empty(k * 4, "f4"); pm.color_attributes["light"].data.foreach_get("color", v); bpy.data.objects.remove(po); v = v.reshape(ny, nx, 6, 3, 4)[..., :3].mean(3); dark = v.max((2, 3)) < .02
-    v[dark] = v[~dark].mean(0); v = np.sqrt(np.clip(soft(v) * (1, 1.25, 1.8)[WHICH] / 6, 0, 1)).transpose(0, 2, 1, 3).reshape(ny, nx * 6, 3); v = np.concatenate([v[::-1], v[::-1]])          # Blender keeps the bottom row first; both floors are the same
+    v[dark] = v[~dark].mean(0); v = np.sqrt(np.clip(soft(v) * (1, 1.25, 1.8, 1.3, 1.)[WHICH] / 6, 0, 1)).transpose(0, 2, 1, 3).reshape(ny, nx * 6, 3); v = np.concatenate([v[::-1], v[::-1]])          # Blender keeps the bottom row first; both floors are the same
     q = bpy.data.images.new("p", nx * 6, ny * 2, alpha=True); q.colorspace_settings.name = "Non-Color"; q.alpha_mode = "CHANNEL_PACKED"; q.pixels.foreach_set(np.dstack([v, np.full(v.shape[:2], .8333)]).astype("f4").ravel()); q.filepath_raw = f"{OUT}/{name}_probes.png"; q.file_format = "PNG"; q.save(); print("PEOPLE", nx, ny, "mean", round(float((v ** 2 * 6).mean()), 2), flush=True)
     # what the room looks like from its middle, for whatever is shiny
     cd = bpy.data.cameras.new("c"); cd.type = "PANO"; cd.panorama_type = "EQUIRECTANGULAR"; c = bpy.data.objects.new("c", cd); sc.collection.objects.link(c); c.location = (marks.get("middle", [0])[0], marks["deep"] * .45, 1.6); c.rotation_euler = (math.pi / 2, 0, 0); sc.camera = c; sc.render.resolution_x, sc.render.resolution_y = 512, 256; sc.render.resolution_percentage = 100; sc.view_settings.view_transform = "Standard"; cy.samples = 48; sc.render.filepath = f"{OUT}/{name}_env.png"; bpy.ops.render.render(write_still=True); cy.samples = SAMPLES

@@ -38,6 +38,7 @@ const SHIN := 0.431
 const KNUCKLE := Vector3(0.0497, -0.1154, -0.9921)      # the line across the left knuckles
 
 var who := "miles/miles"          # which body, under assets/
+var young := false                # the same body, sixteen years ago
 var skin := "_body"               # which of its looks
 var fresh := true                # newly dressed
 var velocity := Vector3.ZERO     # real movement, world space
@@ -105,6 +106,7 @@ var _was := Vector3.ZERO
 var _smooth := 0.0
 
 
+const FACE := Vector3(0, 1.70, 0.018)
 const CUP_AT := Vector3(-0.09, -0.06, 0.05)
 
 
@@ -126,16 +128,46 @@ func wear(new_who: String, new_skin: String) -> void:
 	fresh = true
 	gun = null
 	bag = null
-	scale = Vector3.ONE * {"jade/jade": 0.92, "crew/lex": 0.92, "crew/elena": 0.95, "people/lady": 0.93, "people/sun": 0.93}.get(who, 1.0)
+	scale = Vector3.ONE * {"jade/jade": 0.92, "crew/lex": 0.92, "crew/elena": 0.95, "people/lady": 0.93, "people/sun": 0.93, "people/mom": 0.93}.get(who, 1.0) * (0.62 if young else 1.0)
 	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	for i in skel.get_bone_count():
 		_bone[skel.get_bone_name(i)] = i
 		_rest[skel.get_bone_name(i)] = skel.get_bone_rest(i).origin
-	dress(skel.find_children("*", "MeshInstance3D", true, false)[0])
+	if young:
+		skel.set_bone_pose_scale(_bone.Head, Vector3.ONE * 1.48)
+	var mesh: MeshInstance3D = skel.find_children("*", "MeshInstance3D", true, false)[0]
+	if young:
+		mesh.mesh = _younger(mesh.mesh)
+	dress(mesh)
 	if _gun_kind:
 		hold(_gun_kind)
+
+
+## The same face before it grew: big eyes, a button nose, round cheeks and hardly any chin.
+func _younger(was: Mesh) -> ArrayMesh:
+	var out := ArrayMesh.new()
+	for i in was.get_surface_count():
+		var a := was.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		for k in v.size():
+			var q := (v[k] - FACE) * 100.0                              # centimetres from between the ears; +z is where he looks
+			if q.y < -14.0 or q.y > 14.0 or absf(q.x) > 12.0:
+				continue
+			var front := smoothstep(-2.0, 5.0, q.z)
+			q.x *= 1.0 + 0.11 * exp(-pow((q.y + 4.5) / 3.6, 2.0)) * front
+			for side: Vector3 in [Vector3(3.7, 0.1, 7.4), Vector3(-3.7, 0.1, 7.4)]:
+				var off := q - side
+				q += off * 0.34 * exp(-off.length_squared() / 11.0)
+			var nose := q - Vector3(0.0, -3.1, 8.6)
+			q -= nose * Vector3(0.34, 0.30, 0.42) * exp(-nose.length_squared() / 7.0)
+			q.y -= minf(q.y + 1.5, 0.0) * 0.20 * smoothstep(-13.0, -9.5, q.y)
+			v[k] = FACE + q * 0.01
+		a[Mesh.ARRAY_VERTEX] = v
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, was.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		out.surface_set_material(i, was.surface_get_material(i))
+	return out
 
 
 ## Put this gun in the right hand; nothing for empty hands.
