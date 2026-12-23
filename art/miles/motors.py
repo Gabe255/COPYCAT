@@ -91,6 +91,25 @@ def cat():
     return [(lambda p: smin(f(p), tail(p), 1.0), (246, 188, 74), b, .55, 2600), (lambda p: ellipsoid(q(p), (2.7, -7.4, 35.2), (1.35, 1.1, 1.0)), (20, 200, 110, 150), b, .3, 160), (lambda p: np.maximum(np.abs(length(p[0], p[1] + 1.4) - 5.5) - .7, np.abs(p[2] - 28.4) - .9), (150, 40, 70), b, .4, 240)]
 
 
+def mask(mood):
+    """One of the nine on Cross's wall: 0 has nothing to say, 1 laughs, 2 weeps gold. Faces -y."""
+    q = lambda p: [np.abs(p[0]), p[1], p[2]]; b = (17, 19, -24, 23)
+    egg = lambda p, g=0.: ellipsoid([p[0] / (1 - .20 * step(2., -20., p[2])), p[1], p[2]], (0, 0, 0), (15.2 + g, 13.5 + g, 20.6 + g))
+    brow = [[(1.6, -13.2, 6.4), (5.6, -12.6, 7.6), (10.4, -9.6, 6.4)], [(1.8, -13.0, 8.0), (5.8, -11.0, 10.0), (10.6, -7.6, 8.4)], [(1.6, -12.8, 9.4), (5.8, -12.4, 7.8), (10.4, -9.6, 4.6)]][mood]
+    eye = [[(3.6, -13, 2.6), (8.6, -13, 3.2)], [(3.2, -13, 2.4), (5.9, -13, 4.6), (8.7, -13, 2.6)], [(3.4, -13, 3.6), (6.2, -13, 2.8), (8.8, -13, 1.0)]][mood]
+    lips = [[(0, -13, -10.4), (3.4, -13, -10.0)], [(0, -13, -11.8), (3.8, -13, -10.4), (6.8, -13, -7.2)], [(0, -13, -9.4), (3.4, -13, -10.2), (5.8, -13, -12.6)]][mood]; gape = (1.0, 1.9, 1.5)[mood]
+    deep = lambda p, pts, r0, r1: chain([p[0], np.full_like(p[1], -13.), p[2]], [(*c, r0 + (r1 - r0) * i / (len(pts) - 1)) for i, c in enumerate(pts)], .8)
+    nose = lambda p: smin(capsule(p, (0, -12.4, 6), (0, -15.2, -3.4), 1.3, 1.9), ellipsoid(q(p), (1.7, -13.6, -3.8), (1.5, 1.5, 1.2)), 1.2)
+    face = lambda p: smin(smin(egg(p), nose(p), 2.6), smin(chain(q(p), [(*c, .8) for c in brow], .8), ellipsoid(q(p), (7.4, -9.8, -3.6), (3.6, 3.0, 3.0)), 1.6), 2.2)
+    lipped = lambda p: smin(face(p), np.maximum(deep(q(p), lips, gape + 1.2, .9), np.abs(egg(p)) - 1.0), 1.0)
+    holes = lambda p: np.minimum(deep(q(p), eye, 1.25, .75), deep(q(p), lips, gape, .4))
+    out = [(lambda p: np.maximum(smax(lipped(p), -holes(p), .5), p[1] + 1.), WHITE, b, .5, 3000), (lambda p: np.maximum(egg(p, -2.2), p[1] + 1.), (12, 10, 16), b, .9, 400)]
+    if mood == 2: out.append((lambda p: np.maximum(deep(p, [(6.2, -13, 1.0), (6.5, -13, -5.4), (6.3, -13, -7.4)], .5, 1.25), np.maximum(np.abs(egg(p, .3)) - .9, p[1] + 1.)), GOLD, b, .45, 400))
+    if mood == 0: out.append((lambda p: np.maximum(deep(p, [(0, -13, 19), (0, -13, 10.5), (0, -13, 9.5)], .5, 1.0), np.maximum(np.abs(egg(p, .3)) - .8, p[1] + 1.)), GOLD, b, .45, 400))
+    if mood == 1: out.append((lambda p: np.maximum(length(q(p)[0] - 9.4, p[2] + 4.6) - 1.7, np.maximum(np.abs(egg(p, .9)) - 1.4, p[1] + 1.)), GOLD, b, .45, 400))
+    return out
+
+
 def spoke(vertices):
     """Taper towards the lip and sweep the face out from the recessed hub."""
     tip = vertices[:, 0] > 0
@@ -191,7 +210,7 @@ def carve(piece, others):
     c[~lit, :3] *= (.5 + .5 * shade[~lit])[:, None]; return v / 100, t, n, c
 
 
-THINGS = {**{k: (lambda k=k: make(k)) for k in ("sedan", "sports", "van", "police", "taxi")}, "cat": cat}
+THINGS = {**{k: (lambda k=k: make(k)) for k in ("sedan", "sports", "van", "police", "taxi")}, "cat": cat, **{f"mask{i}": (lambda i=i: mask(i)) for i in range(3)}}
 GOLD = (240, 184, 84)
 
 
