@@ -29,6 +29,7 @@ func _ready() -> void:
 	_ok(get_tree().paused and game.menu.page == "pause", "pause")
 	await _press("ui_down")
 	await _press("ui_down")
+	await _press("ui_down")
 	await _press("ui_accept")
 	_ok(game.menu.page == "settings", "settings")
 	await _press("ui_right")

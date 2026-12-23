@@ -93,6 +93,7 @@ func _run() -> void:
 			await _offer(job)
 		on = true
 		game.day.tonight()
+		game.friends.settle(true)
 		fell = false
 		if job.size() > 6 and job[5] != City.now:                              # they landed in the middle of this one
 			pass

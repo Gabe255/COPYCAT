@@ -36,5 +36,14 @@ vec3 probe_sheen(vec3 p, vec3 n, vec3 from) {
 	vec3 r = reflect(-from, n), k = abs(r);
 	float side = k.x > k.y && k.x > k.z ? (r.x < 0.0 ? 1.0 : 0.0) : k.y > k.z ? (r.y < 0.0 ? 3.0 : 2.0) : (r.z < 0.0 ? 5.0 : 4.0);
 	vec2 uv = clamp((p.xz + n.xz * 0.6 - probe_box.xy) / probe_box.zw, vec2(1.0) / probe_box.zw, 1.0 - vec2(1.0) / probe_box.zw);
-	return probe_look(vec2((uv.x + side) / 6.0, uv.y * 0.5)) * (0.040 + 0.20 * pow(1.0 - clamp(dot(n, from), 0.0, 1.0), 4.0));
+	vec3 seen;
+	if (day.a > 0.99) {
+		seen = probe_look(vec2((uv.x + side) / 6.0, uv.y * 0.5));
+	} else {                                   // by day the sides differ so much that where one turns into the next has to be soft
+		vec3 w = k * k;
+		w *= w;
+		w /= w.x + w.y + w.z;
+		seen = w.x * probe_look(vec2((uv.x + (r.x < 0.0 ? 1.0 : 0.0)) / 6.0, uv.y * 0.5)) + w.y * probe_look(vec2((uv.x + (r.y < 0.0 ? 3.0 : 2.0)) / 6.0, uv.y * 0.5)) + w.z * probe_look(vec2((uv.x + (r.z < 0.0 ? 5.0 : 4.0)) / 6.0, uv.y * 0.5));
+	}
+	return seen * (0.040 + 0.20 * pow(1.0 - clamp(dot(n, from), 0.0, 1.0), 4.0));
 }

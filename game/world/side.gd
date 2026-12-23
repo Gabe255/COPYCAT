@@ -80,7 +80,7 @@ func _ready() -> void:
 		cab.position = desk(away)
 		add_child(cab)
 		game.uses.append({"verb": "FLY", "name": "to %s" % City.ALL[away].name, "node": cab, "near": 1.7, "secs": 0.6, "do": game.fly.bind(away), "when": func() -> bool: return game.story.step > City.ALL[away].since and City.at("since") < game.story.step and not game.story.on and game.heat == 0 and game.player.thief.bag.is_empty()})
-	game.uses.append({"verb": "SHOP", "name": "with Dre", "node": game.story.dre, "near": 2.4, "secs": 0.15, "do": func() -> void: game.menu.open("shop"), "when": func() -> bool: return _open and game.player.thief.bag.is_empty() and not game.story.on})
+	game.uses.append({"verb": "SHOP", "name": "with Dre", "node": game.story.dre, "near": 2.4, "secs": 0.15, "do": func() -> void: game.menu.open("shop"), "when": func() -> bool: return not game.friends.around("dre") and _open and game.player.thief.bag.is_empty() and not game.story.on})
 
 
 ## Where to stand by the airport cabs for that city: they queue one behind the other.

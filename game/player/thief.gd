@@ -126,7 +126,7 @@ func _physics_process(dt: float) -> void:
 	# holding someone else's shape takes it out of him
 	if now > 0:
 		if not game.scene:
-			stamina = maxf(stamina - WEAR * (0.55 if game.own.has("long") else 1.0) * dt, 0.0)
+			stamina = maxf(stamina - WEAR * (0.55 if game.own.has("long") else 1.0) * (0.88 if game.friends.met("kai") else 1.0) * dt, 0.0)
 		if stamina <= 0.0 and _to < 0:
 			game.talk("spent")
 			become(0, true)

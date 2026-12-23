@@ -203,7 +203,8 @@ def snore():
     t = T(1.5); n = np.random.default_rng(3).normal(size=len(t)); buzz = np.maximum(np.sin(2 * np.pi * np.cumsum(38 + 6 * np.sin(t * 3)) / SR), 0) ** 6; return flt(n, 700) * (.25 + buzz) * np.sin(np.pi * np.minimum(t / 1.1, 1)) ** 1.3 * (t < 1.1)
 
 
-LOUD = dict(squeak=squeak, creak=creak, meow=meow, snore=snore, sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, chopper=chopper, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
+def buzz(): t = T(.75); return np.sign(np.sin(2 * np.pi * 172 * t)) * flt(noise(.75), 900) * .3 * ((t % .4) < .22) + np.sin(2 * np.pi * 172 * t) * .5 * ((t % .4) < .22)   # a phone on a table
+LOUD = dict(buzz=buzz, squeak=squeak, creak=creak, meow=meow, snore=snore, sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, chopper=chopper, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
 SOUNDS = LOUD | dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
 for name, f in SOUNDS.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue

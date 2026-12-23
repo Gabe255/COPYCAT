@@ -1,9 +1,9 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4", "wall": ""}
-const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?", "wall": "The wall"}
-const SHOP := ["shop", "guns", "ammo"]
+const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4", "wall": "", "phone": "", "car": "dre_1"}
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car"}
+const SHOP := ["shop", "guns", "ammo", "car"]
 const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
 	["soles", "Soft Soles", 400, "Sneak right behind them. I tested it on Kai."], ["long", "Long Shift", 800, "Hold somebody's face nearly twice as long."]]
 
@@ -16,6 +16,7 @@ var _t := 0.0
 var _boxes: Array[Rect2] = []
 var _art := {}
 var _ready_at := 0
+var _tint := 0                     # the colour on the brush
 var _board: Texture2D = load("res://assets/ui/wall.png")
 
 
@@ -76,13 +77,35 @@ func _list() -> void:
 			_row("Yes, a new night", func() -> void: _play(true), "", Callable(), "The old one is gone for good.")
 		"pause":
 			_row("Resume", close)
+			_row("Phone", func() -> void: open("phone", "pause"), "%d new" % game.life.inbox.filter(_new).size() if game.life.inbox.any(_new) else "")
 			_row("Map", func() -> void: open("map", "pause"))
 			_row("Settings", func() -> void: open("settings", "pause"))
 			_row("Save and quit", _quit)
 		"settings":
 			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
 				var v: Variant = Save.prefs[s[0]]
-				_row(s[1], _turn.bind(s[0], 0), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
+				_row(s[1], func() -> void: _turn(0, s[0]), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
+			_row("Back", _back)
+		"phone":
+			for m in game.life.inbox.filter(_new):
+				_row(game.friends.who[m.sender].face_name + " texted", func() -> void: game.friends.accept(m); close(), "Say yes", Callable(), m.text)
+			for id: String in game.friends.who:
+				var here: bool = game.friends.who[id].visible
+				_row(game.friends.who[id].face_name, func() -> void: game.friends.find(id); close(), game.friends.whereabouts(id), Callable(), "Put them on your map." if here else "Phone's off.", not here)
+			var g := game.garage
+			if g.mine():
+				_row("My car", func() -> void: g.bring(); close(), "$%d" % g.fee() if g.fee() else "Bring it", Callable(), "Dre will have to tow it. And fix it. Again." if g.fee() == Garage.TOW else "Somebody leaves it at the nearest kerb.", game.money < g.fee() or game.player.car == g.car and g.car != null or game.story.on)
+			_row("Back", _back)
+		"car":
+			var g := game.garage
+			var c := g.outside()
+			if c:
+				_row("Keep the %s" % Car.KINDS[c.kind].name, func() -> void: g.keep(c); Sound.play("cash", -8.0); _list(), "$%d" % g.price(c), Callable(), "The one outside. New papers, new plates. Nobody will come looking for it.", game.money < g.price(c))
+			elif g.mine().is_empty():
+				_row("Nothing outside", Callable(), "", Callable(), "Park something you like in front of the garage first.", true)
+			if g.mine():
+				_row("Paint", func() -> void: g.paint(_tint); Sound.play("take"); _list(), Garage.TINTS[_tint], func(by: int) -> void: _tint = posmod(_tint + by, Garage.TINTS.size()); _list(),
+					"On the house." if game.friends.met("dre") else "$%d a coat." % Garage.COAT, game.money < Garage.COAT and not game.friends.met("dre"))
 			_row("Back", _back)
 		"wall":
 			var h := game.heist
@@ -93,6 +116,7 @@ func _list() -> void:
 		"shop":
 			_row("Guns", func() -> void: open("guns", "shop"), "", Callable(), "Rubber rounds. Everybody gets up again. House rule.")
 			_row("Rounds", func() -> void: open("ammo", "shop"), "", Callable(), "For whatever you already carry.")
+			_row("Your car", func() -> void: open("car", "shop"), "", Callable(), "One that is actually yours. More or less.")
 			for s: Array in GEAR:
 				_sell(s, game.own.has(s[0]))
 			_row("That's all", close)
@@ -106,6 +130,11 @@ func _list() -> void:
 				if Gun.KINDS[k].ammo:
 					_sell(["+" + k, "%s x%d" % [Gun.KINDS[k].name, Gun.KINDS[k].box], Gun.KINDS[k].ammo, "You have %d." % game.player.gun.spare[k]], false)
 			_row("Back", _back)
+
+
+## A message he has not answered. They stop waiting at the end of the day.
+func _new(m: Dictionary) -> bool:
+	return m.status == "pending" and m.id == "%s-%d" % [m.sender, game.life.day()] and game.friends.who.has(m.sender)
 
 
 ## The next way to do it, or the next friend.
@@ -161,7 +190,7 @@ func _quit() -> void:
 	get_tree().reload_current_scene()
 
 
-func _turn(by: int, what: String, tapped := 0) -> void:
+func _turn(by: int, what: String) -> void:
 	var v: Variant = Save.prefs[what]
 	if v is bool:
 		Save.prefs[what] = not v
@@ -233,7 +262,7 @@ func _input(e: InputEvent) -> void:
 		for i in _boxes.size():
 			if _boxes[i].has_point(tap):
 				at = i
-				if rows[i].step.is_valid() and tap.x < _boxes[i].position.x + _boxes[i].size.x * 0.55 and Save.prefs.get(["look", "flip", "shake", "shine", "music", "voice", "sound"][i]) is float:
+				if rows[i].step.is_valid() and tap.x < _boxes[i].position.x + _boxes[i].size.x * 0.55 and (rows[i].side.ends_with("%") or page == "car"):
 					rows[i].step.call(-1)
 				else:
 					_pick()
@@ -346,6 +375,15 @@ func _draw_map(w: float) -> void:
 		if l.there:
 			var c: Vector2 = spot.call(l.node.global_position)
 			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), Hud.GOLD)
+	for i in game.side._stars.size():
+		if game.side._stars[i].visible and game.friends.met("lex"):
+			draw_circle(spot.call(game.side._stars[i].global_position), 5.0, Color(0.78, 0.55, 1.0))
+	for id: String in game.friends.who:
+		if game.friends.who[id].visible and game.friends.whereabouts(id) != "at Dre's":
+			game.hud._text_on(self, spot.call(game.friends.who[id].global_position) + Vector2(-60, -8), game.friends.who[id].face_name, 20, Story.TONES[id].lightened(0.3), Hud.HAND, 120)
+	if game.garage._alive():
+		var p: Vector2 = spot.call(game.garage.car.global_position)
+		draw_rect(Rect2(p - Vector2(7, 4), Vector2(14, 8)), Hud.CYAN)
 	for q in game.people:
 		if q.law():
 			draw_circle(spot.call(q.global_position), 4.5, Hud.RED if q.mood == Person.CHASE else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25))

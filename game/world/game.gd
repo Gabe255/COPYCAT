@@ -45,6 +45,8 @@ var heist := Heist.new()
 var banter := Banter.new()
 var life := LivingCity.new()              # the clock, the weather, who remembers him, what is in the garage
 var day := Day.new()
+var friends := Friends.new()
+var garage := Garage.new()
 var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoon}[City.now].new()
 var story := Story.new()
 var side := Side.new()
@@ -103,6 +105,10 @@ func _ready() -> void:
 	add_child(banter)
 	day.game = self
 	add_child(day)
+	garage.game = self
+	add_child(garage)
+	friends.game = self
+	add_child(friends)
 	if intro:
 		_crane.fov = 58.0
 		_crane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

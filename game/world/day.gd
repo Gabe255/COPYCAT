@@ -2,8 +2,8 @@ class_name Day extends Node
 ## What time it is, and what that looks like: sun, sky, street lamps, wet ground and rain. The clock itself is research/living_city_state.gd.
 
 ## the hour, the sky's colour, the sun's colour, how many of the city's own lights are on
-const HOURS := [[0.0, Color(0, 0, 0), Color(0, 0, 0), 1.0], [4.8, Color(0, 0, 0), Color(0, 0, 0), 1.0], [6.0, Color(0.30, 0.28, 0.50), Color(0.24, 0.10, 0.08), 0.75], [7.2, Color(0.82, 0.76, 0.90), Color(1.05, 0.62, 0.38), 0.12],
-	[9.5, Color(1.04, 1.06, 1.12), Color(0.96, 0.87, 0.74), 0.0], [15.5, Color(1.06, 1.06, 1.10), Color(1.00, 0.89, 0.74), 0.0], [17.8, Color(0.86, 0.68, 0.76), Color(1.38, 0.72, 0.30), 0.10],
+const HOURS := [[0.0, Color(0, 0, 0), Color(0, 0, 0), 1.0], [4.8, Color(0, 0, 0), Color(0, 0, 0), 1.0], [6.0, Color(0.30, 0.28, 0.50), Color(0.24, 0.10, 0.08), 0.75], [7.2, Color(1.16, 1.02, 1.12), Color(1.05, 0.62, 0.38), 0.12],
+	[9.5, Color(1.90, 1.74, 1.52), Color(0.96, 0.87, 0.74), 0.0], [15.5, Color(1.90, 1.72, 1.48), Color(1.00, 0.89, 0.74), 0.0], [17.8, Color(1.24, 0.96, 0.98), Color(1.38, 0.72, 0.30), 0.10],
 	[19.2, Color(0.44, 0.30, 0.56), Color(0.62, 0.20, 0.12), 0.70], [20.4, Color(0, 0, 0), Color(0, 0, 0), 1.0], [24.0, Color(0, 0, 0), Color(0, 0, 0), 1.0]]
 ## When each kind of place is open. People leave a window up only when they are asleep behind it.
 const OPEN := {"corner": [6, 3], "gems": [10, 23], "flat": [21, 6]}
@@ -39,7 +39,7 @@ func _ready() -> void:
 	bed.position = Vector3(20.9, 0.9, 16.6) if City.now == "westbrook" else City.at("home")
 	add_child(bed)
 	game.uses.append({"verb": "REST", "name": "until morning" if dark() else "until tonight", "node": bed, "near": 1.7, "secs": 0.6, "do": rest,
-		"when": func() -> bool: return not game.story.on and game.heat == 0 and not game.side.busy()})
+		"when": func() -> bool: return not game.story.on and game.heat == 0 and not game.side.busy() and game.player.thief.bag.is_empty()})
 	_bed = game.uses[-1]
 	Fx.wet = DRY[game.life.weather]
 	paint()

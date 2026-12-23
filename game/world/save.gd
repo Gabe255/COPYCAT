@@ -50,6 +50,8 @@ static func fetch(game: Game) -> void:
 	game.doors.grudge = d.get("grudge", {})
 	if d.has("life"):
 		game.life.restore(d.life)
+		if game.garage.mine():
+			game.garage.park(City.at("kerb"))
 	game.story.begin(int(d.get("step", 0)))
 
 
