@@ -38,6 +38,8 @@ var _coyote := 0.0
 var _early := 0.0
 var _fall := 0.0
 var _run_on := false
+var _eased := 0.0                  # how long nobody has been pushing him anywhere
+var _rushed := false
 var _yaw_to := 0.0
 var _pitch_to := -0.19
 var _idle_look := 0.0
@@ -445,9 +447,11 @@ func _physics_process(dt: float) -> void:
 	var want := Input.get_vector("left", "right", "forward", "back")
 	if touch.stick.length() > 0.05:
 		want = touch.stick
+	_eased = 0.0 if want.length() > 0.1 else _eased + dt
 	if slow or game.out_of_play() or body.down:
 		want = Vector2.ZERO
 	if not game.shadows.den.is_empty():
+		_run_on = false
 		touch.observe_run_state(false, false)
 		game.shadows.lurk(want, dt)
 		return
@@ -464,10 +468,15 @@ func _physics_process(dt: float) -> void:
 	if Input.is_action_just_pressed("run") and not towing and not (sneaking and Input.is_action_pressed("throw")):
 		sneaking = false
 		_run_on = not _run_on if not Input.is_key_pressed(KEY_SHIFT) else true
+		gun.casual = false                                 # nobody sprints with one arm held out
 	if touch.rush and not towing:                          # the thumb pushed right past the edge of the ring
 		sneaking = false
 		_run_on = true
-	if want.length() < 0.1 or Input.is_action_just_released("run") and not Input.is_key_pressed(KEY_SHIFT) and Input.get_connected_joypads().is_empty() and not touch.active:
+		if not _rushed:
+			gun.casual = false
+	_rushed = touch.rush
+	# only letting go stops him: a stick on its way across the middle, a raised arm or full hands do not
+	if _eased > 0.25 or Input.is_action_just_released("run") and not Input.is_key_pressed(KEY_SHIFT) and Input.get_connected_joypads().is_empty() and not touch.active:
 		_run_on = false
 	body.sneaking = sneaking
 	# stand still on the dance floor and he dances: one more face in the crowd
@@ -479,8 +488,6 @@ func _physics_process(dt: float) -> void:
 	if dancing >= 0:
 		game.gigs.busk(dt)
 	body.act = pose if game.scene else DANCES[dancing] if dancing >= 0 else Avatar.GROOVE if _still > 0.7 else Avatar.STAND
-	if gun.aiming:
-		_run_on = false
 	# Observe ordinary locomotion without altering gameplay.
 	touch.observe_run_state(_run_on, not slow and not game.out_of_play() and not body.down and not towing and not gun.aiming and not sneaking and _tuck <= 0.0 and not Input.is_action_just_pressed("run") and not Input.is_action_just_pressed("sneak"))
 	var top := 1.5 if towing else (lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length())) if gun.light() and not Input.is_action_pressed("aim") else 2.5) if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
