@@ -348,7 +348,7 @@ func _goal(word: String) -> void:
 	while word not in game.hud.goal and t < 30.0:
 		t += await _tick()
 	if word not in game.hud.goal:
-		_ok(false, "waited for \"%s\", goal is \"%s\"" % [word, game.hud.goal])
+		_ok(false, "waited for \"%s\", goal is \"%s\" (heat %d, car %s, busy %s, scene %s, at %s)" % [word, game.hud.goal, game.heat, p.car, game.side.busy(), game.out_of_play(), p.global_position.snappedf(0.1)])
 	await get_tree().process_frame                                # and the marker to move there
 	await get_tree().process_frame
 

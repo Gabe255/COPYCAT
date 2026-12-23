@@ -293,13 +293,13 @@ func _plate_at() -> Vector2:
 
 
 func _text(at: Vector2, line: String, px: int, tone := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, wide := -1.0, font: Font = HAND) -> void:
-	draw_string_outline(font, at, line, align, wide, px, 7, Color(0.04, 0.02, 0.07, 0.8 * tone.a))
+	draw_string_outline(font, at, line, align, wide, px, 9, Color(0.04, 0.02, 0.07, minf(1.0, 1.3 * tone.a)))
 	draw_string(font, at, line, align, wide, px, tone)
 
 
 func _text_on(on: CanvasItem, at: Vector2, line: String, px: int, tone := Color.WHITE, font: Font = HAND, wide := -1.0) -> void:
 	var align := HORIZONTAL_ALIGNMENT_CENTER if wide > 0.0 else HORIZONTAL_ALIGNMENT_LEFT
-	on.draw_string_outline(font, at, line, align, wide, px, 7, Color(0.04, 0.02, 0.07, 0.8 * tone.a))
+	on.draw_string_outline(font, at, line, align, wide, px, 9, Color(0.04, 0.02, 0.07, minf(1.0, 1.3 * tone.a)))
 	on.draw_string(font, at, line, align, wide, px, tone)
 
 
@@ -394,7 +394,8 @@ func _draw() -> void:
 	# money, and what is in the bag
 	_text(Vector2(w - 330, 62), "$%d" % roundi(_shown_money), 44, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 300, MARKER)
 	if t.bag:
-		_text(Vector2(w - 330, 92), "$%d in the bag" % t.worth(), 25, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+		_text(Vector2(w - 330, 118), "$%d in the bag" % t.worth(), 25, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300)
+	_text(Vector2(w - 330, 88), Day.clock(game.life.absolute_minute) + ("  rain" if game.life.weather == "rain" else ""), 21, Color(1, 1, 1, 0.72), HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	if goal:
 		if game.heat > 0:
 			_text(Vector2(w * 0.5 - 330, 136), goal, 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 660)

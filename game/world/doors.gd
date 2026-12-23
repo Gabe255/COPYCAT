@@ -46,6 +46,9 @@ func go_in(d: Array) -> void:
 	if gone(d[0], "shut"):
 		game.note("Closed", "low", "still sweeping up the glass")
 		return
+	if not game.day.open(d[1]):
+		game.note("Nobody's asleep in there yet" if d[1] == "flat" else "Closed", "low", "try after dark" if d[1] == "flat" else "opens at %s" % Day.clock(Day.OPEN[d[1]][0] * 60))
+		return
 	moving = true
 	Sound.play("door", -8.0)
 	await _veil(1.0)

@@ -97,6 +97,7 @@ func _process(dt: float) -> void:
 		on = game.player.global_position.x < -30.0
 	elif lot:
 		on = game.player.global_position.distance_to(Vector3(30.0, LOT, -48.0)) < 62.0
+	on = on and (game.day.dark() or game.story.on or not Day.has(City.now))      # everybody has gone home by breakfast
 	if on != _on:
 		_on = on
 		for q in guests:

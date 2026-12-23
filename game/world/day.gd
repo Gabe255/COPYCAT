@@ -5,6 +5,8 @@ class_name Day extends Node
 const HOURS := [[0.0, Color(0, 0, 0), Color(0, 0, 0), 1.0], [4.8, Color(0, 0, 0), Color(0, 0, 0), 1.0], [6.0, Color(0.30, 0.28, 0.50), Color(0.24, 0.10, 0.08), 0.75], [7.2, Color(0.82, 0.76, 0.90), Color(1.05, 0.62, 0.38), 0.12],
 	[9.5, Color(1.04, 1.06, 1.12), Color(0.96, 0.87, 0.74), 0.0], [15.5, Color(1.06, 1.06, 1.10), Color(1.00, 0.89, 0.74), 0.0], [17.8, Color(0.86, 0.68, 0.76), Color(1.38, 0.72, 0.30), 0.10],
 	[19.2, Color(0.44, 0.30, 0.56), Color(0.62, 0.20, 0.12), 0.70], [20.4, Color(0, 0, 0), Color(0, 0, 0), 1.0], [24.0, Color(0, 0, 0), Color(0, 0, 0), 1.0]]
+## When each kind of place is open. People leave a window up only when they are asleep behind it.
+const OPEN := {"corner": [6, 3], "gems": [10, 23], "flat": [21, 6]}
 const DRY := {"clear": 0.0, "cloudy": 0.0, "rain": 1.0}
 static var sky := Color(0, 0, 0)
 static var sun := Color(0, 0, 0)
@@ -16,6 +18,7 @@ var game: Game
 var _night := {}                    # the look of this place after dark, as it was made
 var _env: Environment
 var _rain: CPUParticles3D
+var _bed: Dictionary
 var _cloud := 0.0
 var _next := 240.0                  # seconds until the weather thinks again
 
@@ -32,6 +35,12 @@ func _ready() -> void:
 	_rain = _drops()
 	add_child(_rain)
 	_cloud = float(game.life.weather != "clear")
+	var bed := Node3D.new()
+	bed.position = Vector3(20.9, 0.9, 16.6) if City.now == "westbrook" else City.at("home")
+	add_child(bed)
+	game.uses.append({"verb": "REST", "name": "until morning" if dark() else "until tonight", "node": bed, "near": 1.7, "secs": 0.6, "do": rest,
+		"when": func() -> bool: return not game.story.on and game.heat == 0 and not game.side.busy()})
+	_bed = game.uses[-1]
 	Fx.wet = DRY[game.life.weather]
 	paint()
 
@@ -42,6 +51,35 @@ static func has(city: String) -> bool:
 
 func dark() -> bool:
 	return game.life.hour() >= 20 or game.life.hour() < 5
+
+
+func open(kind: String) -> bool:
+	return game.story.on or game.life.business_open(OPEN[kind][0], OPEN[kind][1])
+
+
+static func clock(minute: int) -> String:
+	var h := minute / 60 % 24
+	return "%d:%02d %s" % [(h + 11) % 12 + 1, minute % 60, "AM" if h < 12 else "PM"]
+
+
+## Feet up on Dre's sofa.
+func rest() -> void:
+	game.doors.moving = true
+	await game.doors._veil(1.0)
+	var to := 8 if dark() else 21
+	var life := game.life
+	life.advance((posmod(to - life.hour() - 1, 24) * 60 + 60 - life.absolute_minute % 60))
+	life.set_weather(["clear", "clear", "cloudy", "rain"].pick_random())
+	Fx.wet = DRY[life.weather]
+	_cloud = float(life.weather != "clear")
+	game.player.health = 100.0
+	game.player.thief.stamina = 100.0
+	paint()
+	Save.store(game)
+	await get_tree().create_timer(0.5).timeout
+	game.doors.moving = false
+	await game.doors._veil(0.0)
+	game.hud.title(clock(life.absolute_minute), {"clear": "Not a cloud", "cloudy": "Grey out", "rain": "Raining"}[life.weather])
 
 
 ## The jobs are night work. Taking one in the afternoon means doing it tonight.
@@ -61,6 +99,8 @@ func _process(dt: float) -> void:
 	Fx.wet = move_toward(Fx.wet, DRY[game.life.weather], dt * 0.12)
 	_cloud = move_toward(_cloud, float(game.life.weather != "clear"), dt * 0.10)
 	paint()
+	_bed.name = "until morning" if dark() else "until tonight"
+	Sound.rain = Fx.wet * (0.25 if game.doors.now else 1.0)
 	var inside := game.doors.now != null
 	_rain.emitting = Fx.wet > 0.25 and not inside
 	_rain.visible = not inside

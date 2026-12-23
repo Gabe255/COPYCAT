@@ -14,16 +14,17 @@
 		const isPck = /index\.pck(\?|$)/.test(url);
 		if (!isWasm && !isPck) return realFetch(input, init);
 		const txtUrl = url.replace(/index\.(wasm|pck)/, 'index.$1.txt');
-		if (isPck) { // too big for one file: two halves, joined back together
-			return Promise.all([txtUrl, txtUrl.replace('index.pck.txt', 'index.pck2.txt')].map(function (u) {
-				return realFetch(u, init).then(function (res) {
+		if (isPck) { // too big for one file: pieces, turned back into bytes one at a time so a tablet never holds it all twice
+			return (async function () {
+				const blobs = [];
+				for (let i = 0; i < PARTS; i++) {
+					const res = await realFetch(url.replace(/index\.pck/, 'index.pck.' + i + '.txt'), init);
 					if (!res.ok) throw new Error('Could not download the game data (' + res.status + ')');
-					return res.text();
-				}).then(b64ToBytes);
-			})).then(function (parts) {
-				const size = parts[0].length + parts[1].length;
-				return new Response(new Blob(parts), { status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(size) } });
-			});
+					blobs.push(new Blob([b64ToBytes(await res.text())]));
+				}
+				const all = new Blob(blobs);
+				return new Response(all, { status: 200, headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(all.size) } });
+			})();
 		}
 		return realFetch(txtUrl, init).then(function (res) {
 			if (!res.ok) return res;
