@@ -21,6 +21,12 @@ func _ready() -> void:
 		looks.append(["people/officer", "_%d" % i])
 	for i in 12:
 		looks.append_array([["people/guy", "_%d" % i], ["people/lady", "_%d" % i]])
+	for i in 6:
+		looks.append(["people/suit", "_%d" % i])
+	for i in 4:
+		looks.append(["people/blazer", "_%d" % i])
+	if OS.get_environment("ONLY") != "":
+		looks = looks.filter(func(l: Array) -> bool: return OS.get_environment("ONLY") in l[0])
 	for l: Array in looks:
 		var a := Avatar.new()
 		a.who = l[0]

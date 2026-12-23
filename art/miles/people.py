@@ -1,5 +1,5 @@
 """The people of Westbrook: a police officer and a man on Miles's base, a woman on the woman's base, each with several looks.
-Usage: people.py <officer|guy|lady> <output folder>"""
+Usage: people.py <officer|guy|lady|suit|blazer> <output folder>   (suit and blazer: the Lantern House, Elena, and a stranger)"""
 import sys, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
@@ -9,11 +9,11 @@ from sdf import *
 
 WHO, OUT = sys.argv[1], sys.argv[2]
 to_head, lay, edge = build.to_head, paint.lay, paint.edge
-COP, LADY = WHO == "officer", WHO == "lady"
+COP, LADY, SUIT, BLAZER = WHO == "officer", WHO in ("lady", "blazer"), WHO == "suit", WHO == "blazer"; TRIM = COP or SUIT
 NAVY, SKY, INK, SILVER = (np.array(c, float) for c in ((30, 38, 74), (120, 160, 206), (20, 20, 28), (204, 208, 220)))
 
 # ---- shapes -------------------------------------------------------------------------------------------------------------
-if COP:
+if TRIM:
     outfit.TORSO = rows([(100, 15.6, -12.2, 11.8, 2.4), (105, 16.6, -14.4, 12.2, 2.4), (112, 17.6, -15.6, 12.6, 2.4), (121, 18.4, -14.8, 13.2, 2.5), (131, 19.0, -13.4, 13.6, 2.5), (140, 19.4, -12.2, 13.2, 2.4),
                          (146, 19.0, -11.0, 12.2, 2.3), (150, 16.6, -9.8, 10.8, 2.2), (154, 12.2, -8.4, 9.2, 2.1), (158, 7.6, -6.8, 7.8, 2.0)])
     outfit.SLEEVE = rows([(-.5, 7.9), (0, 8.2), (.45, 7.6), (.85, 6.9), (1.1, 6.6), (1.45, 6.0), (1.8, 5.4), (2.05, 5.1)])
@@ -23,13 +23,13 @@ elif LADY:
     outfit.SLEEVE = rows([(-.5, 6.3), (0, 6.7), (.45, 6.2), (.85, 5.7), (1.1, 5.6), (1.45, 5.3), (1.8, 4.7), (2.05, 4.5)])
     outfit.HIPS = rows([(74, 9.0, -6.0, 6.5, 2.2), (80, 15.4, -10.2, 12.2, 2.4), (86, 17.0, -10.8, 13.6, 2.4), (92, 16.8, -10.6, 13.6, 2.3), (97, 15.6, -10.0, 12.2, 2.3), (101, 14.0, -9.4, 10.8, 2.3), (105, 13.4, -9.0, 10.2, 2.3)])
     build.IRIS = .82; head.EYE, head.EYE_R, head.EYE_W, head.BALL = woman.EYE, woman.EYE_R, woman.EYE_W, woman.BALL
-if COP or LADY:
-    k = 1.0 if COP else .86
+if TRIM or LADY:
+    k = 1.0 if TRIM else .86
     outfit.LEG = rows([(z, cx, cy, w * q, h * q) for (z, cx, cy, w, h), q in zip([(15.5, 14.3, 2.0, 7.2, 8.4), (22, 14.2, 1.5, 7.8, 9.0), (30, 13.9, 1.0, 8.2, 9.5), (46, 12.8, .4, 8.5, 9.9), (56, 11.9, .1, 8.9, 10.4), (68, 10.8, .3, 9.4, 11.2),
                        (80, 10.0, .7, 10.2, 12.2), (90, 8.9, .8, 9.9, 12.5), (98, 8.2, .6, 9.3, 12.2), (104, 7.8, .4, 8.8, 11.6)], [k] * 5 + [(k + 1) / 2, .97, 1, 1, 1])])
     outfit.FOLD = .35
 build.MARKS = dict(mole=0.0, jaw=1.6 if COP else .6)
-JAW, NECK = (.10, .06) if COP else (-.05, -.08)
+JAW, NECK = (.10, .06) if COP else (.04, .02) if SUIT else (-.05, -.08)
 
 
 def slim(p):
@@ -44,14 +44,15 @@ sc = lambda f: (lambda p: f(to_head(p)) * build.HS)
 
 def top(p):
     d = outfit.jacket_form(p)
-    if not COP: d = d - .22 * step(110.2, 109.6, p[2]) * (np.abs(p[0]) < 22) * np.cos(np.arctan2(p[0], -p[1]) * 40) * .6
+    if not TRIM and not BLAZER: d = d - .22 * step(110.2, 109.6, p[2]) * (np.abs(p[0]) < 22) * np.cos(np.arctan2(p[0], -p[1]) * 40) * .6
     if LADY: d = smin(d, woman.bust(p, .9), 3.0)
-    d = smax(d, (p[2] + .52 * np.abs(p[0]) - (159.6 if COP else 158.2)) * .88, 3.0)          # shoulders slope down from the neck
+    d = smax(d, (p[2] + .52 * np.abs(p[0]) - (159.6 if TRIM else 158.2)) * .88, 3.0)          # shoulders slope down from the neck
     d = smax(d, -ellipsoid(p, (0, -.4, 161.5), (9.8, 11.0, 11.5) if LADY else (8.4, 9.4, 8.0)), .6)
     if COP:                                                    # pocket flaps and shoulder straps stand out a little
         ax, y, z = np.abs(p[0]), p[1], p[2]
         for m in (np.minimum(np.minimum(4.3 - np.abs(ax - 9.6), 1.9 - np.abs(z - 136.2 + .10 * np.abs(ax - 9.6))), -y), np.minimum(np.minimum(2.1 - np.abs(y - .8), ax - 9.5), np.minimum(18.5 - ax, z - 146))): d = d - .32 * step(-.1, .1, m)
         return smax(d, 101 - z, .3)
+    if SUIT: return smax(d, 100.5 - p[2], .3)
     return smax(d, np.where(np.abs(p[0]) < 24, 104.5 - p[2], -9), .3)
 
 
@@ -124,12 +125,18 @@ LOOKS = dict(officer=[((196, 140, 108), (84, 74, 70)), ((116, 72, 52), (34, 28, 
              lady=[((140, 90, 64), (34, 22, 26), (190, 58, 74), (236, 196, 92), (44, 48, 66)), ((230, 184, 156), (150, 66, 40), (66, 96, 62), (232, 220, 200), (92, 100, 122)), ((196, 146, 112), (26, 24, 32), (232, 186, 74), (92, 60, 128), (34, 32, 44)),
                    ((88, 54, 42), (18, 16, 20), (120, 196, 190), (250, 238, 214), (58, 58, 86)), ((214, 162, 128), (96, 58, 38), (150, 110, 190), (244, 228, 238), (120, 116, 122)), ((170, 114, 82), (52, 30, 30), (244, 240, 230), (206, 70, 60), (40, 42, 50)),
                    ((104, 66, 50), (24, 18, 22), (222, 84, 148), (250, 220, 236), (46, 46, 60)), ((238, 198, 172), (206, 160, 88), (52, 60, 110), (236, 214, 130), (180, 176, 172)), ((150, 100, 72), (112, 36, 52), (32, 32, 40), (92, 216, 206), (66, 72, 104)),
-                   ((78, 48, 38), (16, 14, 18), (240, 128, 60), (255, 236, 206), (52, 46, 56)), ((206, 156, 124), (40, 30, 44), (164, 34, 52), (232, 226, 220), (28, 30, 40)), ((184, 130, 98), (74, 46, 96), (182, 214, 120), (60, 66, 60), (90, 98, 126))])[WHO]
+                   ((78, 48, 38), (16, 14, 18), (240, 128, 60), (255, 236, 206), (52, 46, 56)), ((206, 156, 124), (40, 30, 44), (164, 34, 52), (232, 226, 220), (28, 30, 40)), ((184, 130, 98), (74, 46, 96), (182, 214, 120), (60, 66, 60), (90, 98, 126))])
+LOOKS["suit"] = [((104, 66, 50), (24, 20, 22), (46, 43, 58), (232, 180, 84), (34, 32, 44), "coat", (26, 25, 32)), ((224, 178, 148), (96, 66, 44), (46, 43, 58), (232, 180, 84), (34, 32, 44), "coat", (26, 25, 32)),
+                 ((170, 118, 84), (30, 24, 24), (46, 43, 58), (232, 180, 84), (34, 32, 44), "coat", (26, 25, 32)), ((92, 58, 44), (20, 18, 20), (126, 26, 52), (232, 180, 84), (38, 32, 42), "vest", (240, 234, 226)),
+                 ((236, 194, 164), (178, 132, 74), (126, 26, 52), (232, 180, 84), (38, 32, 42), "vest", (240, 234, 226)), ((232, 196, 172), (206, 208, 216), (196, 202, 214), (120, 128, 146), (178, 184, 198), "coat", (244, 246, 250))]
+LOOKS["blazer"] = [((222, 178, 150), (212, 212, 224), (240, 230, 208), (226, 176, 82), (232, 222, 200), "coat", (52, 44, 60)), ((140, 90, 64), (34, 22, 26), (126, 26, 52), (232, 180, 84), (38, 32, 42), "vest", (240, 234, 226)),
+                   ((230, 184, 156), (150, 66, 40), (126, 26, 52), (232, 180, 84), (38, 32, 42), "vest", (240, 234, 226)), ((206, 150, 116), (26, 22, 28), (34, 44, 84), (128, 30, 56), (226, 216, 198), "coat", (128, 30, 56))]
+LOOKS = LOOKS[WHO]
 FONT = [f for f in __import__("os").listdir("../westbrook/fonts") if f.endswith(".ttf")]; FONT = next((f for f in FONT if "Bungee" in f or "Anton" in f or "Oswald" in f or "Black" in f), FONT[0])
 BACK = words("POLICE", 400, 110, 100) if COP else None
 
 
-def look(skin, locks, cloth=None, trim=None, legs=None):
+def look(skin, locks, cloth=None, trim=None, legs=None, cut=None, shirt=None):
     skin, locks = np.array(skin, float), np.array(locks, float)
     def go(name, p):
         x, y, z = p.T; ax = np.abs(x); base = name.rstrip("L") if name in ("handL", "shoeL") else name; flat = lambda c: np.tile(np.asarray(c, float), (len(p), 1))
@@ -142,7 +149,7 @@ def look(skin, locks, cloth=None, trim=None, legs=None):
         if base == "hand": return paint.hand(p) * (skin / paint.SKIN)
         if base == "hair":
             q = (p - build.HO) / build.HS; a = np.arctan2(q[:, 0], q[:, 1]); s = .5 + .5 * np.cos(a * 47 + .8 * np.sin(q[:, 2] * .7)); return locks * (.78 + .34 * s + .10 * np.cos(a * 130))[:, None]
-        if base == "shoe": return lay(flat(INK * 1.2), edge(3.0 - z), INK * .7) if COP else lay(lay(flat(trim), edge(limbs.shoe_zones(*limbs.shoe_frame([ax, y, z]))["guard"]), cloth), edge(4.4 - z), (232, 226, 214))
+        if base == "shoe": return lay(flat(INK * 1.2), edge(3.0 - z), INK * .7) if TRIM or BLAZER else lay(lay(flat(trim), edge(limbs.shoe_zones(*limbs.shoe_frame([ax, y, z]))["guard"]), cloth), edge(4.4 - z), (232, 226, 214))
         if base == "belt": return lay(flat(INK), step(.1, .3, np.minimum(2.6 - ax, 2.0 - np.abs(z - 101.4))) * (y < -13.4), SILVER * .9)
         if base == "hat":
             q = (p - build.HO) / build.HS; a, b, c_ = q.T
@@ -151,8 +158,9 @@ def look(skin, locks, cloth=None, trim=None, legs=None):
             c = lay(c, ((b < -8.2) & (zt < 5.9)).astype(float), INK * .8); c = lay(c, edge(np.minimum(1.5 - np.abs(a), 1.8 - np.abs(c_ - 9.7))) * (b < -9.6), NAVY * .8); s = shield(a, c_ - 9.75, 1.45) - 9 * (b > -9.6); c = lay(c, edge(s), SILVER); return lay(c, edge(paint.star(a, c_ - 9.75, 1.2) - 9 * (b > -9.6), .08), (238, 196, 90))
         if base == "jeans":
             if COP: c = flat(NAVY * .82); u, w_, _, _ = outfit.leg_coords(p.T); return lay(c, edge(.95 - np.abs(w_ - .6)) * (u > 0), SKY * .75)
+            if cut: c = flat(np.array(legs, float)); u, w_, _, _ = outfit.leg_coords(p.T); c = lay(c, edge(.5 - np.abs(w_ - .6)) * (u > 0), np.array(trim, float) * .9); return lay(c, edge(.16 - ax, .06) * (y < 0), c * .8)
             return outfit_denim(p) / np.array([54, 58, 72.]) * np.array(legs, float)
-        if base == "collar": return flat(NAVY * .9)
+        if base == "collar": return flat(NAVY * .9 if COP else np.array(shirt, float))
         if base == "hood": return flat(np.array(cloth, float) * .92)
         t, r, a = outfit.arm(p.T); sl = ((r - outfit.SLEEVE(t)[0]) < outfit.section(p.T, outfit.TORSO)) & (ax > 15)
         if COP:
@@ -166,6 +174,18 @@ def look(skin, locks, cloth=None, trim=None, legs=None):
             i, j = ((15.5 - x) / 31 * 400).astype(int), ((140 - z) / 8.5 * 110).astype(int); ok = (y > 4) & ~sl & (i >= 0) & (i < 400) & (j >= 0) & (j < 110)
             c = lay(c, np.where(ok, BACK[j.clip(0, 109), i.clip(0, 399)], 0), (226, 230, 238)); return lay(c, edge((t - 1.84) * 25) * sl, NAVY * .7)
         body, tr = np.array(cloth, float), np.array(trim, float); c = flat(body)
+        if cut:                                                  # a coat with lapels, or a waistcoat over shirt sleeves
+            white = np.array(shirt, float); front = (y < 1) & ~sl; vee = .175 * (z - 117.5) - ax; lap = np.minimum(vee + 3.0 - .09 * (z - 117.5), z - 118.5)
+            if cut == "vest": c = np.where(sl[:, None] | ((z > 146) & (ax > 9))[:, None], white, c); c = lay(c, edge(.5 - np.abs(vee)) * front * (z > 117), tr)
+            else: c = lay(c, edge(lap) * front, body * .80); c = lay(c, edge(.14 - np.abs(lap), .06) * front, tr); c = lay(c, edge((t - 1.62) * 25) * sl, body * .8); c = lay(c, edge(.3 - np.abs(t - 1.62) * 25) * sl, tr)
+            c = lay(c, edge(vee) * front * (z > 117), white)
+            tie = np.minimum(1.35 + .035 * (z - 130) * -1 - ax, z - 118); knot = np.minimum(1.0 + .55 * ax - np.abs(z - 151.2), 3.2 - ax)
+            if not BLAZER: c = lay(c, edge(knot if cut == "vest" else tie) * front * (z > 118), body * .7 if cut == "vest" else tr * .9)
+            for h in (114.0, 109.0, 104.4): c = lay(c, edge(.55 - np.hypot(ax, z - h)) * front, tr)
+            c = lay(c, edge(.12 - np.abs(ax), .06) * front * (z < 117.5), body * .6)
+            if cut == "coat": c = lay(c, edge(np.minimum(2.1 - np.abs(x - 8.8), 1.0 - np.abs(z - 134.4 - .25 * (x - 8.8)))) * front, tr if BLAZER else white * .9)
+            c = lay(c, edge(np.minimum(3.0 - np.abs(ax - 9.4), .45 - np.abs(z - 109.6))) * front, body * .66)
+            return lay(c, edge((t - 1.86) * 25) * sl, white if cut == "coat" else tr)
         if LADY: c = lay(c, edge(.18 - np.abs((z - 104) % 7.4 - 3.7), .08) * ~sl, body * .62); c = lay(c, edge(.18 - np.abs((t * 27) % 7.4 - 3.7), .08) * sl, body * .62); c = lay(c, edge(.8 - ax) * (y < 0) * ~sl, tr)
         else: c = lay(c, edge(np.minimum(z - 126, 136 - z)) * ~sl, tr); c = lay(c, edge(np.minimum(z - 130, 132 - z)) * ~sl, body * .55); c = lay(c, edge(np.minimum((t - .52) * 26, (.90 - t) * 26)) * sl, tr); c = lay(c, edge(np.minimum((t - .68) * 26, (.75 - t) * 26)) * sl, body * .55)
         c = lay(c, edge(110 - z) * ~sl, body * .7); return lay(c, edge((t - 1.82) * 25) * sl, body * .7)
@@ -178,9 +198,9 @@ outfit_denim = lambda p: paint.jeans(p) if not COP else None
 def main():
     t0 = time.time()
     P = dict(jacket=(4600, top, 1.15, 0), collar=(900, collar, .9, 0), jeans=(3200, outfit.jeans, .85, 0), head=(6400, face, 1.9, 0), hair=(1700 if LADY else 900, sc(bob if LADY else short), .7, 0),
-             handL=(1000, limbs.hand, 1.0, 1), shoeL=(1100, (lambda p: limbs.shoe(p, False)) if COP else limbs.shoe, .8, 1))
+             handL=(1000, limbs.hand, 1.0, 1), shoeL=(1100, (lambda p: limbs.shoe(p, False)) if TRIM or BLAZER else limbs.shoe, .8, 1))
     B = dict(jacket=(-51, 51, -18, 19, 93, 161, .55), collar=(-14, 14, -15, 14, 145, 161, .3), jeans=(-30, 30, -18, 19, 14.5, 105.5, .6), hair=(-11.5, 11.5, -13, 16, 152, 186, .3), hat=(-13, 13, -19, 16, 172, 188, .3), belt=(-23, 23, -18, 18, 94, 115, .35))
-    if not LADY: P["hat"] = (1500, sc(policehat if COP else beanie), 1.0, 0)
+    if not LADY and not SUIT: P["hat"] = (1500, sc(policehat if COP else beanie), 1.0, 0)
     if COP: P["belt"] = (1500, belt, .7, 0)
     if LADY: del P["collar"]; P["figure"] = (900, woman.figure, .8, 0); B["figure"] = (-16, 16, -13, 13, 107, 160, .5)
     if WHO == "guy": del P["collar"]; P["hood"] = (1500, outfit.hood, .8, 0); B["hood"] = (-19, 19, -17, 21, 139, 169, .45)
