@@ -40,4 +40,4 @@ func _ready() -> void:
 	play(60, 24.0, 6.0)
 	ok("and it comes back when it can", play(200, 6.0, 5.0)[-1] == 1.0)
 	print("RESULT ", bad, " bad")
-	get_tree().quit()
+	get_tree().quit(1 if bad else 0)
