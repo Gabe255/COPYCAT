@@ -1,11 +1,15 @@
 extends Node3D
 ## The story from the first line on, doing each thing a player would do, without the walking in between.
-## FROM=n starts at that job, TO=n stops after it.
+## FROM=n starts at that job, TO=n stops after it. OUT=folder keeps a picture of every camera shot (run it under xvfb).
 
 var game: Game
 var p: Player
 var fails := 0
 var _busy := false
+var _film := OS.get_environment("OUT")
+var _last := Vector3.INF
+var _shots := 0
+var _held := 0
 
 
 func _ready() -> void:
@@ -16,9 +20,11 @@ func _ready() -> void:
 	City.go("miami" if from > 6 else "westbrook")
 	await _open()
 	var last := int(OS.get_environment("TO")) if OS.get_environment("TO") else Story.JOBS.size() - 1
+	game.hud.hush()
+	game.hud._queue.clear()
 	if from > 1:
 		p.gun.give("pistol", 30)
-		await _put(City.at("home"))
+		await _put(City.at("home") if from > 6 else Vector3(15, 0.2, 5))
 	game.story.begin(from)
 	for n in range(from, last + 1):
 		await call("_play%d" % n)
@@ -242,11 +248,6 @@ func _goal(word: String) -> void:
 		_ok(false, "waited for \"%s\", goal is \"%s\"" % [word, game.hud.goal])
 
 
-func _process(_dt: float) -> void:
-	if game and game.scene:
-		game.hud.skip = true
-
-
 func _put(at: Vector3) -> void:
 	if p.car:
 		p.get_out()
@@ -280,3 +281,22 @@ func _tap(a: String) -> void:
 func _ok(ok: bool, what: String) -> void:
 	print("PASS " if ok else "FAIL ", what)
 	fails += 0 if ok else 1
+
+
+## One picture from every shot the story cuts to, a second in, and nothing drawn in between.
+func _process(_dt: float) -> void:
+	if not is_instance_valid(game):
+		return
+	if not _film:
+		game.hud.skip = game.hud.skip or game.scene
+		return
+	if game.story._from != _last and game.scene:
+		_last = game.story._from
+		_held = 0
+	_held += 1
+	get_viewport().disable_3d = _held < 36 or _held > 38
+	if _held == 39:
+		get_viewport().get_texture().get_image().save_png("%s/a_%02d.png" % [_film, _shots])
+		_shots += 1
+	elif _held > 39 and game.scene and _held % 6 == 0:
+		game.hud.skip = true

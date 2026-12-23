@@ -496,7 +496,7 @@ func _draw_title(w: float) -> void:
 	if _title.is_empty() or _dark > 0.0:
 		return
 	var t: float = _title[2]
-	var a := smoothstep(3.4, 3.0, t)
+	var a := smoothstep(3.4, 3.0, t) if not game.scene else smoothstep(2.9, 2.55, t)
 	var big := 1.0 + 0.8 * (1.0 - _slap(t, 0.28)) + t * 0.012
 	var px := 84
 	while MARKER.get_string_size(_title[0], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > 760.0:

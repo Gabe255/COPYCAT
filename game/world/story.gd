@@ -7,12 +7,12 @@ const JOBS := [
 	["Wrong Face, Wrong Place", "somebody else's roof, somebody else's party", "kai", Vector3.INF, 0],
 	["Rent", "five hundred dollars before sunrise", "dre", Vector3.INF, 0],
 	["Borrowed Time", "Jade wants a car. Not just any car.", "jade", Vector3(19.4, 0.2, 13.2), 900],
-	["Night Shift", "three guards, one van, no questions", "dre", Vector3(12.4, 0.2, 13.0), 1200],
-	["Seeing Double", "the Lantern House, by invitation only", "dre", Vector3(12.4, 0.2, 13.0), 500],
-	["Come As Yourself", "a card with a mirror on it, and no name", "kai", Vector3(13.4, 0.2, 20.6), 0],
-	["Welcome to Miami", "eleven hundred miles from Detective Cruz", "kai", Vector3(13.4, 0.2, 20.6), 0],
-	["Keys, Please", "nobody looks at the man in the red jacket", "dre", Vector3(30.0, 0.15, 26.8), 900, "miami"],
-	["The Man in White", "sixty metres of boat, and one locked door", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami"]]
+	["Night Shift", "three guards, one van, no questions", "dre", Vector3(12.4, 0.2, 13.0), 1200, "westbrook", [Vector3(-6.0, 1.9, 84.0), Vector3(2.0, 4.0, 112.0), Vector3(0.25, 0.05, 0.4)]],
+	["Seeing Double", "the Lantern House, by invitation only", "dre", Vector3(12.4, 0.2, 13.0), 500, "westbrook", [Vector3(88.0, 1.7, 12.0), Vector3(110.0, 5.0, -2.0), Vector3(0.5, 0.08, -0.1)]],
+	["Come As Yourself", "a card with a mirror on it, and no name", "kai", Vector3(13.4, 0.2, 20.6), 0, "westbrook", [Vector3(-6.5, 2.4, 92.0), Vector3(0.0, 9.0, 112.0), Vector3(0.3, 0.3, 0.2)]],
+	["Welcome to Miami", "eleven hundred miles from Detective Cruz", "kai", Vector3(13.4, 0.2, 20.6), 0, "westbrook", [Vector3(-66.0, 1.9, 7.0), Vector3(-88.0, 7.0, -4.0), Vector3(-0.2, 0.3, -0.2)]],
+	["Keys, Please", "nobody looks at the man in the red jacket", "dre", Vector3(26.2, 0.15, 24.2), 900, "miami", [Vector3(57.6, 1.4, 24.0), Vector3(47.0, 4.2, 15.6), Vector3(-0.1, 0.12, -0.5)]],
+	["The Man in White", "sixty metres of boat, and one locked door", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami", [Vector3(-66.0, 3.6, 25.0), Vector3(-90.0, 5.0, -2.0), Vector3(-0.5, 0.05, -0.6)]]]
 const ROOF := Vector3(17.0, 17.4, -13.2)
 const KERB := Vector3(22.6, 0.1, 6.2)        # in front of Dre's
 const PACO := "people/suit_7"
@@ -22,6 +22,8 @@ const FIRE := Vector3(99.0, 0.1, -48.5)
 const VIEWS := [[Vector3(-27.4, 0.15, 27.6), Vector3(-30.0, 1.6, 32.5), Vector3(-25.6, 1.7, 23.6), "Banyan Park", "bird"], [Vector3(53.0, 0.15, 19.6), Vector3(47.0, 3.4, 16.6), Vector3(56.6, 1.5, 22.6), "The Flamingo", "everything"],
 	[Vector3(97.4, 0.1, -25.2), Vector3(101.0, 2.6, -30.0), Vector3(94.6, 1.3, -21.4), "South end, no crimes", "smile"]]
 const TONES := {"kai": Color(0.16, 0.85, 0.78), "dre": Color(1.0, 0.55, 0.16), "jade": Color(1.0, 0.27, 0.30), "guest": Color(0.85, 0.88, 0.95)}
+
+signal _never
 
 var game: Game
 var step := 99                    # 99: nothing to tell, the city is his
@@ -81,6 +83,9 @@ func _run() -> void:
 		on = true
 		fell = false
 		game.hud.title(job[0], job[1], Hud.CREW[job[2]][1])
+		if job.size() > 6:
+			shot(job[6][0], job[6][1], job[6][2], 54.0)
+			await _wait(2.6)
 		var done: bool = await call("_job%d" % step)
 		on = false
 		_where = Callable()
@@ -122,13 +127,13 @@ func _offer(job: Array) -> void:
 		game.hud.goal = "%s is waiting in %s. Take the airport cab" % [who, City.ALL[town].name]
 		game.hud.tone_of_mark = TONES[job[2]]
 		game.hud.mark = City.at("airport")
-		await get_tree().physics_frame
+		await _tick()
 	while game.player.car or game.heat > 0 or game.out_of_play() or game.player.global_position.distance_to(at) > 2.6 or game.side.busy():
 		if not game.side.busy():
 			game.hud.goal = "%s has a job, whenever you're ready" % who
 			game.hud.tone_of_mark = TONES[job[2]]
 			game.hud.mark = at
-		await get_tree().physics_frame
+		await _tick()
 	game.hud.mark = Vector3.INF
 	game.hud.goal = ""
 
@@ -164,7 +169,7 @@ func _job1() -> bool:
 	goal("", func() -> Vector3: return Game.DROP if game.player.thief.bag else _loot_near())
 	while game.money < 500:
 		game.hud.goal = "Steal something nice, cash it in at Dre's  $%d / $500" % game.money
-		await get_tree().physics_frame
+		await _tick()
 	await until(func() -> bool: return not game.out_of_play())
 	face(dre, -0.5)
 	await scene(["rounds"])
@@ -176,9 +181,11 @@ func _job1() -> bool:
 
 
 func _job2() -> bool:
+	var car := _car("sports", Vector3(-69.0, 0.0, 4.0), 0.0)
+	shot(Vector3(-64.2, 0.7, 7.6), Vector3(-68.8, 0.9, 4.2), Vector3(-0.25, 0.10, 0.10), 46.0)
+	await _wait(2.6)
 	face(jade, 0.5)
 	await scene(["jade", "vesper"])
-	var car := _car("sports", Vector3(-69.0, 0.0, 4.0), 0.0)
 	goal("Take the Vesper by the cinema", func() -> Vector3: return car.global_position, TONES.jade)
 	if not await until(func() -> bool: return game.player.car == car or car.fit <= 0.0):
 		return false
@@ -363,7 +370,7 @@ func _job6() -> bool:
 		goal("Lex wants pictures  %d / 3" % i, func() -> Vector3: return v[0], TONES.kai)
 		await until(func() -> bool: return _near(v[0], 6.0) and game.heat == 0 and (not p.car or absf(p.car.speed()) < 3.0))
 		await _picture(v, [[Avatar.TALK, Avatar.CUP], [Avatar.HANDS, Avatar.HANDS], [Avatar.STAND, Avatar.TALK]][i])
-	var seat := func(q: float) -> Vector3: return FIRE + Vector3(cos(q), 0, -sin(q)) * 2.25 + Vector3(0, 0.05, 0)
+	var seat := func(q: float) -> Vector3: return FIRE + Vector3(cos(q), 0, -sin(q)) * 2.3
 	var turn := func(q: float) -> float: return atan2(-cos(q), sin(q))
 	_stand([seat.call(0.5), seat.call(2.1), seat.call(3.7)], [turn.call(0.5), turn.call(2.1), turn.call(3.7)], [Avatar.SIT, Avatar.SIT, Avatar.SIT])
 	goal("Dre lit a fire on the beach", func() -> Vector3: return FIRE, TONES.dre)
@@ -443,7 +450,7 @@ func _job7() -> bool:
 				game.accuse(PACO, car.global_position, 2 + i / 2)
 				say(["asked"])
 			goal("Lose them, then the motel" if game.heat > 0 else "Park it at the motel  0:%02d" % ceili(left) if left > 0.0 else "Park it at the motel", func() -> Vector3: return kerb if p.car == car else car.global_position, TONES.dre)
-			await get_tree().physics_frame
+			await _tick()
 		p.get_out()
 		game.traffic.remove(car)
 		Sound.play("cash")
@@ -573,7 +580,7 @@ func _roll_up(c: Car, words: String) -> bool:
 		u += get_physics_process_delta_time() / 4.6
 		var k := 1.0 - (1.0 - u) * (1.0 - u)
 		c.global_position = Vector3(lerpf(58.0, 56.2, smoothstep(0.62, 1.0, k)), 0.0, lerpf(-44.0, 16.6, minf(k, 1.0)))
-		await get_tree().physics_frame
+		await _tick()
 	c.process_mode = Node.PROCESS_MODE_INHERIT
 	c.reset_physics_interpolation()
 	Sound.play("door", -8.0)
@@ -596,6 +603,9 @@ func _place(at: Vector3, turn: float, act: int) -> void:
 	p.velocity = Vector3.ZERO
 	p.body.rotation.y = turn
 	p.pose = act
+	p.body.act = act
+	p.body.velocity = Vector3.ZERO
+	p.body._process(1.0)
 	p.reset_physics_interpolation()
 
 
@@ -640,7 +650,7 @@ func until(what: Callable) -> bool:
 	while not what.call():
 		if fell and step > 1:
 			return false
-		await get_tree().physics_frame
+		await _tick()
 	return true
 
 
@@ -658,15 +668,18 @@ func say(ids: Array) -> void:
 
 
 func hush() -> void:
-	await get_tree().process_frame
+	await _tick()
 	while not game.hud.quiet():
 		if game.hud.skip:
 			game.hud.hush()
-		await get_tree().process_frame
+		await _tick()
 
 
 ## Cut to a camera of its own: where it is, what it looks at, how it drifts each second.
 func shot(from: Vector3, at: Vector3, drift := Vector3.ZERO, fov := 38.0) -> void:
+	if not game.scene:                                            # whatever was in his ear can wait
+		game.hud.hush()
+		game.hud._queue.clear()
 	game.scene = true
 	_from = from
 	_to = at
@@ -697,7 +710,7 @@ func face(q: Node3D, side: float) -> void:
 			far = room
 			best = s
 	shot(eyes + (ahead * minf(far - 0.1, 1.75)).rotated(Vector3.UP, best) + Vector3(0, -0.06, 0), eyes + Vector3(0, -0.10, 0), (ahead * -0.05).rotated(Vector3.UP, best + 1.2))
-	_light(ahead * 0.9 + (_from - eyes).normalized() * 0.5 + Vector3(0, 0.45, 0), 0.34 if q is Person and q.face_name == "???" else 0.80)
+	_light(ahead * 0.9 + (_from - eyes).normalized() * 0.5 + Vector3(0, 0.45, 0), 0.34 if q is Person and q.face_name in ["???", "Vincent Cross"] else 0.80)
 
 
 func _light(to: Vector3, much: float) -> void:
@@ -719,6 +732,7 @@ func _stand(at: Array, facing: Array, acts: Array) -> void:
 		q.facing = facing[i]
 		q.body.act = acts[i]
 		q._habit = acts[i]
+		q.body._process(1.0)                                      # already doing it when the camera gets there
 		q.reset_physics_interpolation()
 
 
@@ -823,6 +837,15 @@ func _loot_near() -> Vector3:
 
 func _wait(secs: float) -> void:
 	await get_tree().create_timer(secs, false).timeout
+	if not is_inside_tree():
+		await _never
+
+
+## Next frame. If the city has been swapped out in the meantime this never comes back, and the telling stops there.
+func _tick() -> void:
+	await get_tree().physics_frame
+	if not is_inside_tree():
+		await _never
 
 
 func _process(dt: float) -> void:

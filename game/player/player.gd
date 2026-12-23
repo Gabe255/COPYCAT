@@ -366,7 +366,8 @@ func _physics_process(dt: float) -> void:
 	_fall = minf(_fall, velocity.y) if not is_on_floor() else 0.0
 	var was := is_on_floor()
 	_step_up(flat, dt)
-	move_and_slide()
+	if body.act != Avatar.SIT:                 # a seat would push him off itself
+		move_and_slide()
 	body.position.y = lerpf(body.position.y, 0.0, 1.0 - exp(-14.0 * dt))
 	if is_on_floor() and not was and _fall < -3.0:
 		body.land(-_fall / 14.0)

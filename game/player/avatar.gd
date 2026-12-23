@@ -265,7 +265,7 @@ func pose(amp: float) -> void:
 	if act == COWER:
 		sink -= 0.34 * d
 	elif act == SIT:
-		sink -= 0.43 * d
+		sink -= 0.45 * d
 	sink -= 0.36 * rise_up * (1.0 - lie)
 	var hip := 0.93 + sink
 	var yaw := -deg_to_rad(_mix(HIP_YAW)) * cos(wave) * go * amp + (0.16 if act == GROOVE else 0.08) * groove
