@@ -139,6 +139,36 @@ func running() -> void:
 	ok("thumb up: he stops", pad.stick == Vector2.ZERO and not p._run_on)
 	await wait(0.4)
 	ok("and stays stopped", Vector2(p.velocity.x, p.velocity.z).length() < 0.2)
+	# the other way round: looking first, then walking
+	finger(2, Vector2(900, 300))
+	await slide(2, Vector2(900, 300), Vector2(940, 300), 3)
+	finger(1, home)
+	await slide(1, home, home + Vector2(0, -170), 4)
+	var yaw := p._yaw_to
+	await slide(2, Vector2(940, 300), Vector2(1040, 300), 6)
+	await wait(0.2)
+	ok("camera finger first, then the stick: both work", pad.stick.length() > 0.9 and p._run_on and absf(p._yaw_to - yaw) > 0.05)
+	finger(2, Vector2(1040, 300), false)
+	await push(0.4)
+	ok("lifting the camera finger leaves the stick alone (%d)" % lost, lost == 0)
+	finger(1, home, false)
+	await wait(0.4)
+	# onto a controller and back
+	var b := InputEventJoypadButton.new()
+	b.button_index = JOY_BUTTON_DPAD_UP
+	b.pressed = true
+	Input.parse_input_event(b)
+	await wait(0.1)
+	ok("a controller puts the touch buttons away", not pad.active and pad.pad)
+	b = b.duplicate()
+	b.pressed = false
+	Input.parse_input_event(b)
+	await wait(0.1)
+	finger(1, home)
+	await slide(1, home, home + Vector2(0, -170), 4)
+	ok("and a finger brings them back, already steering", pad.active and not pad.pad and pad.stick.length() > 0.9)
+	finger(1, home, false)
+	await wait(0.4)
 	# a finger that opened a menu never becomes the stick
 	finger(4, Hud.PAUSE)
 	await get_tree().process_frame
@@ -561,6 +591,7 @@ func held_up() -> void:
 	# the worst case: something took the controls and never gave them back
 	place(at)
 	var lost_was: int = pad.diagnostic_events.get("stuck_state", 0)
+	ok("none of that was mistaken for being stuck", lost_was == 0)
 	game.doors.moving = true
 	game.doors._veil(1.0)
 	await loose("a door that never opened", 20.0)
@@ -592,6 +623,9 @@ func checkpoint() -> void:
 	await _again()
 	ok("back at the save: $%d, job %d" % [game.money, game.story.step], game.money == 640 and game.story.step == 3 and not game.title and not get_tree().paused)
 	ok("and the file is as it was", FileAccess.get_file_as_string(Save.AT) == kept)
+	await wait(0.5)
+	ok("the job is offered once, and has not started", not game.story.on and game.uses.filter(func(u: Dictionary) -> bool: return u.verb == "START").size() == 1)
+	ok("saving that works is not counted as failing", pad.diagnostic_events.get("save_failed", 0) == 0)
 	await loose("after going back")
 	FileAccess.open(Save.AT, FileAccess.WRITE).store_string("{ broken")
 	await _again()
