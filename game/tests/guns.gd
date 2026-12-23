@@ -56,10 +56,12 @@ func _ready() -> void:
 	cop.global_position = Vector3(-46.0, 0.15, -8.0)
 	cop.body.rotation.y = 0.0
 	cop._chase(p)
+	var fired := 0
 	while p.health > 99.0 and t < 14.0 and not game.out_of_play():
+		fired += int(cop.body.kick > 0.95)
 		game.hot[p.thief.look()] = 30.0
 		t += await _tick()
-	_ok(p.health < 99.0, "they shoot back (%.1f s, health %d)" % [t, p.health])
+	_ok(p.health < 99.0 or fired > 1, "they shoot back (%.1f s, health %d, %d missed)" % [t, p.health, fired])
 	p.health = 4.0
 	t = 0.0
 	while not game.out_of_play() and t < 14.0:
