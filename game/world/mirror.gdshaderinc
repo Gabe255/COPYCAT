@@ -40,12 +40,12 @@ vec3 mirror(vec3 at, vec3 ray, mat4 proj, mat4 inv, mat4 inv_view, vec2 pixel, f
 				uv = cm.xy / cm.w * 0.5 + 0.5;
 				if (-qm.z > depth_at(uv, inv)) { b = m; } else { a = m; }
 			}
-			vec2 e = smoothstep(vec2(0.0), vec2(0.10), uv) * smoothstep(vec2(1.0), vec2(0.90), uv);
+			vec2 e = smoothstep(vec2(0.0), vec2(0.10), uv) * smoothstep(vec2(0.0), vec2(0.10), 1.0 - uv);
 			vec3 hit = vec3(0.0);
 			for (int k = -1; k <= 1; k++) {                  // wet ground smears a reflection up and down
-				hit += min(textureLod(seen, uv + vec2(0.0, float(k) * smear), 0.0).rgb, vec3(2.0));
+				hit += (k == 0 ? 0.5 : 0.25) * min(textureLod(seen, uv + vec2(0.0, float(k) * smear), 0.0).rgb, vec3(2.0));
 			}
-			return mix(sky, hit / 3.0, e.x * e.y);
+			return mix(sky, hit, e.x * e.y);
 		}
 		last = t;
 		t *= 1.42;

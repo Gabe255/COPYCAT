@@ -27,26 +27,52 @@ func _ready() -> void:
 	add_child(_blob)
 
 
-## The soft shadow under someone's feet.
-static func blob() -> MeshInstance3D:
+# Share one small texture and quad per footprint. Distances below are in metres.
+static var _footprint: QuadMesh
+static var _underbody: QuadMesh
+
+
+static func blob(vehicle := false) -> MeshInstance3D:
 	var b := MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(1.15, 1.15)
-	q.orientation = PlaneMesh.FACE_Y
-	var g := GradientTexture2D.new()
-	g.fill = GradientTexture2D.FILL_RADIAL
-	g.fill_from = Vector2(0.5, 0.5)
-	g.fill_to = Vector2(0.5, 0.0)
-	g.gradient = Gradient.new()
-	g.gradient.set_color(0, Color(0, 0, 0, 0.62))
-	g.gradient.set_color(1, Color(0, 0, 0, 0))
+	if vehicle:
+		if not _underbody:
+			_underbody = _contact_mesh(Vector2(5.4, 3.0), true)
+		b.mesh = _underbody
+	else:
+		if not _footprint:
+			_footprint = _contact_mesh(Vector2(1.15, 1.15), false)
+		b.mesh = _footprint
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return b
+
+
+static func _contact_mesh(size: Vector2, vehicle: bool) -> QuadMesh:
+	var image := Image.create(96, 64, false, Image.FORMAT_RGBA8)
+	for y in image.get_height():
+		for x in image.get_width():
+			var uv := Vector2((x + 0.5) / image.get_width(), (y + 0.5) / image.get_height())
+			var p := (uv - Vector2.ONE * 0.5).abs() * size
+			var opacity: float
+			if vehicle:
+				var edge := (p - Vector2(1.54, 0.45)).max(Vector2.ZERO).length()
+				var wheel := (p - Vector2(1.32, 0.81)) * Vector2(0.76, 1.0)
+				opacity = 0.68 * (1.0 - smoothstep(0.06, 1.03, edge))
+				opacity += 0.38 * (1.0 - smoothstep(0.04, 0.31, wheel.length()))
+			else:
+				var radius := p.length()
+				opacity = 0.46 * (1.0 - smoothstep(0.02, 0.56, radius))
+				opacity += 0.33 * (1.0 - smoothstep(0.05, 0.24, radius))
+			image.set_pixel(x, y, Color(0.034, 0.022, 0.065, opacity))
+	image.generate_mipmaps()
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.albedo_texture = g
+	m.albedo_texture = ImageTexture.create_from_image(image)
+	var q := QuadMesh.new()
+	q.size = size
+	q.orientation = PlaneMesh.FACE_Y
 	q.material = m
-	b.mesh = q
-	return b
+	return q
 
 
 ## Direction and colour of the lamp light at a place, all lamps added up.

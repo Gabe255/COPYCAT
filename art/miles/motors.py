@@ -110,6 +110,14 @@ def cat():
     return [(lambda p: smin(f(p), tail(p), 1.0), (246, 188, 74), b, .55, 2600), (lambda p: ellipsoid(q(p), (2.7, -7.4, 35.2), (1.35, 1.1, 1.0)), (20, 200, 110, 150), b, .3, 160), (lambda p: np.maximum(np.abs(length(p[0], p[1] + 1.4) - 5.5) - .7, np.abs(p[2] - 28.4) - .9), (150, 40, 70), b, .4, 240)]
 
 
+def spoke(vertices):
+    """Taper towards the lip and sweep the face out from the recessed hub."""
+    tip = vertices[:, 0] > 0
+    vertices[:, 2] *= np.where(tip, .58, .92)
+    vertices[:, 1] += np.where(tip, .014, -.009)
+    vertices[:, 2] += np.where(tip, .020, 0)
+
+
 def simple(kind):
     """Big things made of straight pieces, for the wheel and the train: boxes and tubes, no sculpting."""
     V, F, C, N = [], [], [], []; n = [0]
@@ -122,10 +130,18 @@ def simple(kind):
         v = np.stack([np.outer(np.cos(a), P[:, 0]), np.tile(P[:, 1], (seg + 1, 1)), np.outer(np.sin(a), P[:, 0])], -1); nn = np.stack([np.outer(np.cos(a), T[:, 1]), np.tile(-T[:, 0], (seg + 1, 1)), np.outer(np.sin(a), T[:, 1])], -1); k = len(P)
         f = np.array([q for i in range(seg) for j in range(k - 1) for q in ((i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1), (i * k + j, (i + 1) * k + j + 1, i * k + j + 1))]); f = f[:, ::-1].reshape(-1); V.append(v.reshape(-1, 3)[f]); N.append(nn.reshape(-1, 3)[f]); F.append(np.arange(len(f)).reshape(-1, 3) + n[0]); C.append(np.tile(np.array((*c, 255)[:4], float), (len(f), 1))); n[0] += len(f)
     if kind == "tyre":                                           # face towards +y
-        turned([(.10, -.11), (.30, -.115), (.335, -.10), (.35, -.075), (.35, .075), (.335, .10), (.30, .115), (.255, .11), (.25, .10)], RUBBER); turned([(.256, .108), (.246, .112), (.236, .095), (.228, .02), (.0, .02)], (120, 122, 134)); turned([(.0, .10), (.045, .098), (.055, .085), (.06, .02)], CHROME, 14)
+        turned([(.10, -.11), (.30, -.115), (.335, -.10), (.35, -.075), (.35, .075), (.335, .10), (.30, .115), (.255, .11), (.25, .10)], RUBBER)
+        turned([(.256, .108), (.246, .112), (.236, .095), (.228, .02), (.0, .02)], (52, 56, 73))
+        C[-1][V[-1][:, 1] > .10, :3] = (224, 226, 239)
+        turned([(.0, .10), (.045, .098), (.055, .085), (.06, .02)], CHROME, 14)
         for i in range(5):
             a = i * 2 * np.pi / 5
-            for w in (-.14, .14): m = trimesh.creation.box((.205, .028, .034)); m.apply_translation((.14, .078, 0)); m.apply_transform(trimesh.transformations.rotation_matrix(a + w, (0, 1, 0))); add(m, CHROME)
+            for w in (-.20, .20):
+                m = trimesh.creation.box((.205, .028, .034))
+                spoke(m.vertices)
+                m.apply_translation((.14, .078, 0))
+                m.apply_transform(trimesh.transformations.rotation_matrix(a + w, (0, 1, 0)))
+                add(m, CHROME)
     if kind == "wheel_ring":                                     # turns about y
         R = 12.6
         for y in (-1.1, 1.1):
