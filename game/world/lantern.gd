@@ -13,6 +13,7 @@ var vivian: Person
 var cat: Dictionary
 var dark := 0.0                    # seconds the lights stay off
 var alarm := 0.0
+var extra: Array = []              # rooms a job adds somewhere else
 var loud := false                  # somebody raised a hand at him in here tonight
 var _staff: Array[Person] = []
 var _panels: Array[MeshInstance3D] = []
@@ -108,6 +109,9 @@ func _make_door() -> void:
 
 ## The name of the room this is, or nothing outside.
 func room(at: Vector3) -> String:
+	for r: Array in extra:
+		if r[0].has_point(Vector2(at.x, at.z)):
+			return r[1]
 	if absf(at.x - 130.0) > 23.0 or absf(at.z) > 19.0 or at.y > 6.0:
 		return ""
 	for r: Array in ROOMS:
@@ -118,10 +122,19 @@ func room(at: Vector3) -> String:
 
 func allowed(look: String, at: Vector3) -> bool:
 	var here := room(at)
-	for r: Array in ROOMS:
+	for r: Array in ROOMS + extra:
 		if r[1] == here and r[2]:
 			return ROLES.get(look, "guard" if "officer" in look else "") in r[2]
 	return true
+
+
+## A new night: the cat is back on its stand and nobody remembers anything.
+func reset() -> void:
+	cat.there = true
+	cat.node.visible = true
+	loud = false
+	alarm = 0.0
+	dark = 0.0
 
 
 func copied(q: Person) -> void:

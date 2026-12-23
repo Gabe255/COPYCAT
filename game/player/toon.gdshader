@@ -8,6 +8,7 @@ uniform vec3 lamp_dir = vec3(0.0, 1.0, 0.0);      // light borrowed from the nea
 uniform vec3 lamp_col = vec3(0.0);
 uniform float shift = 0.0;                        // 0 himself, 1 torn between two shapes
 uniform float want = 0.0;                         // worth stealing: a slow gold shimmer
+global uniform vec4 key;                          // a film light in close-ups: towards it, and how strong
 varying float band;
 varying vec3 at;
 #include "res://world/party.gdshaderinc"
@@ -26,6 +27,7 @@ void fragment() {
 	float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.5);
 	EMISSION = ALBEDO * 0.10 + vec3(0.30, 0.22, 0.52) * edge * 0.28;
 	EMISSION += ALBEDO * lamp_col * steps(dot(NORMAL, normalize((VIEW_MATRIX * vec4(lamp_dir, 0.0)).xyz)) * 0.5 + 0.5);
+	EMISSION += ALBEDO * vec3(1.0, 0.87, 0.74) * key.w * steps(dot(NORMAL, normalize((VIEW_MATRIX * vec4(key.xyz, 0.0)).xyz)) * 0.5 + 0.5);
 	EMISSION += ALBEDO * (party_light(at) * 0.9 + moving_light(at, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz) * 0.8);
 	EMISSION += vec3(1.0, 0.72, 0.25) * want * (0.10 + edge) * (0.55 + 0.45 * sin(TIME * 3.2));
 	vec3 torn = band > 0.5 ? vec3(0.55, 0.16, 1.0) : vec3(0.10, 0.85, 1.0);

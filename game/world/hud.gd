@@ -36,6 +36,9 @@ var goal := ""                    # what he is meant to be doing, and where
 var mark := Vector3.INF
 var tone_of_mark := VIOLET
 var _title: Array = []
+var skip := false                  # he has heard enough of this line
+var _flash := 0.0
+var _credits := -1.0
 var _voice := AudioStreamPlayer.new()
 var _line := RichTextLabel.new()
 var _papers := {}
@@ -60,7 +63,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for q in game.people:
 		_faces[q.look().get_file()] = load("res://assets/faces/%s.png" % q.look().get_file())
-	_faces["miles_body"] = load("res://assets/faces/miles_body.png")
+	for named: String in ["miles_body", "suit_0", "suit_1", "suit_2", "blazer_3"]:
+		_faces[named] = load("res://assets/faces/%s.png" % named)
 	_split.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_split.material = ShaderMaterial.new()
@@ -90,6 +94,7 @@ func _ready() -> void:
 	_line.add_theme_constant_override("line_separation", -5)
 	add_child(_line)
 	_voice.volume_db = 2.0
+	_voice.bus = "Voice"
 	add_child(_voice)
 	for id: String in Lines.ALL:
 		var at := "res://assets/voice/%s_%s.ogg" % [Lines.ALL[id][0], id]
@@ -110,6 +115,32 @@ func talk(id: String, story := false) -> void:
 	if not story:
 		_queue = _queue.filter(func(q: Array) -> bool: return q[1])
 	_queue.append([id, story])
+
+
+func _input(e: InputEvent) -> void:
+	if game.scene and (e is InputEventScreenTouch and e.pressed or e.is_action_pressed("act") or e.is_action_pressed("jump") or e.is_action_pressed("fire")):
+		skip = true
+
+
+func hush() -> void:
+	skip = false
+	_talk_for = 0.0
+	_voice.stop()
+
+
+## White, then the picture again.
+func flash(much: float) -> void:
+	_flash = much
+
+
+## The names at the end.
+func roll() -> void:
+	_credits = 0.0
+	skip = false
+	while _credits < 19.0 and not (skip and _credits > 1.0):
+		await get_tree().process_frame
+	_credits = -1.0
+	skip = false
 
 
 func quiet() -> bool:
@@ -163,6 +194,9 @@ func busted(lost: int, word: String) -> void:
 func _process(dt: float) -> void:
 	dt /= Engine.time_scale                      # the screen keeps its own time
 	_clock += dt
+	_flash = move_toward(_flash, 0.0, dt * 1.4)
+	if _credits >= 0.0:
+		_credits += dt
 	_slow = maxf(_slow - dt, 0.0)
 	Engine.time_scale = 0.35 if _slow > 0.0 else 1.0
 	_talk_for = maxf(_talk_for - dt, 0.0)
@@ -189,8 +223,8 @@ func _process(dt: float) -> void:
 	var touch := game.player.touch
 	touch.labels.act = t.target.get("verb", "")
 	touch.whose = _faces[t.touching.look().get_file()] if t.touching else null
-	touch.visible = game.film <= 0.0
-	_map.visible = game.film <= 0.0
+	touch.visible = game.film <= 0.0 and not game.title and not game.scene
+	_map.visible = touch.visible
 	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on, "aim": game.player.gun.aiming}
 	touch.driving = game.player.car != null
 	touch.spots = {"swap": [_plate_at(), 40.0], "pause": [PAUSE, 24.0]}
@@ -213,6 +247,12 @@ func _plate_at() -> Vector2:
 func _text(at: Vector2, line: String, px: int, tone := Color.WHITE, align := HORIZONTAL_ALIGNMENT_LEFT, wide := -1.0, font: Font = HAND) -> void:
 	draw_string_outline(font, at, line, align, wide, px, 7, Color(0.04, 0.02, 0.07, 0.8 * tone.a))
 	draw_string(font, at, line, align, wide, px, tone)
+
+
+func _text_on(on: CanvasItem, at: Vector2, line: String, px: int, tone := Color.WHITE, font: Font = HAND, wide := -1.0) -> void:
+	var align := HORIZONTAL_ALIGNMENT_CENTER if wide > 0.0 else HORIZONTAL_ALIGNMENT_LEFT
+	on.draw_string_outline(font, at, line, align, wide, px, 7, Color(0.04, 0.02, 0.07, 0.8 * tone.a))
+	on.draw_string(font, at, line, align, wide, px, tone)
 
 
 ## Comes in too big or too far and settles, like something slapped on a wall.
@@ -244,6 +284,19 @@ func _wide(line: String, px: int, font: Font = HAND) -> float:
 func _draw() -> void:
 	var t := game.player.thief
 	var w := size.x
+	if game.title:
+		_line.visible = false
+		return
+	if game.scene:                                                       # like a film: nothing on the glass but the words
+		draw_rect(Rect2(0, 0, w, 64), Color.BLACK)
+		draw_rect(Rect2(0, size.y - 64, w, 65), Color.BLACK)
+		if _credits >= 0.0:
+			_draw_credits(w)
+		_draw_title(w)
+		_draw_talk(w)
+		if _flash > 0.0:
+			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
+		return
 	if game.film > 0.0:
 		_draw_opening(w, 4.8 - game.film)
 		return
@@ -315,6 +368,8 @@ func _draw() -> void:
 	_draw_card(w)
 	_draw_title(w)
 	_draw_talk(w)
+	if _flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
 	if _dark > 0.0:
 		var k := smoothstep(0.0, 0.7, _dark) * smoothstep(3.4, 2.7, _dark)
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.01, 0.05, k))
@@ -350,6 +405,16 @@ func _draw_talk(w: float) -> void:
 	for i in 16:                                                         # the voice on the line
 		var loud := absf(sin(_clock * (9.0 + i * 1.7) + i * 2.1)) * (14.0 if talking else 2.5) * (0.4 + 0.6 * sin((i + 0.5) / 16.0 * PI))
 		draw_line(at + Vector2(476 + i * 6, 14 - loud * 0.5), at + Vector2(476 + i * 6, 16 + loud * 0.5), tone.lightened(0.4), 3.0)
+
+
+func _draw_credits(w: float) -> void:
+	var y := size.y - 60.0 - _credits * 52.0
+	draw_rect(Rect2(0, 64, w, size.y - 128), Color(0.02, 0.01, 0.05, 0.55 * smoothstep(0.0, 1.0, _credits)))
+	for l: Array in [["COPYCAT", 76, MARKER], ["Act One", 40, HAND], ["", 40, HAND], ["Miles, the shifter", 34, HAND], ["Kai, in his ear", 34, HAND], ["Jade, the driver", 34, HAND], ["Dre, the mechanic", 34, HAND], ["Lex, the rookie", 34, HAND], ["Detective Elena Cruz", 34, HAND],
+			["Vivian Lark, twice", 34, HAND], ["and a man nobody saw", 34, HAND], ["", 30, HAND], ["Made in Godot", 30, HAND], ["Voices by Kokoro and Chatterbox, both free", 30, HAND], ["No real people were copied", 30, HAND], ["", 30, HAND], ["Everybody has a face.", 40, MARKER], ["Only one is yours.", 40, MARKER]]:
+		y += l[1] * 1.3
+		if l[0] and y > 90.0 and y < size.y - 70.0:
+			_text(Vector2(0, y), l[0], l[1], Color(1, 1, 1, smoothstep(90.0, 150.0, y) * smoothstep(size.y - 70.0, size.y - 130.0, y)), HORIZONTAL_ALIGNMENT_CENTER, w, l[2])
 
 
 func _draw_title(w: float) -> void:

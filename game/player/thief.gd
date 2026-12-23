@@ -39,7 +39,7 @@ func _physics_process(dt: float) -> void:
 	var busy := game.out_of_play()
 	var was := hold
 	if not busy and not target.is_empty() and Input.is_action_pressed("act"):
-		hold += dt / target.secs
+		hold += dt / target.secs * (1.6 if game.own.has("hands") else 1.0)
 		_reach -= dt
 		if _reach <= 0.0:
 			_reach = 0.62
@@ -66,7 +66,8 @@ func _physics_process(dt: float) -> void:
 			become(i)
 	# holding someone else's shape takes it out of him
 	if now > 0:
-		stamina = maxf(stamina - WEAR * dt, 0.0)
+		if not game.scene:
+			stamina = maxf(stamina - WEAR * (0.55 if game.own.has("long") else 1.0) * dt, 0.0)
 		if stamina <= 0.0 and _to < 0:
 			game.talk("spent")
 			become(0, true)
@@ -92,7 +93,9 @@ func _find() -> void:
 		target = {"kind": "drop", "verb": "CASH IN", "name": "at Dre's", "worth": worth(), "node": game.drop, "secs": 0.7}
 	if player.car:
 		if absf(player.car.speed()) < 5.0:
-			target = {"kind": "out", "verb": "GET OUT", "name": Car.KINDS[player.car.kind].name, "worth": 0, "node": player.car, "secs": 0.12}
+			target = game.side.offer(player.car)
+			if target.is_empty():
+				target = {"kind": "out", "verb": "GET OUT", "name": Car.KINDS[player.car.kind].name, "worth": 0, "node": player.car, "secs": 0.12}
 		if target.get("node") != before:
 			hold = 0.0
 		return

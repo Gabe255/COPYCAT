@@ -1,0 +1,119 @@
+extends Node3D
+## Pictures of the title, the menus and the story's own camera shots. OUT = folder, ONLY=title,menus,scenes,roof
+
+
+func _ready() -> void:
+	seed(4)
+	var only := OS.get_environment("ONLY")
+	Game.intro = only == "title"
+	Game.alive = false
+	var game: Game = load("res://world/game.tscn").instantiate()
+	add_child(game)
+	var p := game.player
+	p.touch.active = OS.get_environment("TOUCH") == "1"
+	await _wait(1.2)
+	match only:
+		"title":
+			await _shot("title")
+			game.menu.open("settings", "title")
+			await _wait(0.5)
+			await _shot("title2")
+		"menus":
+			game.money = 1240
+			game.side.open()
+			p.gun.give("pistol", 30)
+			p.global_position = Vector3(23, 0.2, 13)
+			p.face(-1.2)
+			game.talk("jade")
+			await _wait(1.4)
+			await _shot("m_talk")
+			for n: String in ["pause", "shop", "settings", "map"]:
+				game.menu.open(n)
+				await _wait(0.6)
+				await _shot("m_" + n)
+		"crew":
+			for q: Person in [game.story.jade, game.story.dre, game.story.kai]:
+				game.story.face(q, 0.5)
+				await _wait(0.4)
+				await _shot("c_" + q.face_name)
+			game.story.shot(Vector3(12.0, 2.6, 23.5), Vector3(22.5, 1.0, 14.5), Vector3.ZERO, 60.0)
+			await _wait(0.4)
+			await _shot("c_all")
+		"scenes":
+			game.story.step = 2
+			game.story.face(game.story.jade, 0.5)
+			game.story.say(["jade"])
+			await _wait(1.8)
+			await _shot("s_jade")
+			game.hud.hush()
+			game.hud._queue.clear()
+			game.story.face(game.story.dre, -0.4)
+			game.story.say(["dock"])
+			await _wait(1.8)
+			await _shot("s_dre")
+			game.hud.hush()
+			game.hud._queue.clear()
+			game.story.cut()
+			p.global_position = Vector3(22.0, 17.5, -20.6)
+			var guest: Person = game.story._stranger(Vector3(23.6, 17.4, -21.4))
+			await _wait(0.3)
+			game.story._meet(guest, ["accident", "who"])
+			await _wait(1.6)
+			await _shot("s_guest1")
+			while game.hud._who != "miles":
+				await get_tree().process_frame
+			await _wait(0.8)
+			await _shot("s_guest2")
+			game.story.cut()
+			game.hud.title("Seeing Double", "the Lantern House, by invitation only", Hud.CREW.dre[1])
+			await _wait(0.8)
+			await _shot("s_title")
+		"roof":
+			game.story.begin(5)
+			game.story.fell = false
+			p.global_position = Story.JOBS[5][3]
+			await _wait(0.6)
+			await _shot("r_card")
+			while game.scene:
+				game.hud.skip = true
+				await get_tree().process_frame
+			p.global_position = Vector3(0, 0.4, 101)
+			await _wait(1.5)
+			await _shot("r_wheel")
+			while game.scene:
+				game.hud.skip = true
+				await get_tree().process_frame
+			await _wait(0.9)
+			await _shot("r_chase")
+			var ride: Car = game.traffic.cars.filter(func(c: Car) -> bool: return c.tag == "job")[0]
+			p.get_in(ride)
+			await _wait(0.4)
+			game._calm()
+			await _wait(0.4)
+			p.get_out()
+			p.global_position = Vector3(17, 17.6, -14)
+			for n: String in ["knew", "how", "good_week", "photo"]:
+				while Lines.ALL[n][0] != game.hud._who or not game.scene:
+					await get_tree().process_frame
+				await _wait(0.7)
+				await _shot("r_" + n)
+				game.hud.skip = true
+			await _wait(2.6)
+			await _shot("r_photo2")
+	get_tree().quit()
+
+
+func _wait(secs: float) -> void:
+	var t := 0.0
+	get_viewport().disable_3d = true                               # only the frames that get kept are worth drawing
+	while t < secs:
+		await get_tree().process_frame
+		t += get_process_delta_time() / Engine.time_scale
+	get_viewport().disable_3d = false
+	await get_tree().process_frame
+
+
+func _shot(named: String) -> void:
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(OS.get_environment("OUT") + "/a_%s.png" % named)
+	print("shot ", named)

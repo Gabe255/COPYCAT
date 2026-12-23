@@ -17,6 +17,7 @@ var mode := PARKED
 var fit := 100.0                   # 0 and it is not going anywhere again
 var hot := 0.0                     # reported stolen: police know this car whoever is in it
 var tag := ""                      # the one a job is about
+var fine := Callable()             # true when he is allowed to take it
 var driver := ""                   # who gets out and shouts when he takes it
 var siren := false
 var gas := 0.0

@@ -1,0 +1,306 @@
+class_name Menu extends Control
+## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
+
+const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "sure": "kai_4"}
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "sure": "Start over?"}
+const STOCK := [["rounds", "Pistol rounds x24", 40, "Rubber. They bounce. Please don't test that indoors."], ["shells", "Pump shells x10", 60, "For the loud one."], ["shotgun", "The Pump", 900, "Knocks people into next Tuesday. They come back Wednesday."],
+	["zapper", "The Zapper", 650, "Quiet. One shot, then it sulks for two seconds."], ["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
+	["soles", "Soft Soles", 400, "Sneak right behind them. I tested it on Kai."], ["long", "Long Shift", 800, "Hold somebody's face nearly twice as long."]]
+
+var game: Game
+var page := ""
+var rows: Array[Dictionary] = []   # {text, side, act, step, off, note}
+var at := 0
+var _came := ""                    # the page behind this one
+var _t := 0.0
+var _boxes: Array[Rect2] = []
+var _art := {}
+var _ready_at := 0
+
+
+func _ready() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for k: String in HERO:
+		if HERO[k]:
+			_art[k] = load("res://assets/ui/%s.png" % HERO[k])
+
+
+func open(to: String, back := "") -> void:
+	page = to
+	_came = back
+	at = 0
+	_t = 0.0
+	_ready_at = Time.get_ticks_msec() + 120
+	_list()
+	if to != "title" and not game.title:
+		get_tree().paused = true
+		game.player.touch.drop()
+	if to == "shop":
+		game.talk("shop", true)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	Sound.play("tick", -12.0)
+
+
+func close() -> void:
+	page = ""
+	await get_tree().create_timer(0.09, true, false, true).timeout                  # the press that closed it is not also a jump
+	get_tree().paused = false
+
+
+func _back() -> void:
+	if _came:
+		open(_came)
+	elif page != "title":
+		close()
+
+
+func _row(text: String, act := Callable(), side := "", step := Callable(), note := "", off := false) -> void:
+	rows.append({"text": text, "side": side, "act": act, "step": step, "off": off, "note": note})
+
+
+func _list() -> void:
+	rows.clear()
+	match page:
+		"title":
+			if Save.exists():
+				_row("Continue", func() -> void: _play(false))
+				_row("New game", func() -> void: open("sure", "title"))
+			else:
+				_row("Play", func() -> void: _play(true))
+			_row("Settings", func() -> void: open("settings", "title"))
+		"sure":
+			_row("No, go back", _back)
+			_row("Yes, a new night", func() -> void: _play(true), "", Callable(), "The old one is gone for good.")
+		"pause":
+			_row("Resume", close)
+			_row("Map", func() -> void: open("map", "pause"))
+			_row("Settings", func() -> void: open("settings", "pause"))
+			_row("Save and quit", _quit)
+		"settings":
+			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"]]:
+				var v: Variant = Save.prefs[s[0]]
+				_row(s[1], _turn.bind(s[0], 0), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
+			_row("Back", _back)
+		"shop":
+			for s: Array in STOCK:
+				var id: String = s[0]
+				var got: bool = game.own.has(id) or game.player.gun.spare.has(id)
+				if id == "shells" and not game.player.gun.spare.has("shotgun"):
+					continue
+				_row(s[1], _buy.bind(s), "Yours" if got else "$%d" % s[2], Callable(), s[3], got or game.money < s[2])
+			_row("That's all", close)
+
+
+func _play(fresh: bool) -> void:
+	page = ""
+	game.start(fresh)
+
+
+func _quit() -> void:
+	Save.store(game)
+	get_tree().paused = false
+	get_tree().reload_current_scene()
+
+
+func _turn(by: int, what: String, tapped := 0) -> void:
+	var v: Variant = Save.prefs[what]
+	if v is bool:
+		Save.prefs[what] = not v
+	else:
+		var low := 0.3 if what == "look" else 0.0
+		var high := 2.5 if what == "look" else 1.0
+		v = snappedf(v + 0.1 * (by if by else 1), 0.1)
+		Save.prefs[what] = (low if by == 0 else high) if v > high + 0.01 else maxf(v, low)
+	Save.store_prefs()
+	_list()
+
+
+func _buy(s: Array) -> void:
+	game.money -= s[2]
+	match s[0]:
+		"rounds":
+			game.player.gun.give("pistol", 24)
+		"shells":
+			game.player.gun.give("shotgun", 10)
+		"shotgun", "zapper":
+			game.player.gun.give(s[0], 10)
+		_:
+			game.own[s[0]] = true
+	Sound.play("cash", -8.0)
+	Save.store(game)
+	_list()
+
+
+func _pick() -> void:
+	if at < rows.size() and not rows[at].off and rows[at].act.is_valid():
+		Sound.play("tick", -10.0)
+		rows[at].act.call()
+	else:
+		Sound.play("empty", -12.0)
+
+
+func _input(e: InputEvent) -> void:
+	if page == "":
+		if game.title or game.out_of_play() or get_tree().paused:
+			return
+		if e.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			open("pause")
+		elif e.is_action_pressed("map"):
+			get_viewport().set_input_as_handled()
+			open("map")
+		return
+	if Time.get_ticks_msec() < _ready_at:
+		return
+	var tap := Vector2.INF
+	if e is InputEventScreenTouch and e.pressed:
+		tap = e.position
+	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		tap = e.position
+	elif e is InputEventMouseMotion:
+		for i in _boxes.size():
+			if _boxes[i].has_point(e.position):
+				at = i
+		return
+	if page == "map":
+		if tap != Vector2.INF or e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept") or e.is_action_pressed("map") or e.is_action_pressed("pause"):
+			get_viewport().set_input_as_handled()
+			_back()
+		return
+	if tap != Vector2.INF:
+		get_viewport().set_input_as_handled()
+		for i in _boxes.size():
+			if _boxes[i].has_point(tap):
+				at = i
+				if rows[i].step.is_valid() and tap.x < _boxes[i].position.x + _boxes[i].size.x * 0.55 and Save.prefs.get(["look", "flip", "shake", "shine", "music", "voice", "sound"][i]) is float:
+					rows[i].step.call(-1)
+				else:
+					_pick()
+				return
+	elif e.is_action_pressed("ui_down", true) or e.is_action_pressed("ui_up", true):
+		get_viewport().set_input_as_handled()
+		at = posmod(at + (1 if e.is_action_pressed("ui_down", true) else -1), rows.size())
+		Sound.play("tick", -18.0, 1.3)
+	elif e.is_action_pressed("ui_left", true) or e.is_action_pressed("ui_right", true):
+		get_viewport().set_input_as_handled()
+		if rows[at].step.is_valid():
+			rows[at].step.call(1 if e.is_action_pressed("ui_right", true) else -1)
+	elif e.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_pick()
+	elif e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause"):
+		get_viewport().set_input_as_handled()
+		_back()
+
+
+func _process(dt: float) -> void:
+	_t += dt / maxf(Engine.time_scale, 0.01)
+	visible = page != ""
+	game.hud.visible = not visible
+	if visible:
+		queue_redraw()
+
+
+func _draw() -> void:
+	var h := game.hud
+	var w := size.x
+	var inn := smoothstep(0.0, 0.22, _t)
+	if page == "map":
+		_draw_map(w)
+		return
+	if page == "title" or game.title:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.01, 0.06, 0.28))
+		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w * 0.62, 0), Vector2(w * 0.34, size.y), Vector2(0, size.y)]), PackedColorArray([Color(0.05, 0.02, 0.09, 0.92), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.92)]))
+	else:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.86 * inn))
+	var tone: Color = {"shop": Color(0.88, 0.42, 0.08), "settings": Color(0.10, 0.62, 0.58), "sure": Color(0.80, 0.14, 0.17)}.get(page, Color(0.44, 0.20, 0.78))
+	var top := 96.0
+	if page == "title":
+		draw_set_transform(Vector2(70 - 60.0 * (1.0 - inn), 150), -0.05)
+		draw_texture_rect(Hud.WIDE, Rect2(-60, -92, 660, 176), false, Color(0.50, 0.24, 0.92, inn))
+		draw_string(Hud.MARKER, Vector2(0, 40), "COPYCAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 112, Color(1, 1, 1, inn))
+		draw_set_transform(Vector2.ZERO)
+		h._text_on(self, Vector2(84, 262), "Everybody has a face. Only one is yours.", 30, Color(1, 1, 1, inn))
+		top = 330.0
+	else:
+		if _art.has(page):                                                    # whoever this page belongs to, big, off to the right
+			var a: Texture2D = _art[page]
+			var tall := size.y * (0.62 if page == "shop" else 0.74)
+			var wide := tall * a.get_width() / a.get_height()
+			draw_set_transform(Vector2(w - wide * 0.5 - 50.0 + 80.0 * (1.0 - inn), size.y * 0.55), -0.30)
+			draw_texture_rect(Hud.WIDE, Rect2(-wide * (0.6 if page == "shop" else 0.85), -120, wide * 1.6, 260), false, Color(tone, 0.9 * inn))
+			draw_set_transform(Vector2(w - wide * 0.5 - 50.0 + 80.0 * (1.0 - inn), size.y * 0.52), 0.05)
+			draw_texture_rect(a, Rect2(-wide * 0.5, -tall * 0.5, wide, tall), false, Color(1, 1, 1, inn))
+			draw_set_transform(Vector2.ZERO)
+		draw_set_transform(Vector2(56, 74), -0.04)
+		draw_string(Hud.MARKER, Vector2(0, 0), HEAD.get(page, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Color(1, 1, 1, inn))
+		draw_set_transform(Vector2.ZERO)
+		if page == "shop":
+			h._text_on(self, Vector2(60, 116), "You have $%d" % game.money, 28, Hud.GOLD)
+			top = 140.0
+	_boxes.clear()
+	var step := minf(62.0, (size.y - top - 70.0) / rows.size())
+	for i in rows.size():
+		var r := rows[i]
+		var on := i == at
+		var slide := (1.0 - smoothstep(0.03 * i, 0.03 * i + 0.2, _t)) * -240.0
+		var y := top + step * (i + 0.5)
+		_boxes.append(Rect2(40, y - step * 0.5, 600, step))
+		var px := int(step * (0.62 if on else 0.54))
+		if on:
+			draw_set_transform(Vector2(330 + slide, y), -0.02)
+			draw_texture_rect(Hud.BRUSH, Rect2(-310, -step * 0.56, 640, step * 1.12), false, tone)
+			draw_set_transform(Vector2.ZERO)
+		var ink := Color(1, 1, 1, 0.38) if r.off and not on else Color.WHITE
+		h._text_on(self, Vector2(64 + slide + (14 if on else 0), y + px * 0.34), r.text, px, ink, Hud.MARKER)
+		if r.side:
+			var side: String = "<  %s  >" % r.side if on and r.step.is_valid() else r.side
+			var wide := Hud.MARKER.get_string_size(side, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+			h._text_on(self, Vector2(620 + slide - wide, y + px * 0.34), side, px, Hud.GOLD if page == "shop" and not r.off else ink, Hud.MARKER)
+	if at < rows.size() and rows[at].note:
+		h._text_on(self, Vector2(64, size.y - 30), rows[at].note, 27, Color(1, 1, 1, 0.9))
+
+
+func _draw_map(w: float) -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.94))
+	var world := Rect2(-92, -76, 248, 206)
+	var s := minf((w - 330.0) / world.size.x, (size.y - 60.0) / world.size.y)
+	var o := Vector2(30, 30) - world.position * s
+	draw_set_transform(o, 0.0, Vector2(s, s))
+	draw_rect(world, Color(0.10, 0.09, 0.15))
+	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.16, 0.13, 0.22)]]:
+		for r: Array in Hud.plan[part[0]]:
+			draw_rect(Rect2(r[0], r[1], r[2], r[3]).intersection(world), part[1])
+	var hs: Array = Hud.plan.house
+	draw_rect(Rect2(hs[0], -hs[3], hs[2] - hs[0], hs[3] - hs[1]), Color(0.62, 0.40, 0.16))
+	draw_rect(Rect2(8, 9, 20, 16), Color(0.12, 0.50, 0.48))
+	draw_set_transform(Vector2.ZERO)
+	var spot := func(p: Vector3) -> Vector2: return o + Vector2(p.x, p.z) * s
+	for l in game.loot:
+		if l.there:
+			var c: Vector2 = spot.call(l.node.global_position)
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), Hud.GOLD)
+	for q in game.people:
+		if q.law():
+			draw_circle(spot.call(q.global_position), 4.5, Hud.RED if q.mood == Person.CHASE else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25))
+	for n: Array in [[Vector3(18, 0, 17), "Dre's"], [Vector3(123, 0, 0), "Lantern House"], [Vector3(0, 0, 104), "Pier"], [Vector3(-80, 0, -11), "Cinema"], [Side.START, "Race"]]:
+		game.hud._text_on(self, spot.call(n[0]) + Vector2(-80, 6), n[1], 21, Color.WHITE, Hud.HAND, 160)
+	if game.hud.mark != Vector3.INF:
+		var c: Vector2 = spot.call(game.hud.mark)
+		var big := 13.0 + 3.0 * sin(_t * 5.0)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, -big), c + Vector2(big, 0), c + Vector2(0, big), c + Vector2(-big, 0)]), Color.WHITE)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(0, 4 - big), c + Vector2(big - 4, 0), c + Vector2(0, big - 4), c + Vector2(4 - big, 0)]), game.hud.tone_of_mark)
+	var me: Vector2 = spot.call(game.player.global_position)
+	var nose := Vector2(0, -16).rotated(-game.player.body.rotation.y + PI)
+	draw_circle(me, 15.0, Color(0, 0, 0, 0.5))
+	draw_colored_polygon(PackedVector2Array([me + nose, me + nose.rotated(2.5) * 0.8, me - nose * 0.25, me + nose.rotated(-2.5) * 0.8]), Color.WHITE)
+	var x := w - 280.0
+	draw_string(Hud.MARKER, Vector2(x, 84), "Westbrook", HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color.WHITE)
+	var say := [["$%d" % game.money, Hud.GOLD], ["Stickers %d / %d" % [game.side.found.size(), Side.STICKERS.size()], Color(0.78, 0.60, 1.0)], ["Best lap %.1f s" % game.side.best if game.side.best > 0.0 else "Jade's lap: not yet", Color(1.0, 0.45, 0.45)],
+		["Dre wants a %s" % Car.KINDS[game.side.wanted()].name if game.side.wanted() else "Dre's list: done", Color(1.0, 0.65, 0.35)]]
+	for i in say.size():
+		game.hud._text_on(self, Vector2(x, 140 + i * 40), say[i][0], 28, say[i][1])
+	if game.hud.goal:
+		draw_multiline_string(Hud.HAND, Vector2(x, 340), game.hud.goal, HORIZONTAL_ALIGNMENT_LEFT, 250, 27, -1, Color.WHITE)

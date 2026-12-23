@@ -1,0 +1,483 @@
+class_name Story extends Node
+## Act One, job by job. Each job is one function that reads like the scene it plays: say this, show that, wait until he has done it.
+## A job that goes wrong is offered again. Nothing in here explains the accident, on purpose: that is still an open question.
+
+## name, a line under it, who it is from, where they are, what it pays
+const JOBS := [
+	["Wrong Face, Wrong Place", "somebody else's roof, somebody else's party", "kai", Vector3.INF, 0],
+	["Rent", "five hundred dollars before sunrise", "dre", Vector3.INF, 0],
+	["Borrowed Time", "Jade wants a car. Not just any car.", "jade", Vector3(19.4, 0.2, 13.2), 900],
+	["Night Shift", "three guards, one van, no questions", "dre", Vector3(12.4, 0.2, 13.0), 1200],
+	["Seeing Double", "the Lantern House, by invitation only", "dre", Vector3(12.4, 0.2, 13.0), 500],
+	["Come As Yourself", "a card with a mirror on it, and no name", "kai", Vector3(13.4, 0.2, 20.6), 0]]
+const ROOF := Vector3(17.0, 17.4, -13.2)
+const KERB := Vector3(22.6, 0.1, 6.2)        # in front of Dre's
+const HOME := [[Vector3(19.4, 0.2, 11.6), Vector3(10.8, 0.2, 14.2), Vector3(12.4, 0.2, 22.5)], [0.2, 1.1, 2.7], [Avatar.STAND, Avatar.STAND, Avatar.TALK]]
+const TONES := {"kai": Color(0.16, 0.85, 0.78), "dre": Color(1.0, 0.55, 0.16), "jade": Color(1.0, 0.27, 0.30)}
+
+var game: Game
+var step := 99                    # 99: nothing to tell, the city is his
+var on := false                   # in the middle of a job
+var fell := false                 # caught or knocked out since the job began
+var jade: Person
+var dre: Person
+var kai: Person
+var _cam := Camera3D.new()
+var _from := Vector3.ZERO
+var _to := Vector3.ZERO
+var _drift := Vector3.ZERO
+var _t := 0.0
+var _where := Callable()          # what the marker follows
+var _extras: Array[Node] = []
+
+
+func _ready() -> void:
+	_cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_cam)
+	jade = crew("jade/jade", "_body", "Jade", Vector3(19.4, 0.2, 11.6), 0.2, Avatar.STAND)
+	dre = crew("crew/dre", "_body", "Dre", HOME[0][1], HOME[1][1], Avatar.STAND)
+	kai = crew("crew/kai", "_body", "Kai", HOME[0][2], HOME[1][2], Avatar.TALK)
+
+
+## Somebody on his side: stands where they are put, sees nothing, cannot be copied or hurt.
+func crew(who: String, skin: String, named: String, at: Vector3, facing: float, act: int) -> Person:
+	var q := Person.new()
+	q.game = game
+	q.body.who = who
+	q.body.skin = skin
+	q.face_name = named
+	q.crew = true
+	q.guest = true
+	q.post = at
+	q.position = at
+	q.facing = facing
+	q.body.act = act
+	game.people.append(q)
+	add_child(q)
+	return q
+
+
+func begin(at: int) -> void:
+	step = at
+	_run()
+
+
+func _run() -> void:
+	while step < JOBS.size():
+		var job: Array = JOBS[step]
+		if step > 1:
+			await _offer(job)
+		on = true
+		fell = false
+		game.hud.title(job[0], job[1], Hud.CREW[job[2]][1])
+		var done: bool = await call("_job%d" % step)
+		on = false
+		_where = Callable()
+		game.hud.goal = ""
+		game.hud.mark = Vector3.INF
+		for n in _extras:
+			if is_instance_valid(n):
+				if n is Person:
+					game.people.erase(n)
+				if n is Car:
+					if game.player.car != n:
+						game.traffic.remove(n)
+				else:
+					n.queue_free()
+		_extras.clear()
+		game.house.extra.clear()
+		if not done:
+			await _wait(1.5)
+			game.note("Not tonight", "low", "try that one again")
+			continue
+		step += 1
+		if job[4]:
+			game.money += job[4]
+			Sound.play("cash")
+		if step > 1:
+			Sound.play("win")
+			game.hud.title("Job done", "+$%d" % job[4] if job[4] else job[0], Color(0.80, 0.55, 0.12))
+		Save.store(game)
+		await _wait(3.2)
+	step = 99
+	game.side.open()
+
+
+func _offer(job: Array) -> void:
+	game.side.open()
+	var who: String = Hud.CREW[job[2]][0]
+	var at: Vector3 = job[3]
+	while game.player.car or game.heat > 0 or game.out_of_play() or game.player.global_position.distance_to(at) > 2.6 or game.side.busy():
+		if not game.side.busy():
+			game.hud.goal = "%s has a job, whenever you're ready" % who
+			game.hud.tone_of_mark = TONES[job[2]]
+			game.hud.mark = at
+		await get_tree().physics_frame
+	game.hud.mark = Vector3.INF
+	game.hud.goal = ""
+
+
+# ---- the jobs -------------------------------------------------------------------------------------------------
+
+func _job0() -> bool:
+	var t := game.player.thief
+	game.talk("party")
+	goal("Touch somebody and be them")
+	await until(func() -> bool: return t.now > 0)
+	await _wait(1.6)
+	say(["chain"])
+	var chain: Dictionary = game.loot.filter(func(l: Dictionary) -> bool: return l.name == "DJ's Gold Chain")[0]
+	goal("Lift the DJ's gold chain", func() -> Vector3: return chain.node.global_position)
+	await until(func() -> bool: return not chain.there)
+	await _wait(1.0)
+	var guest := _stranger(Vector3(23.6, 17.4, -21.4))
+	say(["waving"])
+	goal("See what the man in silver wants", func() -> Vector3: return guest.global_position, Color(0.85, 0.88, 0.95))
+	await until(func() -> bool: return _near(guest.global_position, 2.3))
+	await _meet(guest, ["accident", "who"])
+	await _gone(guest)
+	say(["nobody", "down"])
+	goal("Fire escape, then Dre's garage", func() -> Vector3: return Game.DROP)
+	await until(func() -> bool: return _near(Game.DROP, 7.0))
+	return true
+
+
+func _job1() -> bool:
+	face(dre, 0.6)
+	await scene(["rent"])
+	goal("", func() -> Vector3: return Game.DROP if game.player.thief.bag else _loot_near())
+	while game.money < 500:
+		game.hud.goal = "Steal something nice, cash it in at Dre's  $%d / $500" % game.money
+		await get_tree().physics_frame
+	await until(func() -> bool: return not game.out_of_play())
+	face(dre, -0.5)
+	await scene(["rounds"])
+	game.money -= 500
+	game.player.gun.give("pistol", 30)
+	game.note("Six-Shot", "gold", "hold AIM, then FIRE. Rubber rounds: they get up again")
+	say(["stickers"])
+	return true
+
+
+func _job2() -> bool:
+	face(jade, 0.5)
+	await scene(["jade", "vesper"])
+	var car := _car("sports", Vector3(-69.0, 0.0, 4.0), 0.0)
+	goal("Take the Vesper by the cinema", func() -> Vector3: return car.global_position, TONES.jade)
+	if not await until(func() -> bool: return game.player.car == car or car.fit <= 0.0):
+		return false
+	if game.heat == 0:                                            # its owner was at the window the whole time
+		car.hot = 80.0
+		game.accuse(game.player.thief.look(), car.global_position, 2)
+	say(["parade"])
+	goal("Lose them, then bring it to Jade", func() -> Vector3: return KERB if game.player.car == car else car.global_position, TONES.jade)
+	if not await until(func() -> bool: return car.fit <= 0.0 or game.player.car == car and game.heat == 0 and _near(KERB, 6.0) and absf(car.speed()) < 4.0):
+		return false
+	if car.fit <= 0.0:
+		say(["wrecked"])
+		return false
+	var clean := car.fit > 88.0
+	game.player.get_out()
+	face(jade, -0.5)
+	await scene(["pretty" if clean else "bent"])
+	if not clean:
+		game.money -= 450
+	return true
+
+
+func _job3() -> bool:
+	face(dre, -0.4)
+	await scene(["dock", "shift"])
+	var van := _car("van", Vector3(-2.6, 0.3, 92.0), PI / 2.0)
+	van.fine = func() -> bool: return Lantern.ROLES.get(game.player.thief.look(), "") == "guard"
+	game.house.extra = [[Rect2(-9.0, 85.0, 18.0, 16.0), "Private Pier", ["guard", "boss"]]]
+	for g: Array in [[0, "Moss", [[Vector3(-5.8, 0.3, 87.0), PI, 8.0], [Vector3(4.0, 0.3, 87.5), PI, 8.0]]], [1, "Tully", [[Vector3(0.6, 0.3, 95.0), 2.0, 11.0], [Vector3(0.6, 0.3, 90.0), 1.6, 7.0]]], [2, "Gus", [[Vector3(5.5, 0.3, 99.0), -2.4, 9.0], [Vector3(-5.0, 0.3, 98.0), 2.6, 9.0]]]]:
+		var q := game._person("people/suit", g[0], g[1])
+		q.role = "guard"
+		q.guard = true
+		q.home = Vector3(0, 0.3, 92)
+		q.leash = 46.0
+		q.round = g[2]
+		q.position = g[2][0][0]
+		add_child(q)
+		_extras.append(q)
+	goal("Get the van off the pier. Be one of them, or be loud", func() -> Vector3: return van.global_position, TONES.dre)
+	if not await until(func() -> bool: return game.player.car == van or van.fit <= 0.0):
+		return false
+	say(["eggs"])
+	goal("Bring the van to Dre's", func() -> Vector3: return KERB if game.player.car == van else van.global_position, TONES.dre)
+	if not await until(func() -> bool: return van.fit <= 0.0 or game.player.car == van and game.heat == 0 and _near(KERB, 7.0) and absf(van.speed()) < 4.0) or van.fit <= 0.0:
+		return false
+	game.player.get_out()
+	face(dre, 0.5)
+	await scene(["mirrors", "silver"])
+	return true
+
+
+func _job4() -> bool:
+	var h := game.house
+	var t := game.player.thief
+	h.reset()
+	face(dre, 0.4)
+	await scene(["cat", "case"])
+	goal("Walk into the Lantern House", func() -> Vector3: return Vector3(110.0, 0.3, 0.0), TONES.dre)
+	if not await until(func() -> bool: return h.room(game.player.global_position) != ""):
+		return false
+	goal("Look at the cat through the glass", func() -> Vector3: return h.cat.node.global_position, TONES.dre)
+	if not await until(func() -> bool: return not h.cat.there or _near(h.cat.node.global_position, 7.6)):
+		return false
+	say(["door"])
+	goal("Copy Vivian Lark", func() -> Vector3: return h.vivian.global_position, TONES.dre)
+	if not await until(func() -> bool: return not h.cat.there or h.dark > 0.0 or t.faces.any(func(f: Dictionary) -> bool: return f.look == Lantern.LARK)):
+		return false
+	goal("Change where nobody can see, then the face door", func() -> Vector3: return Lantern.DOOR if game.player.global_position.x > 124.0 else Vector3(124.0, 0.3, -8.7), TONES.dre)
+	if not await until(func() -> bool: return not h.cat.there):
+		return false
+	goal("Get out. Be anybody else")
+	if not await until(func() -> bool: return h.room(game.player.global_position) == "" and game.heat == 0):
+		return false
+	say(["cruz", "any_of_you"])
+	goal("The cat goes to Dre's", func() -> Vector3: return Game.DROP, TONES.dre)
+	if not await until(func() -> bool: return not t.bag.any(func(b: Dictionary) -> bool: return b.name == "The Midnight Cat")):
+		return false
+	if not h.loud:
+		game.money += 1000
+		game.note("Ghost  +$1000", "gold", "nobody in that house ever saw a thief")
+	face(dre, -0.5)
+	await scene(["sister", "not_small"])
+	return true
+
+
+func _job5() -> bool:
+	var p := game.player
+	await scene(["card", "trap"], Vector3(18.6, 1.5, 11.0), Vector3(23.2, 0.7, 16.6))
+	var guest := _stranger(Vector3(0.0, 0.3, 103.0))
+	goal("The big wheel, end of the pier. Come as yourself", func() -> Vector3: return guest.global_position, Color(0.85, 0.88, 0.95))
+	if not await until(func() -> bool: return game.heat == 0 and p.thief.now == 0 and _near(guest.global_position, 2.5) and not p.car):
+		return false
+	await _meet(guest, ["own_face", "what", "counting", "run"])
+	await _gone(guest)
+	var cruz := game._person("people/blazer", 3, "Det. Cruz")
+	cruz.cop = true
+	cruz.sharp = true
+	cruz.wallet = 0
+	cruz.position = Vector3(-4.0, 0.3, 82.0)
+	add_child(cruz)
+	_extras.append(cruz)
+	for x: float in [-6.5, 5.0]:
+		var q := game._officer(Vector2(x, 81.0), randi())
+		q.temp = true
+	var ride := _car("sports", Vector3(7.0, 0.0, 74.0), 0.0)
+	game.accuse(p.thief.look(), p.global_position, 4)
+	cruz._chase(p)
+	say(["police", "move"])
+	goal("Jade's car, front of the pier!", func() -> Vector3: return ride.global_position, TONES.jade)
+	if not await until(func() -> bool: return p.car != null or game.heat == 0):
+		return false
+	ride.hot = 60.0
+	goal("Lose Detective Cruz")
+	if not await until(func() -> bool: return game.heat == 0):
+		return false
+	say(["clear"])
+	goal("Everybody's on the roof", func() -> Vector3: return ROOF, TONES.kai)
+	_stand([Vector3(14.9, 17.45, -11.5), Vector3(19.6, 17.45, -11.5), Vector3(16.6, 17.45, -11.2)], [0.5, -0.5, 0.0], [Avatar.CUP, Avatar.CUP, Avatar.TALK])
+	if not await until(func() -> bool: return _near(ROOF, 5.5) and not p.car):
+		return false
+	game.scene = true
+	p.global_position = Vector3(18.0, 17.45, -11.3)
+	p.reset_physics_interpolation()
+	p.body.rotation.y = 0.0
+	if p.thief.now > 0:
+		p.thief.become(0, true)
+	for v: Array in [["knew", Vector3(18.7, 19.1, -9.6), Vector3(17.6, 18.95, -11.4), Vector3(-0.05, 0, 0)], ["how", Vector3(15.8, 19.1, -9.4), Vector3(16.9, 18.95, -11.4), Vector3(0.05, 0, 0)],
+			["good_week", Vector3(18.4, 19.2, -9.7), Vector3(19.6, 18.95, -11.5), Vector3(0.04, 0, 0)], ["photo", Vector3(17.2, 19.0, -7.6), Vector3(17.2, 18.6, -11.4), Vector3(0, 0.02, -0.08)]]:
+		shot(v[1], v[2], v[3])
+		game.talk(v[0], false, true)
+		await hush()
+	Sound.play("tick")
+	game.hud.flash(1.0)
+	shot(Vector3(17.2, 18.8, -7.2), Vector3(17.2, 18.55, -11.4), Vector3.ZERO, 40.0)
+	await _wait(1.2)
+	game.hud.title("End of Act One", "somebody is counting your faces", Color(0.50, 0.24, 0.92))
+	await _wait(3.4)
+	shot(Vector3(27.0, 25.0, 4.0), Vector3(17.0, 17.5, -14.0), Vector3(-0.5, 0.6, 0.9), 55.0)
+	await game.hud.roll()
+	cut()
+	_stand(HOME[0], HOME[1], HOME[2])
+	return true
+
+
+# ---- how scenes are told --------------------------------------------------------------------------------------
+
+## Waits for something. False if he was caught or knocked out first.
+func until(what: Callable) -> bool:
+	while not what.call():
+		if fell and step > 1:
+			return false
+		await get_tree().physics_frame
+	return true
+
+
+func goal(line: String, where := Callable(), tone := Hud.VIOLET) -> void:
+	game.hud.goal = line
+	game.hud.tone_of_mark = tone
+	_where = where
+	if not where.is_valid():
+		game.hud.mark = Vector3.INF
+
+
+func say(ids: Array) -> void:
+	for id: String in ids:
+		game.talk(id, false, true)
+
+
+func hush() -> void:
+	await get_tree().process_frame
+	while not game.hud.quiet():
+		if game.hud.skip:
+			game.hud.hush()
+		await get_tree().process_frame
+
+
+## Cut to a camera of its own: where it is, what it looks at, how it drifts each second.
+func shot(from: Vector3, at: Vector3, drift := Vector3.ZERO, fov := 38.0) -> void:
+	game.scene = true
+	_from = from
+	_to = at
+	_drift = drift
+	_t = 0.0
+	_cam.fov = fov
+	_cam.make_current()
+	_light((from - at).normalized().rotated(Vector3.UP, 0.75) + Vector3(0, 0.45, 0), 0.55)
+	game.player.body.visible = true
+
+
+func cut() -> void:
+	game.scene = false
+	game.player.cam.make_current()
+	_light(Vector3.UP, 0.0)
+
+
+## A close look at somebody's face, from a little to one side.
+func face(q: Node3D, side: float) -> void:
+	var turn: float = q.body.rotation.y
+	var ahead := Vector3(sin(turn), 0, cos(turn))
+	var eyes := q.global_position + Vector3(0, 1.62, 0)
+	var best := side
+	var far := 0.0
+	for s: float in [side, -side, side * 0.3, side * 2.0, -side * 2.0]:             # the first side with nothing in the way
+		var room := _room(eyes, eyes + (ahead * 1.85).rotated(Vector3.UP, s))
+		if room > far + 0.05:
+			far = room
+			best = s
+	shot(eyes + (ahead * minf(far - 0.1, 1.75)).rotated(Vector3.UP, best) + Vector3(0, -0.06, 0), eyes + Vector3(0, -0.10, 0), (ahead * -0.05).rotated(Vector3.UP, best + 1.2))
+	_light(ahead * 0.9 + (_from - eyes).normalized() * 0.5 + Vector3(0, 0.45, 0), 0.34 if q is Person and q.face_name == "???" else 0.80)
+
+
+func _light(to: Vector3, much: float) -> void:
+	RenderingServer.global_shader_parameter_set("key", Vector4(to.x, to.y, to.z, much))
+
+
+func _room(from: Vector3, to: Vector3) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(from, to, 1 | 8)
+	var hit := game.get_world_3d().direct_space_state.intersect_ray(ray)
+	return from.distance_to(hit.position if hit else to)
+
+
+## Where Jade, Dre and Kai are, which way they look, and what they do there.
+func _stand(at: Array, facing: Array, acts: Array) -> void:
+	for i in 3:
+		var q: Person = [jade, dre, kai][i]
+		q.post = at[i]
+		q.global_position = at[i]
+		q.facing = facing[i]
+		q.body.act = acts[i]
+		q.reset_physics_interpolation()
+
+
+## Lines over whatever the camera is on, then back to him.
+func scene(ids: Array, from := Vector3.INF, at := Vector3.ZERO) -> void:
+	if from != Vector3.INF:
+		shot(from, at, Vector3(0.06, 0, 0.04), 45.0)
+	say(ids)
+	await hush()
+	cut()
+
+
+## Miles and the man in silver, cutting between them on every line.
+func _meet(guest: Person, ids: Array) -> void:
+	var p := game.player
+	var to := guest.global_position.direction_to(p.global_position)
+	guest.facing = atan2(to.x, to.z)
+	guest.body.rotation.y = guest.facing
+	p.body.rotation.y = guest.facing + PI
+	p.gun.draw("")
+	for i in ids.size():
+		if Lines.ALL[ids[i]][0] == "miles":
+			face(p, -0.45)
+		elif i == 0:                                        # over his shoulder first
+			var eye := p.global_position + Vector3(0, 1.75, 0)
+			var back := (to * 1.1).rotated(Vector3.UP, 0.5)
+			if _room(eye, eye + back) < 1.0:
+				back = (to * 1.1).rotated(Vector3.UP, -0.5)
+			shot(eye + back * clampf(_room(eye, eye + back) - 0.15, 0.2, 1.0), guest.global_position + Vector3(0, 1.5, 0), -to * 0.05)
+		else:
+			face(guest, 0.4)
+		say([ids[i]])
+		await hush()
+
+
+## A blink, and nobody is there.
+func _gone(guest: Person) -> void:
+	Sound.play("glass", -8.0, 0.7)
+	game.hud.flash(0.6)
+	var at := guest.global_position
+	_where = Callable()
+	game.hud.mark = Vector3.INF
+	game.people.erase(guest)
+	guest.queue_free()
+	shot(game.player.global_position + Vector3(0, 2.1, 0) + at.direction_to(game.player.global_position) * 2.6, at + Vector3(0, 1.0, 0), Vector3(0, 0.05, 0), 50.0)
+	await _wait(1.5)
+	cut()
+
+
+func _stranger(at: Vector3) -> Person:
+	var to := game.player.global_position - at
+	var q := crew("people/suit", "_5", "???", at, atan2(to.x, to.z), Avatar.STAND)
+	_extras.append(q)
+	return q
+
+
+func _car(kind: String, at: Vector3, yaw: float) -> Car:
+	for c in game.traffic.cars.duplicate():                 # nobody else is parked there tonight
+		if c.global_position.distance_to(at) < 6.0 and c != game.player.car:
+			game.traffic.remove(c)
+	var c := game.traffic.make(kind, at, yaw)
+	c.tag = "job"
+	_extras.append(c)
+	return c
+
+
+func _near(at: Vector3, far: float) -> bool:
+	return game.player.global_position.distance_to(at) < far
+
+
+func _loot_near() -> Vector3:
+	var best := Vector3.INF
+	for l in game.loot:
+		if l.there and l.worth < 1000 and l.node.global_position.distance_to(game.player.global_position) < best.distance_to(game.player.global_position):
+			best = l.node.global_position
+	return best
+
+
+func _wait(secs: float) -> void:
+	await get_tree().create_timer(secs, false).timeout
+
+
+func _process(dt: float) -> void:
+	_t += dt
+	if _where.is_valid():
+		game.hud.mark = _where.call()
+	if game.scene:
+		_cam.global_position = _from + _drift * _t + Vector3(sin(_t * 0.9), sin(_t * 1.3), 0) * 0.006
+		_cam.look_at(_to)

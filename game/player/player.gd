@@ -168,7 +168,7 @@ func _process(dt: float) -> void:
 	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02) + _jolt()), pivot + back * _room)
 	_swing = lerpf(_swing, clampf(wrapf(_yaw_to - yaw, -PI, PI) * 6.0, -1.0, 1.0), 1.0 - exp(-5.0 * dt))
 	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), 50.0, _sights)
-	body.visible = (back * _room).length() > 0.75
+	body.visible = (back * _room).length() > 0.75 or game.scene
 
 
 ## How much of this move the camera can make before touching something (0..1).
@@ -271,7 +271,7 @@ func get_out() -> void:
 func hurt(by: float, push := Vector3.ZERO) -> void:
 	if game.out_of_play():
 		return
-	health -= by
+	health -= by * (0.55 if game.own.has("vest") else 1.0)
 	_hurt = 0.0
 	shake(0.12)
 	velocity += push

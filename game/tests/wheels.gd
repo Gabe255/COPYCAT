@@ -47,7 +47,10 @@ func _ready() -> void:
 	_ok(turned < -0.3, "right turns right (%.2f)" % turned)
 	Input.action_release("gas")
 
-	# into a wall
+	# into a wall, with nobody else in the way
+	for c in game.traffic.cars.duplicate():
+		if c != parked and c.global_position.distance_to(Vector3(28.5, 0, 0)) < 16.0:
+			game.traffic.remove(c)
 	parked.global_position = Vector3(28.5, 0, 0)
 	parked.rotation.y = PI / 2.0
 	parked.velocity = parked.fwd() * 20.0

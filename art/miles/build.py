@@ -30,12 +30,12 @@ def weights(name, v):
         a, b = step(101, 111, z), step(114, 128, z)
         w[:, 0] += k * (1 - a); w[:, 1] += k * a * (1 - b); w[:, 2] += k * a * b
     base = name.rstrip("LR") if name[:-1] in ("hand", "shoe", "laces", "pocket") else name
-    if base == "jacket":
+    if base in ("jacket", "vest", "arms"):
         p = [x, y, z]; t, r, _ = outfit.arm(p); side = step(-3, 3, outfit.section(p, outfit.TORSO) - (r - outfit.SLEEVE(t)[0]))
         k = side * step(-.35, .30, t); e = step(.78, 1.22, t)
         for s, on in (("L", x > 0), ("R", x <= 0)): w[on, ID["Arm" + s]] = (k * (1 - e))[on]; w[on, ID["ForeArm" + s]] = (k * e)[on]
         spine(1 - k)
-    elif base in ("tee", "hem", "belt", "hipchain"): spine()
+    elif base in ("tee", "hem", "belt", "hipchain", "strap"): spine()
     elif base == "figure": a = step(147, 153, z); spine(1 - a); w[:, 3] += a
     elif base in ("jeans", "pocket", "cargo"):
         k, l, q = step(99, 80, z), step(-1, 1, x / (.4 + 2.8 * step(66, 90, z))), step(62, 46, z); w[:, 0] = 1 - k

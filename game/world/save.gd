@@ -1,0 +1,70 @@
+class_name Save
+## One night's progress in one small file, and the settings in another. Written after anything worth keeping.
+
+const AT := "user://copycat.json"
+const PREFS := "user://settings.json"
+static var prefs := {"look": 1.0, "flip": false, "shake": true, "shine": true, "music": 1.0, "voice": 1.0, "sound": 1.0}
+
+
+static func exists() -> bool:
+	return FileAccess.file_exists(AT)
+
+
+static func _read(at: String) -> Dictionary:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(at)) if FileAccess.file_exists(at) else null
+	return d if d is Dictionary else {}
+
+
+static func _write(at: String, d: Dictionary) -> void:
+	var f := FileAccess.open(at + ".new", FileAccess.WRITE)            # whole or not at all
+	if f == null:
+		return
+	f.store_string(JSON.stringify(d))
+	f.close()
+	DirAccess.rename_absolute(at + ".new", at)
+
+
+static func store(game: Game) -> void:
+	if not Game.intro:                                                    # tests leave his save alone
+		return
+	var g := game.player.gun
+	_write(AT, {"money": game.money, "step": game.story.step, "own": game.own, "spare": g.spare, "clip": g.clip, "side": game.side.keep(), "said": game._said.keys()})
+
+
+static func fetch(game: Game) -> void:
+	var d := _read(AT)
+	game.money = int(d.get("money", 0))
+	game.own = d.get("own", {})
+	for k: String in d.get("spare", {}):
+		if Gun.KINDS.has(k):
+			game.player.gun.give(k, int(d.spare[k]))
+			game.player.gun.clip[k] = int(d.get("clip", {}).get(k, 0))
+	for k: String in d.get("said", []):
+		game._said[k] = true
+	game.side.restore(d.get("side", {}))
+	game.story.begin(int(d.get("step", 0)))
+
+
+static func settle() -> void:                                            # put the settings into effect
+	Player.look_speed = prefs.look
+	Player.look_flip = prefs.flip
+	Player.shaky = prefs.shake
+	RenderingServer.global_shader_parameter_set("shine", 1.0 if prefs.shine else 0.0)
+	for b: String in ["Music", "Voice", "Sound"]:
+		if AudioServer.get_bus_index(b) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, b)
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(b), linear_to_db(maxf(prefs[b.to_lower()], 0.0001)))
+
+
+static func load_prefs() -> void:
+	var d := _read(PREFS)
+	for k: String in prefs:
+		if d.has(k) and typeof(d[k]) == typeof(prefs[k]):
+			prefs[k] = d[k]
+	settle()
+
+
+static func store_prefs() -> void:
+	settle()
+	_write(PREFS, prefs)

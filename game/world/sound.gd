@@ -25,6 +25,7 @@ static func ready(on: Node) -> void:
 	_spare.clear()
 	for i in 14:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Sound"
 		on.add_child(p)
 		_spare.append(p)
 	for named: String in ["step", "take", "cash", "shift", "whistle", "caught", "clear", "horn", "crash", "dead", "shot", "boom", "zap", "empty", "reload", "thud", "door", "glass", "sticker", "win", "tick", "panic"]:
@@ -48,6 +49,7 @@ static func _loop(named: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = load("res://assets/sound/%s.ogg" % named)
 	(p.stream as AudioStreamOggVorbis).loop = true
+	p.bus = "Music" if named in ["night", "chase", "party", "drive", "heist"] else "Sound"
 	p.volume_db = db
 	_on.add_child(p)
 	p.play()

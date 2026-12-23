@@ -102,7 +102,7 @@ func sees(p: Player, reach := 0.0) -> bool:
 	if down > 0.0:
 		return false
 	var to := p.global_position - global_position
-	var far := maxf((17.0 if law() else 11.0) * (0.55 if p.sneaking else 1.0), reach)
+	var far := maxf((17.0 if law() else 11.0) * ((0.35 if game.own.has("soles") else 0.55) if p.sneaking else 1.0), reach)
 	if role and game.house.dark > 0.0:
 		far *= 0.4
 	if mood == CHASE:
@@ -194,6 +194,8 @@ func _physics_process(dt: float) -> void:
 
 
 func _notice(p: Player, near: float, dt: float) -> void:
+	if crew:
+		return
 	var t := p.thief
 	var wrong := ""
 	if game.out_of_play():

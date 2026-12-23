@@ -83,6 +83,16 @@ func _input(e: InputEvent) -> void:
 		pad = e is not InputEventKey
 
 
+## Every finger off the glass.
+func drop() -> void:
+	for a: String in _down.values():
+		Input.action_release(a)
+	_down.clear()
+	_move_id = -1
+	_look_id = -1
+	stick = Vector2.ZERO
+
+
 func take_look() -> Vector2:
 	var l := _look
 	_look = Vector2.ZERO

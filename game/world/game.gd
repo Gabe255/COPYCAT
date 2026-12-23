@@ -14,6 +14,9 @@ const LOOT := [
 const DROP := Vector3(23.3, 0.58, 16.6)
 
 static var intro := true           # tests skip the opening shots
+var title := false                 # the first screen: the party goes on without him
+var scene := false                 # a story moment has the camera
+var own := {}                      # what he has bought
 static var alive := true           # tests keep everybody where they were put
 
 var player := Player.new()
@@ -28,7 +31,6 @@ var people: Array[Person] = []
 var loot: Array[Dictionary] = []
 var drop: Node3D
 var money := 0
-var target := 500
 var heat := 0
 var hot := {}                      # look -> seconds the police keep looking for it
 var cool := 0.0                    # seconds since an officer last had him in sight
@@ -36,6 +38,9 @@ var last_known := Vector3.ZERO     # where the police last saw him, wherever he 
 var pickups: Array[Dictionary] = []
 var hud := Hud.new()
 var house := Lantern.new()
+var story := Story.new()
+var side := Side.new()
+var menu := Menu.new()
 var uses: Array[Dictionary] = []   # things his hands can do besides stealing: {verb, name, node, near, secs, do, when}
 var _watch := 0.0
 var _out := 0.0                    # caught: the screen is dark and nobody moves
@@ -46,6 +51,7 @@ var _loot_scene: Node3D = load("res://assets/loot/loot.glb").instantiate()
 
 
 func _ready() -> void:
+	Save.load_prefs()
 	add_child(load("res://world/westbrook.tscn").instantiate())
 	var map := get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, 0.15)
@@ -74,6 +80,10 @@ func _ready() -> void:
 	add_child(party)
 	house.game = self
 	add_child(house)
+	story.game = self
+	add_child(story)
+	side.game = self
+	add_child(side)
 	if intro:
 		_crane.fov = 58.0
 		_crane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -85,9 +95,27 @@ func _ready() -> void:
 	hud.game = self
 	layer.add_child(hud)
 	add_child(layer)
+	menu.game = self
+	layer.add_child(menu)
 	get_window().size_changed.connect(_fit)
 	_fit()
-	talk("party")
+	if intro:
+		title = true
+		menu.open("title")
+
+
+## From the first screen into the night: the opening film for a new one, straight to Dre's for the old one.
+func start(fresh: bool) -> void:
+	title = false
+	if fresh:
+		return
+	film = 0.0
+	_crane.queue_free()
+	player.global_position = Vector3(19.2, 0.2, 13.4)
+	player.reset_physics_interpolation()
+	player.face(0.0)
+	player.cam.make_current()
+	Save.fetch(self)
 
 
 func _fit() -> void:          # very sharp screens draw the 3D a little smaller to stay smooth
@@ -182,7 +210,7 @@ func _officer(at: Vector2, n: int) -> Person:
 
 
 func out_of_play() -> bool:
-	return _out > 0.0 or film > 0.0
+	return _out > 0.0 or film > 0.0 or title or scene
 
 
 func is_hot(look: String) -> bool:
@@ -270,7 +298,7 @@ func bang(at: Vector3, loud: bool) -> void:
 
 ## He takes the wheel; if somebody was already sitting there, they are not any more.
 func drive_off(c: Car) -> void:
-	var seen := c.driver != "" or witness()
+	var seen: bool = (c.driver != "" or witness()) and not (c.fine.is_valid() and c.fine.call())
 	if c.driver:
 		var law := c.kind == "police"
 		var q := _officer(Vector2.ZERO, randi()) if law else stranger()
@@ -356,17 +384,16 @@ func cash_in(worth: int) -> void:
 	money += worth
 	note("$%d" % worth, "gold", "on the table")
 	Sound.play("cash")
-	if money >= target:
-		target += 500 if target < 1500 else 1000
-		talk("target")
-	else:
+	if story.step == 1 and money < 500:
 		talk("more")
+	Save.store(self)
 
 
 func caught(by: Person) -> void:
 	if _out > 0.0:
 		return
 	_out = 2.6
+	story.fell = true
 	by.say("Got you!", 2.0)
 	Sound.play("caught")
 	hud.busted(player.thief.worth(), "CAUGHT")
@@ -376,6 +403,7 @@ func knocked_out() -> void:
 	if _out > 0.0:
 		return
 	_out = 3.6
+	story.fell = true
 	Sound.play("caught")
 	hud.busted(player.thief.worth(), "LIGHTS OUT")
 
@@ -503,6 +531,11 @@ func _process(dt: float) -> void:
 	Fx.pour(dt, player.cam.global_position)
 	if film <= 0.0:
 		return
+	if title:                                                             # round the roof, slowly
+		var a := Time.get_ticks_msec() * 0.00007 + 0.9
+		_crane.global_position = Vector3(17.0 + sin(a) * 25.0, 25.5, -17.0 + cos(a) * 25.0)
+		_crane.look_at(Vector3(17.0, 17.0, -17.0) + _crane.global_basis.x * -7.0)
+		return
 	film -= dt
 	var t := 4.8 - film
 	if t < 2.3:
@@ -516,6 +549,7 @@ func _process(dt: float) -> void:
 	if film <= 0.0:
 		player.cam.make_current()
 		_crane.queue_free()
+		story.begin(0)
 
 
 func cool_for() -> float:
