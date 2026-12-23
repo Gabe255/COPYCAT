@@ -1,20 +1,18 @@
 name: Publish COPYCAT web
 on:
   workflow_dispatch:
-  push:
-    branches: [main, fix/multitouch-reliability]
-    paths:
-      - '.github/workflows/publish-web.yml'
-      - 'game/**'
+  workflow_run:
+    workflows: ['COPYCAT release request']
+    types: [completed]
+    branches: [fix/multitouch-reliability]
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: copycat-pages
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'fix/multitouch-reliability'))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -23,7 +21,8 @@ jobs:
       - name: Checkout playable branch
         uses: actions/checkout@v4
         with:
-          ref: fix/multitouch-reliability
+          ref: ${{ github.event.workflow_run.head_sha || 'fix/multitouch-reliability' }}
+          persist-credentials: false
           lfs: true
       - name: Install Godot and export templates
         shell: bash
@@ -68,13 +67,15 @@ jobs:
           contents = contents.replace("</body>", '<script src="web_updates.js"></script></body>', 1)
           html.write_text(contents)
           PY
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+          cp docs/STABILITY_AND_CITY_PLAN.md site/patch-notes.md
       - name: Upload web build
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
   deploy:
+    permissions:
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:
