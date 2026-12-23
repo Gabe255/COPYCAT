@@ -2,7 +2,7 @@
 import numpy as np
 from sdf import *
 
-PURPLE, CREAM, BLACK, SKIN = (np.array(c, float) for c in ((70, 34, 98), (226, 208, 176), (30, 26, 33), (134, 78, 52)))
+PURPLE, CREAM, BLACK, SKIN = (np.array(c, float) for c in ((70, 34, 98), (226, 208, 176), (30, 26, 33), (156, 91, 58)))
 
 
 def cols(v):

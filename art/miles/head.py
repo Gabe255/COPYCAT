@@ -7,19 +7,19 @@ def shorten(z):
     return -.5 * np.log1p(np.exp(-np.clip((z + 6.9) / .5, -60, 60)))
 
 
-EYE = np.array([3.25, -5.85, 0.0])   # eyeball centre (mirrored in x)
-EYE_R = 1.9
-LOFT = rows([  # z, half width, front y, back y, roundness
-    (-12.7, 1.4, -6.6, -2.5, 2.0),
-    (-12.0, 2.75, -7.85, -1.4, 2.2),
-    (-10.8, 3.35, -8.4, 0.0, 2.35),
-    (-9.3, 4.2, -8.4, 1.5, 2.4),
-    (-7.6, 5.05, -8.3, 3.0, 2.4),
-    (-5.6, 5.85, -8.3, 5.0, 2.35),
-    (-3.0, 6.6, -8.2, 7.2, 2.3),
-    (0.0, 7.05, -8.15, 8.9, 2.3),
-    (3.0, 7.1, -8.35, 9.5, 2.25),
-    (6.0, 6.95, -7.85, 9.4, 2.15),
+EYE = np.array([3.45, -5.0, -.1])   # eyeball centre (mirrored in x)
+EYE_R = 2.6
+LOFT = rows([  # z, half width, front y, back y, roundness: a clean wedge from cheekbones to chin
+    (-12.7, 1.0, -7.0, -2.5, 2.0),
+    (-12.0, 2.1, -8.1, -1.4, 2.1),
+    (-10.8, 3.0, -8.5, 0.0, 2.15),
+    (-9.3, 4.0, -8.45, 1.5, 2.15),
+    (-7.6, 5.05, -8.35, 3.0, 2.15),
+    (-5.6, 6.05, -8.3, 5.0, 2.15),
+    (-3.0, 6.85, -8.25, 7.2, 2.2),
+    (0.0, 7.25, -8.25, 8.9, 2.3),
+    (3.0, 7.3, -8.35, 9.5, 2.25),
+    (6.0, 7.0, -7.85, 9.4, 2.15),
     (8.5, 6.1, -6.3, 8.3, 2.05),
     (10.4, 4.6, -4.2, 6.6, 2.0),
     (11.6, 2.9, -2.0, 4.6, 2.0),
@@ -68,13 +68,13 @@ def ear(p):
     return smin(d, tragus, .35)
 
 
-EYE_W = 1.95
+EYE_W = 2.3
 
 
-def eyelid_heights(u, up=.62, lo=.56):
-    """Almond opening: upper and lower lid height at u (-1 inner corner, 1 outer corner)."""
-    hu = up * (1 - np.abs(u) ** 2.6) ** .75 * (1 + .16 * u) + .22 * u - .02
-    hl = -lo * (1 - np.abs(u) ** 2.2) ** .9 * (1 + .22 * u) + .22 * u - .02
+def eyelid_heights(u, up=.66, lo=.66):
+    """Long half-lidded cat eye: heavy flat upper lid, outer corner lifted."""
+    hu = up * (1 - np.abs(u) ** 3.4) ** .8 * (1 + .10 * u) + .34 * u
+    hl = -lo * (1 - np.abs(u) ** 2.0) ** .85 * (1 + .25 * u) + .34 * u
     return hu, hl
 
 
@@ -88,37 +88,26 @@ def head(p, neck=True):
     m = [ax * (1 - low * .012), y, z]
     d = loft([x * (1 - low * .012), y, z])
     clay = lambda c, r, h: gauss(m, c, r) * h
-    d = d - clay((5.5, -5.4, -1.9), (2.0, 2.4, 1.5), .40)       # cheekbone
-    d = d + clay((5.0, -6.6, -5.8), (1.7, 2.4, 2.1), .30)       # hollow under it
-    d = d - clay((3.0, -8.2, 2.0), (2.7, 1.8, 1.1), .30)        # brow bone
-    d = d + clay((0, -8.6, 1.5), (1.0, 1.4, 1.1), .10)
-    d = d + clay((1.5, -8.2, .1), (.8, 1.5, 1.2), .40)          # inner eye corner
-    d = d + clay((3.3, -8.2, .1), (2.2, 1.8, 1.3), .34)         # eye socket
-    d = d - clay((3.4, -7.6, -2.6), (1.9, 1.4, 1.3), .10)       # soft cheek under the eye
-    d = d - clay((5.0, .2, -7.8), (1.5, 2.6, 1.6), .30)        # jaw corner
-    d = d - clay((1.6, -8.2, -11.1), (1.2, 1.5, 1.0), .42)     # square chin
-    d = d + clay((0, -8.9, -8.6), (2.2, 1.5, .6), .26)          # under the lower lip
-    d = d - clay((0, -8.3, -6.2), (2.9, 1.8, 1.8), .50)         # muzzle
-    # nose
-    bridge = chain(m, [(0, -7.7, 1.9, .62), (0, -8.35, .3, .56), (0, -9.05, -1.3, .66), (0, -9.6, -2.3, .88)], .8)
-    tip = ellipsoid(m, (0, -9.62, -2.72), (1.22, 1.15, .92))
-    ball = ellipsoid(m, (.5, -9.8, -2.74), (.78, .82, .76))
-    wing = ellipsoid(m, (1.52, -8.6, -3.05), (.84, 1.15, .74))
-    base = ellipsoid(m, (0, -8.8, -3.3), (1.55, 1.2, .5))
-    nose = smin(smin(smin(bridge, tip, .9), ball, .6), base, .5)
-    nose = smin(nose, wing, .6)
-    d = smin(d, nose, .9)
-    d = smax(d, -ellipsoid(m, (.8, -8.98, -3.82), (.5, .78, .42)), .25)    # nostril
-    d = d + clay((0, -9.0, -4.7), (.3, .9, .6), .14)             # philtrum
+    # stylised: big flat planes, no sockets, bags or folds
+    d = d - clay((5.7, -5.6, -1.7), (1.7, 2.2, 1.3), .30)       # cheekbone corner
+    d = d - clay((3.2, -8.0, 2.3), (2.8, 1.8, .9), .20)         # brow shelf
+    d = d + clay((3.4, -8.0, .5), (2.4, 1.8, 1.0), .16)
+    d = d - clay((1.3, -8.2, -11.2), (1.2, 1.5, .9), .26)       # chin
+    d = d - clay((0, -8.3, -6.2), (2.4, 1.6, 1.6), .28)         # mouth sits on a soft mound
+    # small wedge nose, wide at the bottom
+    bridge = chain(m, [(0, -7.9, 1.0, .35), (0, -8.35, -.6, .45), (0, -9.05, -2.1, .72)], .8)
+    tip = ellipsoid(m, (0, -9.1, -2.75), (1.15, 1.0, .74))
+    wing = ellipsoid(m, (1.22, -8.45, -2.95), (.72, .95, .58))
+    d = smin(d, smin(smin(bridge, tip, .6), wing, .45), .55)
+    d = smax(d, -ellipsoid(m, (.68, -8.75, -3.56), (.40, .55, .20)), .14)
     # lips: a full bulge between drawn borders, with a crisp edge to the skin
     zu, zm, zl = lip_curves(ax)
     on = step(-4.6, -5.6, y) * step(MOUTH, MOUTH - .5, ax)
     full = np.clip(1 - (ax / MOUTH) ** 2, 0, 1) ** .55
     su, sl = np.clip((z - zm) / (zu - zm + 1e-3), 0, 1.6), np.clip((zm - z) / (zm - zl + 1e-3), 0, 1.6)
     hump = lambda q, peak: step(1.10, .82, q) * (.30 + .70 * np.sin(np.pi * np.clip(q, 0, 1) ** peak))
-    d = d - on * full * (.62 * hump(su, .75) * (z >= zm) + .84 * hump(sl, .62) * (z < zm))
-    d = d - on * .16 * np.exp(-((ax) / .5) ** 2) * np.exp(-((z - zm - .25) / .28) ** 2)      # middle of the upper lip
-    d = d + gauss(m, (MOUTH, -7.4, -6.42), (.55, 1.0, .5)) * .12                               # tucked corners
+    d = d - on * full * (.50 * hump(su, .8) * (z >= zm) + .62 * hump(sl, .7) * (z < zm))
+    d = d + gauss(m, (MOUTH, -7.6, -6.6), (.45, 1.0, .4)) * .08                               # tucked corners
     slit = np.maximum(np.abs(z - zm) - GAP, np.maximum(ax - MOUTH + .12, y + 5.4))
     bag = ellipsoid(m, (0, -6.1, -6.3), (2.6, 2.1, 1.2))
     d = smax(d, -np.minimum(slit, bag), .09)
@@ -136,24 +125,21 @@ def head(p, neck=True):
     d = np.maximum(d, -(r - (EYE_R + .02)))
     d = smin(d, ear(m), .4)
     if neck:
-        n = chain(real, [(0, 2.0, -5.5, 4.9), (0, 2.3, -12, 4.75), (0, 3.2, -19, 5.4)], .5)
-        cord = capsule(real, (4.7, 1.8, -7), (1.3, -1.9, -18.0), .6, .8)
-        n = smin(n, cord, 1.5)
-        n = n - gauss(real, (0, -2.9, -14.0), (.9, 1.4, 1.2)) * .3
+        n = chain(real, [(0, 2.0, -5.5, 4.5), (0, 2.3, -12, 4.3), (0, 3.2, -19, 4.9)], .5)
         d = smin(d, n, .7)
         d = np.maximum(d, -18.5 - real[2])
     return d
 
 
-MOUTH, GAP = 2.85, .085     # half width of the mouth; the cut between the lips, closed again by close_mouth()
+MOUTH, GAP = 2.35, .085     # half width of the mouth; the cut between the lips, closed again by close_mouth()
 
 
 def lip_curves(ax):
     """Upper border, line between the lips, lower border (before the lower face is shortened)."""
     t = np.clip(ax / MOUTH, 0, 1)
-    zu = -5.28 + .20 * np.exp(-((ax - .62) / .42) ** 2) - .16 * np.exp(-(ax / .3) ** 2) - 1.05 * t ** 1.9
-    zm = -6.22 - .10 * np.exp(-(ax / .55) ** 2) + .07 * np.exp(-((ax - 1.25) / .6) ** 2) - .17 * t ** 3
-    zl = -7.72 + 1.24 * t ** 2.4
+    zu = -5.38 + .10 * np.exp(-((ax - .6) / .4) ** 2) - .10 * np.exp(-(ax / .3) ** 2) - 1.02 * t ** 1.7
+    zm = -6.14 - .34 * t ** 2.2
+    zl = -7.35 + .84 * t ** 2.2
     return zu, zm, zl
 
 
@@ -185,9 +171,9 @@ def lash(p):
     r = length(ex, ey, ez)
     u = ex / EYE_W
     hu, _ = eyelid_heights(np.clip(u, -1, 1))
-    hu = hu + np.maximum(u - 1, 0) * 1.1
-    w = .05 + .11 * step(-1.0, .5, u) * (1 - .95 * step(.95, 1.2, u))
-    e = np.maximum(np.abs(ez - hu - .03) - w, np.maximum(np.abs(u - .1) - 1.08, ey))
+    hu = hu + np.maximum(u - 1, 0) * 1.3 + .10
+    w = .10 + .15 * step(-1.0, .6, u) * (1 - .95 * step(1.0, 1.32, u))
+    e = np.maximum(np.abs(ez - hu - .03) - w, np.maximum(np.abs(u - .16) - 1.16, ey))
     return smax(e, np.abs(r - (EYE_R + .27)) - .11, .06)
 
 
@@ -195,12 +181,12 @@ def brow(p):
     """Thick block brows, a little higher at the outer third."""
     x, y, z = p
     ax = np.abs(x)
-    t = np.clip((ax - 1.15) / (5.75 - 1.15), 0, 1)
-    mid = 1.62 + .50 * np.sin(np.minimum(t / .7, 1) * np.pi / 2) - .62 * step(.6, 1, t)
-    h = .74 - .08 * t - .42 * step(.62, 1, t)
-    e = np.maximum(np.abs(z - mid) - h, np.maximum(1.12 + .2 * (z - mid) - ax, ax - 5.8))
+    t = np.clip((ax - 1.35) / (6.3 - 1.35), 0, 1)
+    mid = 2.18 + .62 * np.sin(np.minimum(t / .72, 1) * np.pi / 2) - .75 * step(.62, 1, t)
+    h = .78 - .06 * t - .56 * step(.60, 1, t)
+    e = np.maximum(np.abs(z - mid) - h, np.maximum(1.30 - .22 * (z - mid) - ax, ax - 6.35))
     s = head(p, neck=False)
-    return smax(smax(e, s - .20, .16), -s - .25, .05)
+    return smax(smax(e, s - .24, .10), -s - .25, .05)
 
 
 if __name__ == "__main__":
@@ -212,18 +198,20 @@ if __name__ == "__main__":
     v, f = mesh(head, xs, ys, zs)
     v = close_mouth(v)
     lm, isup = lip_mask(v)
-    col = np.array([134, 78, 52.]) * (1 - lm[:, None]) + np.where(isup[:, None], [98, 54, 41.], [128, 74, 56.]) * lm[:, None]
-    bv, bf = mesh(brow, spaced(-6.3, 6.3, h), spaced(-10.5, -3, h), spaced(.6, 3.8, h * .7))
-    lv, lf = mesh(lash, spaced(-6, 6, h * .5), spaced(-8.4, -5, h * .5), spaced(-.9, 1.6, h * .4))
+    col = np.array([156, 91, 58.]) * (1 - lm[:, None]) + np.where(isup[:, None], [104, 55, 42.], [146, 82, 60.]) * lm[:, None]
+    bv, bf = mesh(brow, spaced(-6.9, 6.9, h), spaced(-10.5, -3, h), spaced(.9, 4.4, h * .7))
+    lv, lf = mesh(lash, spaced(-7, 7, h * .5), spaced(-8.4, -4, h * .5), spaced(-1.2, 1.9, h * .4))
     out = dict(center=np.array([0, 0, -2.0]), extent=31.0, head_v=v, head_f=f, head_c=col, brow_v=bv, brow_f=bf, brow_c=np.array([28, 20, 22.]), lash_v=lv, lash_f=lf, lash_c=np.array([16, 11, 13.]))
     import trimesh
-    s = trimesh.creation.icosphere(4, EYE_R)
+    s = trimesh.creation.icosphere(6, EYE_R)
     for n, sx in (("eyeL", 1), ("eyeR", -1)):
         ev = np.asarray(s.vertices) + EYE * [sx, 1, 1]
         dirv = np.asarray(s.vertices) / EYE_R
         look = np.array([-.0 * sx, -1, .02]); look /= np.linalg.norm(look)
         ang = np.degrees(np.arccos(np.clip(dirv @ look, -1, 1)))
-        c = np.full((len(ev), 3), 238.); c[ang < 27] = (74, 44, 30); c[ang < 13] = (12, 9, 10)
+        c = np.full((len(ev), 3), 240.); c[ang < 27] = (44, 24, 18); c[ang < 24] = (104, 58, 34); c[ang < 12] = (14, 10, 11)
+        c[dirv[:, 2] * EYE_R > .30] *= .72                                             # shadow of the lid
+        hi = np.array([-.17, -1, .10]); hi /= np.linalg.norm(hi); c[dirv @ hi > np.cos(np.radians(4.5))] = 255
         out[n + "_v"], out[n + "_f"], out[n + "_c"] = ev, np.asarray(s.faces), c
     np.savez(sys.argv[1], **out)
     print(len(v), len(f), round(time.time() - t, 1), "s")
