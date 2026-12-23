@@ -148,6 +148,17 @@ func _run() -> void:
 	pad._sample_diagnostics(0.0)
 	check(pad.diagnostic_events.button_mismatch == 1, "Held action mismatch not counted once")
 	pad.drop()
+	var opened := []
+	pad.menu_requested.connect(func(page: String) -> void: opened.append(page))
+	pad.spots["phone"] = [Vector2(324, 48), 26.0]
+	var phone_touch := InputEventScreenTouch.new()
+	phone_touch.index = 9
+	phone_touch.position = Vector2(324, 48)
+	phone_touch.pressed = true
+	pad._input(phone_touch)
+	check(opened == ["phone"], "Phone shortcut did not emit menu request")
+	check(pad._move_id == -1 and pad._look_id == -1, "Phone shortcut claimed a gameplay finger")
+	pad.drop()
 	pad.queue_free()
 	print("Touch regression failures: ", failures)
 	quit(1 if failures else 0)
