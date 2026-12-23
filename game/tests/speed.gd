@@ -6,7 +6,7 @@ func _ready() -> void:
 	Game.intro = false
 	var game: Game = load("res://world/game.tscn").instantiate()
 	add_child(game)
-	for s: Array in [["roof", Vector3(15.5, 17.5, -11.6)], ["street", Vector3(6.0, 0.3, 2.0)]]:
+	for s: Array in [["party", Vector3(15.5, 17.5, -11.6) if City.now == "westbrook" else Vector3(-90, 4.6, 6)], ["street", City.at("cross")[4] + Vector3(6, 0.3, 2)]]:
 		game.player.global_position = s[1]
 		if s[0] == "street":
 			game.accuse("miles/miles_body", s[1])

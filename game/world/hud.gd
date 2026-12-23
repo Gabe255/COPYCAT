@@ -64,7 +64,8 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for q in game.people:
-		_pic(q.look().get_file())
+		if not q.crew:                                            # nobody wears a friend's face
+			_pic(q.look().get_file())
 	for named: String in ["miles_body", "suit_0", "suit_1", "suit_2", "suit_7", "blazer_3"]:
 		_pic(named)
 	_split.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

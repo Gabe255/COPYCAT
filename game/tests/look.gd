@@ -82,6 +82,56 @@ func _ready() -> void:
 			game.hud.title("Seeing Double", "the Lantern House, by invitation only", Hud.CREW.dre[1])
 			await _wait(0.8)
 			await _shot("s_title")
+		"play":                                                       # CITY=miami: from behind his back, doing things
+			game.story.step = 99
+			game.side.open()
+			game.money = 1240
+			p.gun.give("pistol", 30)
+			var walk := func(at: Vector3, yaw: float, secs: float) -> void:
+				p.global_position = at
+				p.yaw = yaw
+				p.pitch = -0.06
+				p.body.rotation.y = yaw + PI
+				Input.action_press("forward")
+				await _wait(secs)
+				Input.action_release("forward")
+			await walk.call(Vector3(67.5, 0.3, 30), 0.0, 1.4)
+			await _shot("p_strip")
+			await walk.call(Vector3(82, 0.3, 14), -1.2, 1.4)
+			await _shot("p_beach")
+			await walk.call(Vector3(-74, 0.5, 14), 0.35, 1.2)
+			await _shot("p_marina")
+			await walk.call(Vector3(-30, 0.3, -8), 0.0, 1.4)
+			await _shot("p_lane")
+			var c := game.traffic.make("sports", Vector3(62, 0.0, 40), PI / 2.0)
+			p.get_in(c)
+			Input.action_press("forward")
+			await _wait(1.9)
+			await _shot("p_drive")
+			game.accuse(p.thief.look(), p.global_position, 4)
+			await _wait(1.2)
+			await _shot("p_chase")
+			Input.action_release("forward")
+			p.get_out()
+			game._calm()
+			p.global_position = Vector3(53.0, 0.3, 8.0)
+			game.accuse(p.thief.look(), p.global_position, 3)
+			p.gun.draw("pistol")
+			p.yaw = -0.4
+			await _wait(2.2)
+			Input.action_press("aim")
+			await _wait(0.6)
+			Input.action_press("fire")
+			await _wait(0.1)
+			await _shot("p_fight")
+			Input.action_release("fire")
+			Input.action_release("aim")
+			game._calm()
+			p.gun.draw("")
+			p.global_position = Vector3(-90, 4.7, 8)
+			p.yaw = 0.0
+			await _wait(1.0)
+			await _shot("p_yacht")
 		"roof":
 			game.story.begin(5)
 			game.story.fell = false
