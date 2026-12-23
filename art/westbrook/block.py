@@ -1,4 +1,4 @@
-"""Westbrook, first block: Marlow St (east-west) meets Tenth Ave (north-south). Writes the raw geometry for bake.py."""
+"""Westbrook's first block, where Marlow St (east-west) meets Tenth Ave (north-south). town.py lays the rest of the city around it."""
 import sys
 import numpy as np
 from kit import Kit, Z, lin
@@ -12,18 +12,8 @@ ROOF = GF + 4 * FH
 WARM, PINK, TEAL, VIOLET, SODIUM = (1, .86, .66), (1, .40, .70), (.34, .95, .92), (.68, .42, 1), (1, .80, .56)
 
 
-def ground():
+def markings():
     q = K.quad
-    X, Y = 70, 52
-    q("asphalt", (-X, -RM, 0), (2 * X, 0, 0), (0, 2 * RM, 0), tile=5)
-    for y0, y1 in ((-Y, -RM), (RM, Y)): q("asphalt", (-RT, y0, 0), (2 * RT, 0, 0), (0, y1 - y0, 0), tile=5)
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            x0, x1 = sorted((sx * RT, sx * X)); y0, y1 = sorted((sy * RM, sy * MY)); a0, a1 = sorted((sx * RT, sx * TX)); b0, b1 = sorted((sy * MY, sy * Y))
-            q("sidewalk", (x0, y0, CURB), (x1 - x0, 0, 0), (0, y1 - y0, 0)); q("sidewalk", (a0, b0, CURB), (a1 - a0, 0, 0), (0, b1 - b0, 0))
-            kerb = (.82, .8, .78)
-            o, u = ((x0, sy * RM, 0), (x1 - x0, 0, 0)) if sy > 0 else ((x1, sy * RM, 0), (x0 - x1, 0, 0)); q("concrete", o, u, (0, 0, CURB), col=kerb)
-            c0, c1 = sorted((sy * RM, sy * Y)); o, u = ((sx * RT, c1, 0), (0, c0 - c1, 0)) if sx > 0 else ((sx * RT, c0, 0), (0, c1 - c0, 0)); q("concrete", o, u, (0, 0, CURB), col=kerb)
     paint, yel = (.86, .85, .80), (.92, .72, .26)
     m = lambda x, y, w, d, c: q("plain", (x - w / 2, y - d / 2, .012), (w, 0, 0), (0, d, 0), col=c)
     for s in (-1, 1):
@@ -96,13 +86,7 @@ def buildings():
     for x0, x1, y0, y1, up, mat, f in ((8, 24, 25, 40, 2, "brick_white", "w"), (8, 24, 40, 56, 5, "brick_plum", "w"), (-24, -8, 25, 41, 5, "brick_red", "e"), (-24, -8, 41, 56, 3, "brick_tan", "e"),
                                        (8, 24, -41, -25, 4, "brick_red", "w"), (8, 24, -56, -41, 3, "brick_white", "w"), (-24, -8, -42, -25, 4, "brick_white", "e"), (-24, -8, -56, -42, 5, "brick_tan", "e")):
         h = building(x0, y0, x1, y1, up, mat, (1, 1, 1), stone, f); w = y1 - y0
-        K.shutter((x0, y1, 0) if f == "w" else (x1, y0, 0), S_ if f == "w" else N, w, GF, (.2, .18, .26), ["poster1", "poster3"]); K.roof(x0, y0, x1, y1, h, mat, (1, 1, 1)); rooftop_bits(x0, y0, x1, y1, h, up == 5)
-    # buildings that close the ends of the streets
-    for x0, y0, x1, y1, up, mat, f in ((70, -24, 84, 24, 5, "brick_red", "w"), (-84, -24, -70, 24, 4, "brick_tan", "e"), (-22, 52, 22, 66, 5, "brick_tan", "s"), (-22, -66, 22, -52, 4, "brick_plum", "n")):
-        building(x0, y0, x1, y1, up, mat, (.9, .88, .92), stone, f, .5)
-        o, hu, w = dict(w=((x0, y1, 0), S_, y1 - y0), e=((x1, y0, 0), N, y1 - y0), s=((x0, y0, 0), E, x1 - x0), n=((x1, y1, 0), W, x1 - x0))[f]
-        for i in range(3): K.shutter(np.array(o, float) + hu * w / 3 * i, hu, w / 3, GF, (.2, .18, .26))
-        K.quad("roof", (x0, y0, GF + up * FH), (x1 - x0, 0, 0), (0, y1 - y0, 0), seg=4)
+        K.shutter((x0, y1, 0) if f == "w" else (x1, y0, 0), S_ if f == "w" else N, w, GF, (.34, .30, .42), ["poster1", "poster3"]); K.roof(x0, y0, x1, y1, h, mat, (1, 1, 1)); rooftop_bits(x0, y0, x1, y1, h, up == 5)
     K.box("metal", (-30, 17, GF + 2 * FH), (.3, .3, 2.2)); K.box("metal", (-34, 17, GF + 2 * FH), (.3, .3, 2.2))           # billboard over the laundry
     K.box("plain", (-32, 16.9, GF + 2 * FH + 2.2), (9.3, .3, 4.8), col=ink, bottom=True); K.sign("billboard", (-36.5, 16.74, GF + 2 * FH + 2.35), E * 9, Z * 4.5, 1.1); K.light((-32, 14, GF + 2 * FH + 4), (1, .55, .75), 260, .8)
 
@@ -192,9 +176,6 @@ def street_things():
     for x in (-53, -36, -20, 22, 38.5, 53): tree(x, RM + 1.0)
     for x in (-46, -29, -14, 30, 40, 58): tree(x, -RM - 1.0)
     for y in (30, 42, -28, -40): tree(RT + 1.0, y) if y < 0 else tree(-RT - 1.0, y)
-    cars = [(-34, 3.9, 0, (.50, .16, .18)), (-27.5, 3.9, 0, (.20, .30, .46)), (-49, 3.9, 0, (.78, .74, .66)), (28, 3.9, 0, (.36, .18, .50)), (35, 3.9, 0, (.16, .17, .20)), (49, 3.9, 0, (.20, .46, .44)),
-            (-19, -3.9, np.pi, (.86, .62, .22)), (-32, -3.9, np.pi, (.70, .70, .74)), (-42, -3.9, np.pi, (.24, .38, .28)), (33.5, -3.9, np.pi, (.74, .32, .22)), (44, -3.9, np.pi, (.26, .26, .32)), (2.9, 32, np.pi / 2, (.5, .5, .56)), (-2.9, -30, -np.pi / 2, (.22, .22, .36)), (-2.9, 22, -np.pi / 2, (.62, .22, .3))]
-    for i, (x, y, a, c) in enumerate(cars): car(x, y, a + r.uniform(-.02, .02), c, van=i in (2, 6, 10))
     for sx, sy in ((1, 1), (-1, 1), (-1, -1), (1, -1)):                                             # traffic lights and street names
         x, y = sx * (RT + .7), sy * (RM + .7); iron = (.18, .20, .22)
         K.tube("metal", (x, y, CURB), (x, y, 5.0), .09, .07, n=8, col=iron, rows=4); K.tube("metal", (x, y, 4.8), (x, y - sy * 3.4, 5.1), .05, n=6, col=iron)
@@ -341,19 +322,12 @@ def party(gap):
 
 
 def far_city():
-    for i in range(170):
-        a = r.uniform(0, 6.283); d = r.uniform(0, 1) ** .7 * 210 + 95; x, y = np.cos(a) * d, np.sin(a) * d
-        w, l = r.uniform(12, 24, 2); h = r.uniform(12, 34) + (r.uniform(20, 90) if d > 170 else 0); k = np.array([1, .95, 1.1]) * r.uniform(.45, .8) * (1.15 - d / 420)
+    for i in range(210):
+        a = r.uniform(0, 6.283); d = r.uniform(0, 1) ** .7 * 190 + 172; x, y = 28 + np.cos(a) * d, -10 + np.sin(a) * d
+        if y < -84 and abs(x - 28) < 190: y = -300 - r.uniform(0, 60)                                # the harbour stays open, the skyline is on the far shore
+        w, l = r.uniform(12, 24, 2); h = r.uniform(12, 34) + (r.uniform(20, 90) if d > 230 or y < -290 else 0); k = np.array([1, .95, 1.1]) * r.uniform(1.5, 2.6) * (1.15 - min(d, 300) / 420)
         o = r.random(2); T = 230
         for f, (p, u, wd) in enumerate((((x, y, 0), E, w), ((x + w, y, 0), N, l), ((x + w, y + l, 0), W, w), ((x, y + l, 0), S_, l))): K.quad("towers", p, u * wd, Z * h, (o[0] + f * .13, o[1] - h / T * 2, o[0] + f * .13 + wd / T, o[1]), k)
         K.quad("towers", (x, y, h), (w, 0, 0), (0, l, 0), (0, 0, .001, .001), k * .7)
         if h > 70: K.box("glow", (x + w / 2, y + l / 2, h), (.5, .5, 5), col=(.10, .10, .14)); K.box("glow", (x + w / 2, y + l / 2, h + 5), (1.0, 1.0, 1.0), col=(1, .16, .16))
-    K.quad("towers", (-330, -330, -.4), (660, 0, 0), (0, 660, 0), (0, 0, .001, .001), (.5, .5, .6))
-
-
-if __name__ == "__main__":
-    ground(); buildings(); y0 = fire_escape(); garage(); court(); party((y0, y0 + 7.6) if False else (y0 + 6.0, y0 + 7.5)); street_things(); far_city()
-    mats = sorted({p[0] for p in K.parts}); V, UV, F, C, M = [], [], [], [], []; n = 0
-    for m, v, u, f, c in K.parts: V.append(v); UV.append(u); F.append(f + n); C.append(c); M.append(np.full(len(f), mats.index(m))); n += len(v)
-    np.savez(sys.argv[1], v=np.concatenate(V), uv=np.concatenate(UV), f=np.concatenate(F), c=np.concatenate(C), m=np.concatenate(M), mats=np.array(mats), lights=np.array(K.lights))
-    print("verts", n, "tris", sum(len(f) for f in F), "lights", len(K.lights), {m: int((np.concatenate(M) == i).sum()) for i, m in enumerate(mats)})
+    K.quad("towers", (-400, -80, -.4), (860, 0, 0), (0, 480, 0), (0, 0, .001, .001), (.5, .5, .6))

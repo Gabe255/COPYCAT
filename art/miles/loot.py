@@ -63,11 +63,11 @@ THINGS = {
 top = 58; a, b = chain(top); THINGS["chain"] = (plinth(top, 17) + a, b)
 
 
-def mesh(piece, ao):
-    field, col, (w, d, z0, z1) = piece; h = .55 if max(w, d) < 20 else .7
+def mesh(piece, ao, h=None, target=800):
+    field, col, (w, d, z0, z1) = piece; h = h or (.55 if max(w, d) < 20 else .7)
     ax = [np.arange(-w - 1, w + 1 + h, h, "f4"), np.arange(-d - 1, d + 1 + h, h, "f4"), np.arange(z0 - 1.5, z1 + 1.5, h, "f4")]; f = np.asarray(field(np.meshgrid(*ax, indexing="ij")), "f4")
     v, t, _, _ = marching_cubes(f, 0.); v = np.stack([np.interp(v[:, i], np.arange(len(ax[i])), ax[i]) for i in range(3)], 1)
-    if len(t) > 800: v, t = fast_simplification.simplify(v.astype("f4"), t.astype("i4"), target_count=800, agg=3)
+    if len(t) > target: v, t = fast_simplification.simplify(v.astype("f4"), t.astype("i4"), target_count=target, agg=3)
     n = normals(field, v.astype("f4"), .2)
     if (np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]) * n[t].sum(1)).sum() < 0: t = t[:, ::-1]
     c = np.asarray(col(v) if callable(col) else np.tile(np.array(col, float), (len(v), 1)), float)
@@ -91,4 +91,4 @@ def main(out):
     open(out + "loot.glb", "wb").write(trimesh.exchange.gltf.export_glb(s, include_normals=True))
 
 
-main(sys.argv[1])
+if __name__ == "__main__": main(sys.argv[1])

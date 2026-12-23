@@ -2,8 +2,7 @@ class_name Person extends CharacterBody3D
 ## Anyone on the block who is not Miles. Citizens stroll, mind their stall or dance; officers patrol, chase and search.
 
 enum { CALM, LOOK, CHASE, SEARCH }
-const SPOTS: Array[Vector2] = [Vector2(-60, -7), Vector2(-44, -7), Vector2(-30, -7), Vector2(-14, -7), Vector2(12, -6.6), Vector2(24, -7), Vector2(35, -6.6), Vector2(47, -7), Vector2(60, -7), Vector2(-58, 7), Vector2(-42, 7),
-	Vector2(-28, 7), Vector2(-12, 7), Vector2(14, 7.2), Vector2(24, 7.4), Vector2(40, 7), Vector2(56, 7), Vector2(6, -20), Vector2(6, -32), Vector2(-6, -22), Vector2(-6, -36), Vector2(6, 20), Vector2(-6, 22), Vector2(6, 36), Vector2(-6, 34), Vector2(40, 13), Vector2(46, 20)]
+const SPOTS: Array[Vector2] = [Vector2(-60, -7), Vector2(-44, -7), Vector2(-30, -7), Vector2(-14, -7), Vector2(12, -6.6), Vector2(24, -7), Vector2(35, -6.6), Vector2(47, -7), Vector2(60, -7), Vector2(-58, 7), Vector2(-42, 7), Vector2(-28, 7), Vector2(-12, 7), Vector2(14, 7.2), Vector2(24, 7.4), Vector2(40, 7), Vector2(56, 7), Vector2(6, -20), Vector2(6, -32), Vector2(-6, -22), Vector2(-6, -36), Vector2(6, 20), Vector2(-6, 22), Vector2(6, 36), Vector2(-6, 34), Vector2(40, 13), Vector2(46, 20), Vector2(-60, -58), Vector2(-36, -58), Vector2(-14, -58), Vector2(16, -58), Vector2(38, -58), Vector2(62, -58), Vector2(-50, -72), Vector2(-20, -72), Vector2(28, -72), Vector2(60, -72), Vector2(-60, 58), Vector2(-34, 58), Vector2(-12, 58), Vector2(18, 58), Vector2(42, 58), Vector2(66, 58), Vector2(-72, -40), Vector2(-72, -18), Vector2(-72, 22), Vector2(-72, 44), Vector2(72, -40), Vector2(72, -20), Vector2(72, 20), Vector2(72, 46), Vector2(-86, -30), Vector2(-86, 4), Vector2(-86, 30), Vector2(86, -40), Vector2(86, 46), Vector2(-70, 76), Vector2(-50, 75), Vector2(-30, 76), Vector2(-12, 75), Vector2(14, 75), Vector2(34, 76), Vector2(56, 75), Vector2(80, 76), Vector2(0, 84), Vector2(3, 92), Vector2(-3, 99), Vector2(4, 105), Vector2(0, 119), Vector2(-32, -34), Vector2(36, -32), Vector2(-40, 33), Vector2(34, 34), Vector2(48.5, -46), Vector2(-48.5, 47), Vector2(90, -18), Vector2(99, -16), Vector2(90, 18), Vector2(99, 16), Vector2(104, -6), Vector2(104, 6), Vector2(88, 0), Vector2(94, -8)]
 
 var game: Game
 var cop := false
@@ -242,6 +241,10 @@ func _stroll(dt: float) -> float:
 		if _wait <= 0.0:
 			_wait = randf_range(1.5, 6.0)
 			var s: Vector2 = SPOTS.pick_random()
+			for i in 3:                                  # mostly somewhere nearby; nobody crosses town every five minutes
+				var o: Vector2 = SPOTS.pick_random()
+				if o.distance_squared_to(Vector2(global_position.x, global_position.z)) < s.distance_squared_to(Vector2(global_position.x, global_position.z)):
+					s = o
 			_go(Vector3(s.x + randf_range(-1.5, 1.5), 0.15, s.y + randf_range(-0.8, 0.8)))
 	return 1.35
 

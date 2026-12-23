@@ -147,6 +147,12 @@ SIGNS = {  # name: (x, y, w, h) in pixels
     "shop0": (1024, 1536, 512, 256), "shop1": (1536, 1536, 512, 256), "shop2": (1024, 1792, 512, 256), "shop3": (1536, 1792, 512, 256)}
 
 
+MARKS = {  # second sheet, 2048 x 1024
+    "lantern": (0, 0, 1024, 192), "cinema": (1024, 0, 1024, 192), "showing": (0, 192, 1024, 128), "noodle": (1024, 192, 1024, 192), "pawn": (0, 320, 1024, 192), "diner": (1024, 384, 1024, 192), "pier": (0, 512, 1024, 192), "florist": (1024, 576, 1024, 192),
+    "hotel": (0, 704, 160, 320), "banner": (160, 704, 192, 320), "paint0": (352, 704, 192, 256), "paint1": (544, 704, 192, 256), "paint2": (736, 704, 192, 256), "paint3": (928, 768, 256, 192), "staff": (1184, 768, 256, 96), "exit": (1184, 864, 256, 96),
+    "station": (1440, 768, 608, 96), "garnet": (1440, 864, 304, 72), "dock": (1744, 864, 304, 72), "fish": (1440, 936, 304, 88), "win": (1744, 936, 304, 88)}
+
+
 def font(k, size):
     return ImageFont.truetype(os.path.join(HERE, "fonts", F[k]), size)
 
@@ -255,6 +261,50 @@ def signs():
     sheet.save(OUT + "signs.png", optimize=True)
 
 
+def marks():
+    sheet = Image.new("RGB", (2048, 1024), (20, 18, 26))
+    def board(name, bg, draw):
+        x, y, w, h = MARKS[name]; im = Image.new("RGB", (w, h), bg); draw(im, ImageDraw.Draw(im), w, h); sheet.paste(im, (x, y))
+    def simple(name, bg, text, k, fill, line, sub=None, glow=5):
+        def go(im, d, w, h):
+            d.rounded_rectangle((6, 6, w - 7, h - 7), 14, outline=line, width=4); m = h // 7
+            put(im, text, k, (m * 2, m, w - m * 4, h - m * 2 - (34 if sub else 0)), fill, glow)
+            if sub: put(im, sub, "bebas", (60, h - 48, w - 120, 28), line)
+        board(name, bg, go)
+    simple("lantern", (34, 18, 20), "LANTERN HOUSE", "bebas", (255, 206, 120), (214, 150, 70), "AUCTIONS  .  CURIOSITIES  .  BY INVITATION, MOSTLY", 4)
+    simple("cinema", (40, 14, 48), "THE BIG GLOW", "monoton", (255, 120, 210), (255, 206, 110), glow=7); simple("noodle", (60, 20, 22), "MIDNIGHT NOODLE", "bungee", (255, 226, 130), (255, 110, 90), "SLURP RESPONSIBLY")
+    simple("pawn", (20, 44, 40), "SECOND CHANCE PAWN", "bebas", (240, 236, 200), (240, 190, 80), "NO QUESTIONS  .  SOME ANSWERS"); simple("diner", (18, 34, 58), "Night Shift Diner", "script", (150, 236, 255), (255, 110, 130))
+    simple("pier", (22, 20, 52), "WESTBROOK PIER", "bungee", (255, 214, 100), (90, 226, 220), "RIDES  .  SNACKS  .  REGRETS"); simple("florist", (28, 50, 36), "Bloom & Gloom Flowers", "script", (255, 190, 214), (150, 220, 150))
+    simple("staff", (60, 18, 22), "STAFF ONLY", "bebas", (255, 236, 214), (214, 150, 70), glow=0); simple("exit", (10, 40, 24), "WAY OUT", "bebas", (150, 255, 180), (60, 200, 110)); simple("station", (24, 96, 72), "CANAL ST STATION", "bebas", (240, 244, 240), (230, 236, 230), glow=0)
+    for n, t in (("garnet", "CANAL ST"), ("dock", "DOCK ST")): simple(n, (24, 96, 72), t, "bebas", (240, 244, 240), (230, 236, 230), glow=0)
+    simple("fish", (20, 60, 90), "FRIED THINGS", "bungee", (255, 236, 160), (255, 190, 90)); simple("win", (110, 30, 70), "EVERYBODY WINS", "bungee", (255, 236, 160), (255, 130, 180))
+    board("showing", (246, 238, 214), lambda im, d, w, h: (d.rectangle((6, 6, w - 7, h - 7), outline=(180, 40, 60), width=4), put(im, "TONIGHT   HE'S RIGHT BEHIND YOU 3", "bebas", (40, 22, w - 80, h - 44), (40, 26, 40))))
+    def down(im, d, w, h):
+        d.rounded_rectangle((6, 6, w - 7, h - 7), 14, outline=(255, 90, 120), width=5)
+        for i, c in enumerate("HOTEL"): put(im, c, "bungee", (30, 22 + i * 56, w - 60, 48), (255, 120, 140), 5)
+    board("hotel", (30, 12, 28), down)
+    def cat(im, d, cx, cy, q, body, eye):
+        d.polygon([(cx - q, cy - q * .2), (cx - q * .92, cy - q * 1.35), (cx - q * .28, cy - q * .78)], fill=body); d.polygon([(cx + q, cy - q * .2), (cx + q * .92, cy - q * 1.35), (cx + q * .28, cy - q * .78)], fill=body)
+        d.ellipse((cx - q, cy - q * .9, cx + q, cy + q * .85), fill=body)
+        for e in (-1, 1): d.polygon([(cx + e * q * .72, cy - q * .22), (cx + e * q * .42, cy - q * .38), (cx + e * q * .16, cy - q * .02), (cx + e * q * .46, cy + q * .10)], fill=eye); d.ellipse((cx + e * q * .44 - 3, cy - q * .24, cx + e * q * .44 + 3, cy + q * .05), fill=body)
+        d.polygon([(cx - 7, cy + q * .24), (cx + 7, cy + q * .24), (cx, cy + q * .36)], fill=eye)
+    def banner(im, d, w, h):
+        d.rectangle((8, 8, w - 9, h - 9), outline=(240, 190, 90), width=3); cat(im, d, w // 2, 124, 58, (246, 196, 92), (40, 14, 24)); put(im, "THE MIDNIGHT", "bebas", (18, 204, w - 36, 32), (250, 226, 180)); put(im, "CAT", "bebas", (18, 238, w - 36, 44), (250, 226, 180)); put(im, "LATE VIEWING", "bebas", (30, 288, w - 60, 18), (240, 190, 90))
+    board("banner", (90, 20, 34), banner)
+    def art(i):
+        def go(im, d, w, h):
+            q = np.random.default_rng(40 + i); pal = [((30, 40, 70), (230, 150, 80), (240, 220, 180), (160, 50, 60)), ((200, 180, 150), (40, 70, 80), (220, 90, 70), (250, 240, 220)), ((50, 26, 56), (240, 200, 90), (220, 100, 130), (90, 190, 180)), ((90, 150, 170), (240, 210, 160), (50, 60, 90), (230, 120, 80))][i]
+            d.rectangle((0, 0, w, h), fill=pal[0])
+            if i == 0: d.ellipse((w * .52, h * .12, w * .82, h * .34), fill=pal[2]); [d.polygon([(0, h * (.5 + k * .13)), (w * .4, h * (.42 + k * .14)), (w, h * (.55 + k * .12)), (w, h), (0, h)], fill=tuple(int(a * (1 - k * .28)) for a in pal[1])) for k in range(4)]
+            elif i == 1:                                                    # a portrait with nobody's face
+                d.polygon([(w * .12, h), (w * .28, h * .70), (w * .72, h * .70), (w * .88, h)], fill=pal[1]); d.rectangle((w * .42, h * .55, w * .58, h * .75), fill=pal[2]); d.ellipse((w * .27, h * .16, w * .73, h * .64), fill=pal[2]); d.pieslice((w * .22, h * .08, w * .78, h * .60), 180, 360, fill=pal[1])
+            elif i == 2: [d.ellipse((x - s, y - s, x + s, y + s), fill=pal[1 + int(q.integers(0, 3))]) for x, y, s in zip(q.uniform(0, w, 26), q.uniform(0, h, 26), q.uniform(6, 34, 26))]
+            else: d.rectangle((0, h * .58, w, h), fill=pal[2]); d.polygon([(w * .2, h * .58), (w * .5, h * .2), (w * .5, h * .58)], fill=pal[1]); d.polygon([(w * .53, h * .58), (w * .53, h * .28), (w * .78, h * .58)], fill=pal[3]); d.polygon([(w * .15, h * .62), (w * .85, h * .62), (w * .74, h * .76), (w * .26, h * .76)], fill=pal[1])
+        board(f"paint{i}", (0, 0, 0), go)
+    for i in range(4): art(i)
+    sheet.save(OUT + "marks.png", optimize=True)
+
+
 def skyline():
     """Far towers with lit windows, tiles sideways."""
     n = (1024, 512); im = np.zeros((n[1], n[0], 3)); im[:] = (22, 20, 38)
@@ -268,4 +318,4 @@ def skyline():
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    surfaces(); windows(); signs(); skyline()
+    surfaces(); windows(); signs(); marks(); skyline()

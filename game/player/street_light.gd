@@ -3,6 +3,7 @@ class_name StreetLight extends Node3D
 
 const COUNT := 4
 static var spots: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/westbrook/lights.json"))
+static var _grid := {}
 var _lamps: Array[OmniLight3D] = []
 var _at: Array[int] = []
 var _next: Array[int] = []
@@ -50,9 +51,14 @@ static func blob() -> MeshInstance3D:
 
 ## Direction and colour of the lamp light at a place, all lamps added up.
 static func lamp_at(p: Vector3) -> Array:
+	if _grid.is_empty():
+		for s: Array in spots:
+			for x in range(floori((s[0] - 16.0) / 16.0), floori((s[0] + 16.0) / 16.0) + 1):
+				for z in range(floori((s[2] - 16.0) / 16.0), floori((s[2] + 16.0) / 16.0) + 1):
+					_grid.get_or_add(Vector2i(x, z), []).append(s)
 	var dir := Vector3.UP * 0.2
 	var col := Vector3.ZERO
-	for s: Array in spots:
+	for s: Array in _grid.get(Vector2i(floori(p.x / 16.0), floori(p.z / 16.0)), []):
 		var to := Vector3(s[0], s[1], s[2]) - p
 		var d := to.length()
 		if d < 16.0:

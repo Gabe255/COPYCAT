@@ -53,7 +53,7 @@ var _loot_scene: Node3D = load("res://assets/loot/loot.glb").instantiate()
 func _ready() -> void:
 	add_child(load("res://world/westbrook.tscn").instantiate())
 	var map := get_world_3d().navigation_map
-	NavigationServer3D.map_set_cell_size(map, 0.1)
+	NavigationServer3D.map_set_cell_size(map, 0.15)
 	NavigationServer3D.map_set_cell_height(map, 0.1)
 	var ways := NavigationRegion3D.new()
 	ways.navigation_mesh = load(NAV)

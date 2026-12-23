@@ -15,9 +15,7 @@ const GOLD := Color(1.0, 0.76, 0.30)
 const RED := Color(1.0, 0.27, 0.30)
 const MAP := Rect2(22, 22, 176, 176)
 const PER_M := 2.6
-## the block from above, for the map: x0, z0, x1, z1
-const BLOCKS: Array[Rect2] = [Rect2(8, -25, 18, 16), Rect2(26, -25, 12, 16), Rect2(38, -25, 14, 16), Rect2(52, -25, 18, 16), Rect2(-24, -25, 16, 16), Rect2(-37, -25, 13, 16), Rect2(-52, -25, 15, 16), Rect2(-70, -25, 18, 16),
-	Rect2(-25, 9, 17, 16), Rect2(-39, 9, 14, 16), Rect2(-54, 9, 15, 16), Rect2(-70, 9, 16, 16), Rect2(52, 9, 18, 16), Rect2(8, -56, 16, 31), Rect2(-24, -56, 16, 31), Rect2(8, 25, 16, 31), Rect2(-24, 25, 16, 31)]
+static var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/westbrook/map.json"))      # the town from above
 
 var game: Game
 var _map := Control.new()
@@ -425,10 +423,13 @@ func _draw_map() -> void:
 	var mid := MAP.size * 0.5
 	_map.draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.15, 0.13, 0.20, 0.88))
 	_map.draw_set_transform_matrix(Transform2D(p.yaw, Vector2(PER_M, PER_M), 0.0, mid) * Transform2D(0.0, -me))
-	_map.draw_rect(Rect2(-70, -5, 140, 10), Color(0.34, 0.31, 0.42))
-	_map.draw_rect(Rect2(-4, -52, 8, 104), Color(0.34, 0.31, 0.42))
-	for b in BLOCKS:
-		_map.draw_rect(b, Color(0.07, 0.06, 0.10))
+	var near := Rect2(me - Vector2(55, 55), Vector2(110, 110))
+	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.07, 0.06, 0.10)]]:
+		for r: Array in plan[part[0]]:
+			var box := Rect2(r[0], r[1], r[2], r[3])
+			if near.intersects(box):
+				_map.draw_rect(box, part[1])
+	_map.draw_rect(Rect2(plan.house[0], -plan.house[3], plan.house[2] - plan.house[0], plan.house[3] - plan.house[1]), Color(0.42, 0.27, 0.12))
 	_map.draw_rect(Rect2(8, 9, 20, 16), Color(0.10, 0.34, 0.34))
 	_map.draw_rect(Rect2(28, 9, 24, 16), Color(0.24, 0.18, 0.34))
 	for q in game.people:

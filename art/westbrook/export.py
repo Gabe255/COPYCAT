@@ -2,8 +2,8 @@
 import json, struct, sys
 import numpy as np
 
-EXPOSE, RANGE = 1.0, 6.0
-GLOWS = ("windows", "signs", "glow", "towers", "neon")
+EXPOSE, RANGE = 1.18, 6.0
+GLOWS = ("windows", "signs", "marks", "glow", "towers", "neon")
 
 
 def main(raw, light, out):
@@ -19,11 +19,12 @@ def main(raw, light, out):
     L = L / (1 + L.max(1, keepdims=True) * .22)                    # hot spots under lamps roll off instead of burning out
     col = np.where(glow[:, None], c, c * L * EXPOSE)
     col = np.sqrt(np.clip(col / RANGE, 0, 1))                      # square root keeps the dark end smooth in 8 bits
-    mid = v[f].mean(1); far = np.abs(mid[:, :2]).max(1) > 90
+    mid = v[f].mean(1); far = np.hypot(mid[:, 0] - 28, mid[:, 1] + 10) > 166
     roof = (mid[:, 0] > 5) & (mid[:, 0] < 27) & (mid[:, 1] > 8) & (mid[:, 1] < 26) & (mid[:, 2] > 17.3)
     inside = (mid[:, 0] > 8.2) & (mid[:, 0] < 27.8) & (mid[:, 1] > -24.8) & (mid[:, 1] < -9.3) & (mid[:, 2] < 6.7)
-    ix = np.clip((mid[:, 0] + 84) // 28, 0, 5).astype(int); iy = np.clip((mid[:, 1] + 66) // 44, 0, 2).astype(int)
-    piece = np.where(far, 100, np.where(roof, 101, np.where(inside, 102, ix * 3 + iy)))
+    house = (mid[:, 0] > 108.3) & (mid[:, 0] < 137.7) & (np.abs(mid[:, 1]) < 12.7) & (mid[:, 2] < 7.4)
+    ix = np.clip((mid[:, 0] + 104) // 34, 0, 7).astype(int); iy = np.clip((mid[:, 1] + 126) // 36, 0, 5).astype(int)
+    piece = np.where(far, 100, np.where(roof, 101, np.where(inside, 102, np.where(house, 103, ix * 6 + iy))))
     blob, views, acc, meshes, nodes = b"", [], [], [], []
 
     def put(a, kind, target, comp, **k):
@@ -39,7 +40,7 @@ def main(raw, light, out):
             rgba = (np.c_[col[used], np.ones(len(used))] * 65535).round().astype("u2")
             prims.append(dict(material=i, indices=put(idx.reshape(-1).astype("u4"), "SCALAR", 34963, 5125), attributes=dict(
                 POSITION=put(q, "VEC3", 34962, 5126, min=q.min(0).tolist(), max=q.max(0).tolist()), TEXCOORD_0=put(uv[used].astype("f4"), "VEC2", 34962, 5126), COLOR_0=put(rgba, "VEC4", 34962, 5123, normalized=True))))
-        name = {100: "far", 101: "roof", 102: "garage"}.get(int(p), f"block{int(p)}"); meshes.append(dict(name=name, primitives=prims)); nodes.append(dict(name=name, mesh=len(meshes) - 1))
+        name = {100: "far", 101: "roof", 102: "garage", 103: "house"}.get(int(p), f"block{int(p)}"); meshes.append(dict(name=name, primitives=prims)); nodes.append(dict(name=name, mesh=len(meshes) - 1))
     js = json.dumps(dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, materials=[dict(name=n, doubleSided=True) for n in mats], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])).encode()
     js += b" " * (-len(js) % 4)
     with open(out + "block.glb", "wb") as h:

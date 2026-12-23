@@ -1,8 +1,8 @@
 """Building kit: collects quads by material, in metres (x east, y north, z up)."""
 import numpy as np
-from textures import SIGNS
+from textures import MARKS, SIGNS
 
-GLOW = {"windows", "signs", "glow", "towers"}          # shine on their own, everything else is lit by the bake
+GLOW = {"windows", "signs", "marks", "glow", "towers"}          # shine on their own, everything else is lit by the bake
 HIDDEN = "col"                                          # collision only
 Z = np.array([0, 0, 1.0])
 
@@ -69,8 +69,8 @@ class Kit:
         for a, b in zip(pts[:-1], pts[1:]): self.tube(mat, a, b, r, n=n, col=col, cap=False)
 
     def sign(self, name, o, u, v, power=1.0, pad=0.0):
-        x, y, w, h = SIGNS[name]; e = 3 / 2048
-        self.quad("signs", o, u, v, (x / 2048 + e, y / 2048 + e, (x + w) / 2048 - e, (y + h) / 2048 - e), np.array([1, 1, 1.]) * power ** (1 / 2.2))
+        x, y, w, h = SIGNS.get(name) or MARKS[name]; e = 3 / 2048; S = 2048 if name in SIGNS else 1024
+        self.quad("signs" if name in SIGNS else "marks", o, u, v, (x / 2048 + e, y / S + e, (x + w) / 2048 - e, (y + h) / S - e), np.array([1, 1, 1.]) * power ** (1 / 2.2))
 
     def light(self, p, col, power, size=.25, down=False):
         self.lights.append((*p, *lin(col), power, size, float(down)))
@@ -112,6 +112,16 @@ class Kit:
             b = o + Z * (z0 + k * fh)
             self.wall(mat, b, hu * width, fh, col, [(i * bw + (bw - w) / 2, .85, w, h) for i in range(n)])
             for i in range(n): self.window(b + hu * (i * bw + (bw - w) / 2) + Z * .85, hu, w, h, mat, col, trim, lit, ac)
+
+    def glass(self, o, hu, width, z0, floors, fh, trim, lit=.5, bay=2.8):
+        """Windows laid on a wall that is already there: a tenth of the triangles of facade()."""
+        o, hu = np.asarray(o, float), np.asarray(hu, float); nn = np.cross(hu, Z); n = max(1, round(width / bay)); bw = width / n; w, h, r = min(1.3, bw * .52), 1.75, self.r; fr = (.16, .15, .20)
+        for k in range(floors):
+            for i in range(n):
+                p = o + hu * (i * bw + (bw - w) / 2) + Z * (z0 + k * fh + .85); on = r.random() < lit; j = r.integers(0, 12) if on else r.integers(12, 16); q, e = .25, .004
+                self.quad("windows", p + nn * .03, hu * w, Z * h, (j % 4 * q + e, j // 4 * q + e, j % 4 * q + q - e, j // 4 * q + q - e), np.full(3, r.uniform(.75, 1.05) if on else .8))
+                self.quad("plain", p + nn * .05 + Z * (h * .5 - .035), hu * w, Z * .07, col=fr); self.quad("concrete", p + nn * .16 - hu * .12 - Z * .14, hu * (w + .24), Z * .14, col=trim, seg=3); self.quad("concrete", p + nn * .16 - hu * .12, hu * (w + .24), nn * -.16, col=trim, seg=3)
+                self.quad("concrete", p + nn * .08 - hu * .12 + Z * h, hu * (w + .24), Z * .24, col=trim, seg=3)
 
     def cornice(self, o, hu, width, z, trim, big=True):
         o = np.asarray(o, float); n = np.cross(hu, Z); m = o + hu * width / 2; yaw = np.arctan2(hu[1], hu[0])
@@ -160,7 +170,7 @@ class Kit:
     def shutter(self, o, hu, width, h, frame, poster=None):
         o, hu = np.asarray(o, float), np.asarray(hu, float); n = np.cross(hu, Z); yaw = np.arctan2(hu[1], hu[0])
         for a in (0.0, width - .5): self.box("concrete", o + hu * (a + .25) - n * .05, (.5, .5, h), yaw, frame)
-        self.quad("shutter", o + hu * .5 - n * .1, hu * (width - 1), Z * (h - 1), col=(.72, .7, .78), tile=1.0)
+        self.quad("shutter", o + hu * .5 - n * .1, hu * (width - 1), Z * (h - 1), col=(.90, .88, .95), tile=1.0)
         self.box("plain", o + hu * width / 2 + n * .05 + Z * (h - 1), (width - 1, .4, 1), yaw, np.asarray(frame) * .7, bottom=True)
         for i, p in enumerate(poster or ()): self.sign(p, o + hu * (1.0 + i * 1.15) - n * .085 + Z * .9, hu * .8, Z * 1.2, .30)
 

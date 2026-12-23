@@ -5,7 +5,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 s = bpy.context.scene; s.render.engine = "CYCLES"; s.cycles.samples = int(a[2]); s.cycles.use_denoising = False
 s.cycles.max_bounces = 2; s.cycles.diffuse_bounces = 2; s.cycles.sample_clamp_indirect = 4
 w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; b = w.node_tree.nodes["Background"]; b.inputs[0].default_value = (.40, .38, .80, 1); b.inputs[1].default_value = .85
-d = np.load(a[0]); mats = list(d["mats"]); skip = [i for i, m in enumerate(mats) if m in ("windows", "signs", "glow", "towers", "neon", "col")]
+d = np.load(a[0]); mats = list(d["mats"]); skip = [i for i, m in enumerate(mats) if m in ("windows", "signs", "marks", "glow", "towers", "neon", "col")]
 keep = ~np.isin(d["m"], skip); f = d["f"][keep]; m = d["m"][keep]
 used = np.unique(f); back = np.full(len(d["v"]), -1); back[used] = np.arange(len(used)); f = back[f]
 me = bpy.data.meshes.new("block"); me.vertices.add(len(used)); me.vertices.foreach_set("co", d["v"][used].ravel())

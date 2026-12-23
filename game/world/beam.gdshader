@@ -5,5 +5,5 @@ uniform vec3 colour = vec3(1.0);
 uniform float power = 1.0;
 void fragment() {
 	float side = pow(abs(dot(normalize(NORMAL), VIEW)), 2.0);
-	ALBEDO = colour * power * side * pow(1.0 - UV.y, 1.4) * 0.34;
+	ALBEDO = colour * COLOR.rgb * power * side * pow(1.0 - UV.y, 1.4) * 0.34 * smoothstep(0.4, 3.0, -VERTEX.z);
 }
