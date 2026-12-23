@@ -6,12 +6,13 @@ const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
 const FONT := preload("res://assets/fonts/PermanentMarker-Regular.ttf")
 ## action: where from the bottom right corner, and how big
-const BUTTONS := {"jump": [Vector2(100, 112), 52.0], "run": [Vector2(212, 70), 42.0], "sneak": [Vector2(82, 226), 38.0], "act": [Vector2(218, 184), 54.0], "copy": [Vector2(330, 112), 42.0]}
+const BUTTONS := {"jump": [Vector2(100, 112), 52.0], "run": [Vector2(212, 70), 42.0], "sneak": [Vector2(82, 226), 38.0], "copy": [Vector2(222, 194), 60.0], "act": [Vector2(348, 112), 48.0]}
 
 var active := DisplayServer.is_touchscreen_available()
 var pad := false                  # the last thing pressed was a controller
 var stick := Vector2.ZERO
-var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": ""}
+var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY"}
+var whose: Texture2D              # the face COPY would give him; null when nobody is in reach
 var faces: Array[Vector2] = []    # where the HUD draws his faces, so they can be tapped
 var progress := 0.0
 var lit := {}
@@ -81,17 +82,21 @@ func _process(_dt: float) -> void:
 
 func _draw() -> void:
 	if not active:
+		_draw_copy(size - Vector2(104, 104), 60.0, "Y" if pad else "F")
 		return
 	var home := _home if _move_id >= 0 else Vector2(150.0, size.y - 128.0)
 	draw_circle(home, R, INK)
 	draw_arc(home, R, 0.0, TAU, 48, GLOW, 2.5, true)
 	draw_circle(home + stick * R * 0.72, 30.0, Color(0.95, 0.90, 0.82, 0.85))
 	for a: String in BUTTONS:
+		if a == "copy":
+			_draw_copy(size - BUTTONS.copy[0], BUTTONS.copy[1], "")
+			continue
 		if labels[a] == "":
 			continue
 		var c: Vector2 = size - BUTTONS[a][0]
 		var r: float = BUTTONS[a][1]
-		var tone: Color = {"act": Color(1.0, 0.76, 0.30), "copy": Color(0.22, 0.88, 1.0)}.get(a, GLOW)
+		var tone: Color = Color(1.0, 0.76, 0.30) if a == "act" else GLOW
 		var on: bool = lit.get(a, false) or a in _down.values()
 		draw_circle(c, r, Color(tone, 0.45) if on else INK)
 		draw_arc(c, r, 0.0, TAU, 48, tone, 2.5, true)
@@ -99,3 +104,22 @@ func _draw() -> void:
 			draw_arc(c, r - 5.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 48, Color.WHITE, 7.0, true)
 		var fit := minf(20.0, 24.0 * (r * 1.62) / FONT.get_string_size(labels[a], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
 		draw_string(FONT, c + Vector2(-r, fit * 0.36), labels[a], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(fit), Color.WHITE)
+
+
+## His one real trick, so it never leaves the screen: dim with nobody in reach, wearing their face when somebody is.
+func _draw_copy(c: Vector2, r: float, key: String) -> void:
+	var tone := Color(0.22, 0.88, 1.0, 1.0 if whose else 0.40)
+	draw_circle(c, r, INK)
+	if whose:
+		draw_texture_rect(whose, Rect2(c - Vector2(r, r) * 0.94, Vector2(r, r) * 1.88), false)
+		var beat := fposmod(Time.get_ticks_msec() * 0.0014, 1.0)
+		draw_arc(c, r + 4.0 + beat * 16.0, 0.0, TAU, 48, Color(tone, 1.0 - beat), 3.0, true)
+	if Input.is_action_pressed("copy"):
+		draw_circle(c, r, Color(tone, 0.45))
+	draw_arc(c, r, 0.0, TAU, 48, tone, 5.0 if whose else 2.5, true)
+	var at := c + Vector2(-r, r * 0.92 if whose else 9.0)
+	draw_string_outline(FONT, at, "COPY", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28, 10, Color(0.04, 0.02, 0.07, tone.a))
+	draw_string(FONT, at, "COPY", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28, Color(1, 1, 1, tone.a))
+	if key:
+		draw_circle(c + Vector2(-r, -r) * 0.72, 17.0, tone)
+		draw_string(FONT, c + Vector2(-r, -r) * 0.72 + Vector2(-17, 8), key, HORIZONTAL_ALIGNMENT_CENTER, 34, 22, Color(0.04, 0.02, 0.07))

@@ -150,7 +150,7 @@ func _process(dt: float) -> void:
 	(_split.material as ShaderMaterial).set_shader_parameter("pull", pull)
 	var touch := game.player.touch
 	touch.labels.act = t.target.get("verb", "")
-	touch.labels.copy = "COPY" if t.touching else ""
+	touch.whose = _faces[t.touching.look().get_file()] if t.touching else null
 	touch.visible = game.film <= 0.0
 	_map.visible = game.film <= 0.0
 	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on}
@@ -405,10 +405,6 @@ func _prompt(t: Thief) -> void:
 		if at != Vector2.INF:
 			line = t.target.name + ("   $%d" % t.target.worth if t.target.worth else "")
 			_tag(at, "" if touch.active else "X" if touch.pad else "E", (t.target.verb as String).to_lower().capitalize().replace("In", "in") + " " + line if not touch.active else line, GOLD, t.hold)
-	if t.touching and not touch.active:
-		var at := _on_screen(t.touching.global_position + Vector3(0, 1.55, 0))
-		if at != Vector2.INF:
-			_tag(at, "Y" if touch.pad else "F", "Copy " + t.touching.face_name, CYAN, 0.0)
 
 
 func _tag(at: Vector2, key: String, line: String, tone: Color, full: float) -> void:

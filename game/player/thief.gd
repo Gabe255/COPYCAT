@@ -56,8 +56,11 @@ func _physics_process(dt: float) -> void:
 	if was > 0.0 and hold == 0.0:
 		Input.action_release("act")            # one press, one thing taken
 	player.slow = hold > 0.0
-	if not busy and touching and Input.is_action_just_pressed("copy"):
-		copy(touching)
+	if not busy and Input.is_action_just_pressed("copy"):
+		if touching:
+			copy(touching)
+		else:
+			game.note("Get closer to somebody", "low")
 	for i in SLOTS:
 		if not busy and Input.is_action_just_pressed("face%d" % (i + 1)):
 			become(i)
@@ -83,13 +86,13 @@ func _find() -> void:
 			target = {"kind": "loot", "verb": "TAKE", "name": l.name, "worth": l.worth, "node": l.node, "secs": l.secs, "it": l}
 	if target.is_empty() and not bag.is_empty() and at.distance_to(game.drop.global_position) < 2.3:
 		target = {"kind": "drop", "verb": "CASH IN", "name": "at Dre's", "worth": worth(), "node": game.drop, "secs": 0.7}
-	best = 1.45
+	best = 2.1
 	for q in game.people:
 		var d := at.distance_to(q.global_position)
-		if d < best:
+		if d < best and q.look() != look():
 			best = d
 			touching = q
-	if target.is_empty() and touching and touching.wallet > 0:
+	if target.is_empty() and touching and best < 1.45 and touching.wallet > 0:
 		target = {"kind": "pocket", "verb": "PICKPOCKET", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8}
 	if target.get("node") != before:
 		hold = 0.0
