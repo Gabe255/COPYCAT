@@ -26,10 +26,12 @@ var _map := Control.new()
 var _split := ColorRect.new()
 var _faces := {}
 var _guns := {}
-var _mood := 0
+var now := ""                      # the line they are on
+var _said_at := {}                 # when each line was last heard, so nobody repeats themselves
+var _secs := 0.0                   # how much of this one has been said
+var _lips := {}                    # how wide the mouth is, thirty times a second (art/lips.py)
+static var _acted := RegEx.create_from_string("\\[\\w+( \\w+)?\\] ?")
 var _talk_for := 0.0
-var _talk_in := 0.0                # 0 off the bottom of the screen, 1 settled
-var _cast := {}
 var _who := "kai"
 var _tale := false                # the line on now belongs to the story: nothing interrupts it
 var goal := ""                    # what he is meant to be doing, and where
@@ -58,8 +60,6 @@ var _lost := 0
 var _word := ""
 var _ouch := 0.0
 var _shown_money := 0.0
-var _typed := 0.0
-var _pace := 40.0                 # letters a second, so they land as he says them
 
 
 func _ready() -> void:
@@ -83,8 +83,7 @@ func _ready() -> void:
 	_map.draw.connect(_draw_map)
 	_map.show_behind_parent = true
 	add_child(_map)
-	for who: String in CREW:
-		_cast[who] = range(CREW[who][2]).map(func(i: int) -> Texture2D: return load("res://assets/ui/%s_%d.png" % [who, i]))
+	_lips = JSON.parse_string(FileAccess.get_file_as_string("res://assets/voice/lips.json"))
 	for named: String in ["night", "talk", "shout"]:
 		var b := StyleBoxTexture.new()
 		b.texture = load("res://assets/ui/%s.png" % named)
@@ -95,7 +94,6 @@ func _ready() -> void:
 	_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_line.size = Vector2(430, 72)
 	_line.add_theme_font_override("normal_font", HAND)
-	_line.add_theme_font_size_override("normal_font_size", 24)
 	_line.add_theme_color_override("font_outline_color", Color(0.025, 0.02, 0.04, 0.95))
 	_line.add_theme_constant_override("outline_size", 6)
 	_line.add_theme_constant_override("line_separation", -5)
@@ -120,6 +118,8 @@ func _pic(named: String) -> Texture2D:
 
 
 func talk(id: String, story := false) -> void:
+	if not story and (_said_at.has(id) and _clock - _said_at[id] < 45.0 or _queue.any(func(q: Array) -> bool: return q[0] == id)):
+		return
 	var urgent: bool = Lines.ALL[id][2] == SHOCK and not story
 	if urgent and not (_talk_for > 0.0 and _tale):                       # trouble talks over chatter
 		_queue = _queue.filter(func(q: Array) -> bool: return q[1])
@@ -128,6 +128,16 @@ func talk(id: String, story := false) -> void:
 	if not story:
 		_queue = _queue.filter(func(q: Array) -> bool: return q[1])
 	_queue.append([id, story])
+
+
+## After whatever is already waiting, even if he heard it a moment ago.
+func queue(id: String) -> void:
+	_queue.append([id, false])
+
+
+## Seconds until this line is over.
+func left() -> float:
+	return _talk_for
 
 
 func _input(e: InputEvent) -> void:
@@ -174,10 +184,12 @@ func _mouth(secs: float) -> void:
 
 
 func _start(id: String, story: bool) -> void:
+	now = id
+	_said_at[id] = _clock
+	_secs = 0.0
 	_who = Lines.ALL[id][0]
-	_mood = Lines.ALL[id][2]
 	_tale = story
-	var line: String = Lines.ALL[id][1]
+	var line := _acted.sub(Lines.ALL[id][1], "", true)
 	var secs := line.length() / 15.0
 	_voice.stop()
 	if _voices[id]:
@@ -185,15 +197,13 @@ func _start(id: String, story: bool) -> void:
 		_voice.stream = _voices[id]
 		_voice.play()
 	_talk_for = secs + (0.45 if story else 1.1)
-	_pace = line.length() / secs * 1.1
 	_mouth(secs)
 	var bits := line.split("*")
-	_line.text = "[center][color=#%s]%s:[/color] " % [(CREW[_who][1] as Color).lightened(0.5).to_html(false), CREW[_who][0]]
+	_line.text = "[center]" + ("[color=#%s]%s:[/color] " % [(CREW[_who][1] as Color).lightened(0.5).to_html(false), CREW[_who][0]] if Save.prefs.names else "")
 	for i in bits.size():
 		_line.text += "[color=#%s]%s[/color]" % [(CREW[_who][1] as Color).lightened(0.35).to_html(false), bits[i]] if i % 2 else bits[i]
 	_line.text += "[/center]"
-	_line.visible_characters = -1
-	_typed = 0.0
+	_line.add_theme_font_size_override("normal_font_size", roundi(27.0 * Save.prefs.text))
 
 
 ## The name of the job, painted across the screen.
@@ -236,9 +246,10 @@ func _process(dt: float) -> void:
 	if _talk_for <= 0.0 and game.film <= 0.0 and _queue:
 		var next: Array = _queue.pop_front()
 		_start(next[0], next[1])
-	_talk_in = move_toward(_talk_in, 1.0 if _talk_for > 0.0 else 0.0, dt * 3.6)
-	_typed += dt * _pace
-	_line.visible_characters = -1
+	_secs += dt
+	var shape: String = _lips.get("%s_%s" % [_who, now], "") if _talk_for > 0.0 else ""
+	Avatar.loud = int(shape[mini(int(_secs * 30.0), shape.length() - 1)]) / 9.0 if shape else -1.0
+	Sound.duck(_talk_for > 0.45 and _voices.get(now) != null, dt)
 	_card_t += dt
 	if _title:
 		_title[2] += dt
@@ -491,13 +502,12 @@ func _draw_dial(d: Dictionary, c: Vector2) -> void:
 
 ## Voice-first comms: one readable caption, never a conversation panel during play.
 func _draw_talk(w: float) -> void:
-	_line.visible = _talk_for > 0.0 and _dark <= 0.0
+	_line.visible = _talk_for > 0.0 and _dark <= 0.0 and (Save.prefs.subs or _voices[now] == null)      # no recording: the words are all there is
 	if not _line.visible:
 		return
 	var width := minf(w * 0.68, 760.0)
-	var bottom := size.y - (78.0 if game.scene else 118.0)
-	_line.position = Vector2((w - width) * 0.5, bottom - 74.0)
-	_line.size = Vector2(width, 74.0)
+	_line.size = Vector2(width, 0.0)
+	_line.position = Vector2((w - width) * 0.5, size.y - (78.0 if game.scene else 118.0) - _line.get_content_height())
 
 
 func _draw_credits(w: float) -> void:

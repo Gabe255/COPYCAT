@@ -27,7 +27,7 @@ for i, (name, (who, line)) in sorted(enumerate(ALL.items()), key=lambda v: v[1][
     for n in range(TAKES):
         torch.manual_seed(100 * n + i); a = model.generate(line, temperature=.9).squeeze().numpy().astype(np.float32); sr = model.sr
         on = np.where(abs(a) > .012)[0]; a = a[max(0, on[0] - 480):on[-1] + 1200]; text = heard(a, sr)
-        right = difflib.SequenceMatcher(None, words(line), words(text)).ratio()
+        right = difflib.SequenceMatcher(None, words(re.sub(r"\[.*?\]", "", line)), words(text)).ratio()   # a laugh is not a word
         if right > best[0] + .001: best = (right, a, text)                        # the take where every word is clear
     a = best[1]; a = a / np.sqrt((a[abs(a) > .02] ** 2).mean()) * .12
     if who == "guest": a = np.concatenate([a, np.zeros(sr // 2)]); wet = sum(np.r_[np.zeros(int(sr * d)), a[:-int(sr * d)]] * g for d, g in ((.031, .30), (.053, .24), (.089, .18), (.151, .12), (.233, .07))); a = np.tanh((a + band(wet, 200, 3000, sr)) * 1.2) * .7      # he is standing right there, in a large empty room

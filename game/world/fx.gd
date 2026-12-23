@@ -25,6 +25,9 @@ static func pop(at: Vector3, colour: Color, strength: float, reach: float, secs:
 	_pops.append([at, colour, strength, reach, secs, secs])
 
 
+static var wet := 0.0              # how hard it is raining, 0 to 1
+
+
 static func pour(dt: float, eye: Vector3) -> void:
 	for p: Array in _pops:
 		p[4] -= dt

@@ -83,6 +83,7 @@ var _low := 0.0
 static var speaker: Avatar       # whoever is talking in a scene; everyone near turns to them
 static var spoke: Avatar         # and who it was before
 var watch := Vector3.INF         # what his eyes are on
+static var loud := -1.0            # how loud the recording is right now, 0 to 1; below 0 when nothing is playing
 var chat := 0.0                  # seconds of talking left
 var _look := Vector2.ZERO
 var _saw := Vector2.ZERO
@@ -408,6 +409,8 @@ func _live(dt: float) -> void:
 	if _part.has("eye"):
 		_part.eye.set_shader_parameter("lid", shut)
 	var word := (0.25 + 0.75 * absf(sin(_t * 10.7))) * clampf(0.62 + 0.55 * sin(_t * 3.9) + 0.2 * sin(_t * 17.0), 0.0, 1.0) if chat > 0.0 else 0.0
+	if self == speaker and chat > 0.0 and loud >= 0.0:
+		word = loud
 	_jaw = lerpf(_jaw, word, 1.0 - exp(-26.0 * dt))
 	var skull := skel.get_bone_global_pose(_bone.Head)
 	_part.body.set_shader_parameter("loose", (skull.basis.y * -1.0 - skull.basis.z * 0.25) * _jaw * 0.0095)

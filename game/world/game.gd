@@ -41,6 +41,7 @@ var hud := Hud.new()
 var shadows := Shadows.new()
 var doors := Doors.new()
 var heist := Heist.new()
+var banter := Banter.new()
 var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoon}[City.now].new()
 var story := Story.new()
 var side := Side.new()
@@ -94,6 +95,8 @@ func _ready() -> void:
 	add_child(doors)
 	heist.game = self
 	add_child(heist)
+	banter.game = self
+	add_child(banter)
 	if intro:
 		_crane.fov = 58.0
 		_crane.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

@@ -80,7 +80,7 @@ func _list() -> void:
 			_row("Settings", func() -> void: open("settings", "pause"))
 			_row("Save and quit", _quit)
 		"settings":
-			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"]]:
+			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
 				var v: Variant = Save.prefs[s[0]]
 				_row(s[1], _turn.bind(s[0], 0), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
 			_row("Back", _back)
@@ -166,8 +166,8 @@ func _turn(by: int, what: String, tapped := 0) -> void:
 	if v is bool:
 		Save.prefs[what] = not v
 	else:
-		var low := 0.3 if what == "look" else 0.0
-		var high := 2.5 if what == "look" else 1.0
+		var low: float = {"look": 0.3, "text": 0.8}.get(what, 0.0)
+		var high: float = {"look": 2.5, "text": 1.6}.get(what, 1.0)
 		v = snappedf(v + 0.1 * (by if by else 1), 0.1)
 		Save.prefs[what] = (low if by == 0 else high) if v > high + 0.01 else maxf(v, low)
 	Save.store_prefs()

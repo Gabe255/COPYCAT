@@ -18,6 +18,7 @@ static var chop := 999.0          # how far off the helicopter is
 static var quiet := 0.0           # 1 while he is somewhere he should not be: the tiptoe music
 static var beat := 0.0            # beats since the night began; everything that dances reads this
 static var _roof := 1.0
+static var _low := 0.0             # 1 while there are words to be heard
 static var _spare: Array[AudioStreamPlayer] = []
 static var _all := {}             # loaded up front, so nothing stutters the first time it plays
 
@@ -57,6 +58,13 @@ static func _loop(named: String, db: float) -> AudioStreamPlayer:
 	_on.add_child(p)
 	p.play()
 	return p
+
+
+## The music and the street step back while somebody is talking, and come forward again after.
+static func duck(on: bool, dt: float) -> void:
+	_low = move_toward(_low, 1.0 if on else 0.0, dt * (5.0 if on else 1.6))
+	for b: Array in [["Music", 8.0], ["Sound", 4.0]]:
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(b[0]), linear_to_db(maxf(Save.prefs[(b[0] as String).to_lower()], 0.0001)) - b[1] * _low)
 
 
 static func alarm(on: bool) -> void:
