@@ -578,7 +578,7 @@ func _draw_controls(w: float, inn: float) -> void:
 	var pad := touch.pad or not Input.get_connected_joypads().is_empty() and not touch.active
 	var all: Array = [["Move", "left stick"], ["Look", "right stick"]] if pad else [["Move", "W A S D"], ["Look", "mouse"]]
 	if touch.active and not pad:
-		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold anywhere"], ["Dance", "Phone, then Dance"]]
+		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold the skip button"], ["Dance", "Phone, then Dance"]]
 	else:
 		for a: Array in [["run", "Run"], ["jump", "Jump, climb, vault"], ["sneak", "Sneak"], ["act", "Take, talk, get in"], ["copy", "Copy a face"], ["aim", "Aim"], ["fire", "Punch, shoot"], ["swap", "Holster  (hold: all guns)"], ["map", "Map"]]:
 			all.append([a[1], Player.called(a[0], pad)])
