@@ -155,7 +155,15 @@ func _offer(job: Array) -> void:
 		game.hud.tone_of_mark = TONES[job[2]]
 		game.hud.mark = Side.desk(town)
 		await _tick()
-	while game.player.car or game.heat > 0 or game.out_of_play() or game.player.global_position.distance_to(at) > 2.6 or game.side.busy():
+	# standing next to somebody is not a yes: he has to say so
+	var yes := [false]
+	var here := Node3D.new()
+	here.position = at
+	add_child(here)
+	var ask := {"verb": "START", "name": job[0], "node": here, "near": 2.6, "secs": 0.45, "do": func() -> void: yes[0] = true,
+		"when": func() -> bool: return not (game.player.car or game.heat > 0 or game.out_of_play() or game.side.busy())}
+	game.uses.append(ask)
+	while not yes[0]:
 		if not game.side.busy():
 			var was := rest
 			breathe(0.0 if game.out_of_play() else get_physics_process_delta_time())
@@ -167,6 +175,8 @@ func _offer(job: Array) -> void:
 				game.hud.tone_of_mark = TONES[job[2]]
 				game.hud.mark = at if rest <= 0.0 else Vector3.INF
 		await _tick()
+	game.uses.erase(ask)
+	here.queue_free()
 	rest = 0.0
 	game.hud.mark = Vector3.INF
 	game.hud.goal = ""

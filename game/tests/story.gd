@@ -353,6 +353,9 @@ func _offered() -> void:
 	game.story.breathe(999.0)                                     # no waiting for the phone
 	await _goal("has a job")
 	await _put(Story.JOBS[game.story.step][3])
+	await _wait(0.2)
+	_ok(not game.story.on and p.thief.target.get("verb", "") == "START", "it waits for a yes")
+	await _hold("act", 0.7)
 
 
 ## Until the goal on screen says this.
