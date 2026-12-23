@@ -11,6 +11,7 @@ used = np.unique(f); back = np.full(len(d["v"]), -1); back[used] = np.arange(len
 me = bpy.data.meshes.new("block"); me.vertices.add(len(used)); me.vertices.foreach_set("co", d["v"][used].ravel())
 me.loops.add(f.size); me.loops.foreach_set("vertex_index", f.ravel()); me.polygons.add(len(f)); me.polygons.foreach_set("loop_start", np.arange(0, f.size, 3)); me.polygons.foreach_set("loop_total", np.full(len(f), 3))
 me.update()
+L_ = 0
 tone = dict(asphalt=.06, sidewalk=.3, plain=.5, roof=.09, brick_white=.5, brick_tan=.35, brick_red=.16, brick_plum=.12, metal=.35, wood=.18)
 for n in mats:
     k = bpy.data.materials.new(n); k.use_nodes = True; t = k.node_tree; p = t.nodes["Principled BSDF"]; p.inputs["Roughness"].default_value = 1; p.inputs["Specular IOR Level"].default_value = 0

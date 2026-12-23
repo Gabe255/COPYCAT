@@ -7,18 +7,18 @@ def shorten(z):
     return -.5 * np.log1p(np.exp(-np.clip((z + 6.9) / .5, -60, 60)))
 
 
-EYE = np.array([3.45, -5.0, -.1])   # eyeball centre (mirrored in x)
+EYE = np.array([3.95, -4.78, -.05])   # eyeball centre (mirrored in x)
 EYE_R = 2.6
-LOFT = rows([  # z, half width, front y, back y, roundness: a clean wedge from cheekbones to chin
-    (-12.7, 1.0, -7.0, -2.5, 2.0),
-    (-12.0, 2.1, -8.1, -1.4, 2.1),
-    (-10.8, 3.0, -8.5, 0.0, 2.15),
-    (-9.3, 4.0, -8.45, 1.5, 2.15),
-    (-7.6, 5.05, -8.35, 3.0, 2.15),
-    (-5.6, 6.05, -8.3, 5.0, 2.15),
-    (-3.0, 6.85, -8.25, 7.2, 2.2),
-    (0.0, 7.25, -8.25, 8.9, 2.3),
-    (3.0, 7.3, -8.35, 9.5, 2.25),
+LOFT = rows([  # z, half width, front y, back y, roundness: a wide square jaw under strong cheekbones
+    (-12.7, 1.9, -7.1, -2.5, 2.3),
+    (-12.0, 3.1, -8.4, -1.2, 2.5),
+    (-10.8, 4.5, -8.8, 0.4, 2.5),
+    (-9.3, 5.6, -8.65, 2.2, 2.45),
+    (-7.6, 6.35, -8.45, 4.0, 2.45),
+    (-5.6, 6.8, -8.4, 5.8, 2.45),
+    (-3.0, 7.2, -8.35, 7.6, 2.5),
+    (0.0, 7.3, -8.3, 8.9, 2.6),
+    (3.0, 7.3, -8.4, 9.5, 2.45),
     (6.0, 7.0, -7.85, 9.4, 2.15),
     (8.5, 6.1, -6.3, 8.3, 2.05),
     (10.4, 4.6, -4.2, 6.6, 2.0),
@@ -68,13 +68,13 @@ def ear(p):
     return smin(d, tragus, .35)
 
 
-EYE_W = 2.3
+EYE_W = 2.1
 
 
-def eyelid_heights(u, up=.66, lo=.66):
-    """Long half-lidded cat eye: heavy flat upper lid, outer corner lifted."""
-    hu = up * (1 - np.abs(u) ** 3.4) ** .8 * (1 + .10 * u) + .34 * u
-    hl = -lo * (1 - np.abs(u) ** 2.0) ** .85 * (1 + .25 * u) + .34 * u
+def eyelid_heights(u, up=.40, lo=.64):
+    """Narrow, half-lidded: heavy flat upper lid, almost level."""
+    hu = up * (1 - np.abs(u) ** 3.4) ** .8 * (1 + .10 * u) + .25 * u
+    hl = -lo * (1 - np.abs(u) ** 2.0) ** .85 * (1 + .25 * u) + .25 * u
     return hu, hl
 
 
@@ -90,26 +90,27 @@ def head(p, neck=True):
     clay = lambda c, r, h: gauss(m, c, r) * h
     # stylised: big flat planes, no sockets, bags or folds
     d = d - clay((5.7, -5.6, -1.7), (1.7, 2.2, 1.3), .30)       # cheekbone corner
-    d = d - clay((3.2, -8.0, 2.3), (2.8, 1.8, .9), .20)         # brow shelf
+    d = d - clay((3.0, -8.1, 1.9), (3.0, 1.8, .9), .46)         # brow shelf
     d = d + clay((3.4, -8.0, .5), (2.4, 1.8, 1.0), .16)
-    d = d - clay((1.3, -8.2, -11.2), (1.2, 1.5, .9), .26)       # chin
+    d = d - clay((1.9, -8.4, -11.2), (1.5, 1.6, 1.0), .42)       # chin
     d = d - clay((0, -8.3, -6.2), (2.4, 1.6, 1.6), .28)         # mouth sits on a soft mound
+    d = d + clay((0, -8.9, -8.6), (2.4, 1.4, .6), .22)          # hollow under the lower lip
     # small wedge nose, wide at the bottom
-    bridge = chain(m, [(0, -7.9, 1.0, .35), (0, -8.35, -.6, .45), (0, -9.05, -2.1, .72)], .8)
-    tip = ellipsoid(m, (0, -9.1, -2.75), (1.15, 1.0, .74))
-    wing = ellipsoid(m, (1.22, -8.45, -2.95), (.72, .95, .58))
+    bridge = chain(m, [(0, -7.6, 1.2, .40), (0, -8.15, -.6, .52), (0, -9.05, -2.0, .84)], .8)
+    tip = ellipsoid(m, (0, -9.35, -2.7), (1.22, 1.05, .98))
+    wing = ellipsoid(m, (1.42, -8.5, -2.95), (.80, 1.0, .74))
     d = smin(d, smin(smin(bridge, tip, .6), wing, .45), .55)
-    d = smax(d, -ellipsoid(m, (.68, -8.75, -3.56), (.40, .55, .20)), .14)
+    d = smax(d, -ellipsoid(m, (.82, -8.85, -3.62), (.46, .60, .32)), .14)
     # lips: a full bulge between drawn borders, with a crisp edge to the skin
     zu, zm, zl = lip_curves(ax)
     on = step(-4.6, -5.6, y) * step(MOUTH, MOUTH - .5, ax)
     full = np.clip(1 - (ax / MOUTH) ** 2, 0, 1) ** .55
     su, sl = np.clip((z - zm) / (zu - zm + 1e-3), 0, 1.6), np.clip((zm - z) / (zm - zl + 1e-3), 0, 1.6)
     hump = lambda q, peak: step(1.10, .82, q) * (.30 + .70 * np.sin(np.pi * np.clip(q, 0, 1) ** peak))
-    d = d - on * full * (.50 * hump(su, .8) * (z >= zm) + .62 * hump(sl, .7) * (z < zm))
-    d = d + gauss(m, (MOUTH, -7.6, -6.6), (.45, 1.0, .4)) * .08                               # tucked corners
+    d = d - on * full * (.46 * hump(su, .8) * (z >= zm) + .60 * hump(sl, .7) * (z < zm))
+    d = d + gauss(m, (MOUTH, -7.6, -7.0), (.5, 1.0, .5)) * .16                               # tucked corners
     slit = np.maximum(np.abs(z - zm) - GAP, np.maximum(ax - MOUTH + .12, y + 5.4))
-    bag = ellipsoid(m, (0, -6.1, -6.3), (2.6, 2.1, 1.2))
+    bag = ellipsoid(m, (0, -6.1, -6.4), (3.1, 2.1, 1.2))
     d = smax(d, -np.minimum(slit, bag), .09)
     # eyelids wrap the eyeball, then the almond opening is cut
     ex, ey, ez = ax - EYE[0], y - EYE[1], z - EYE[2]
@@ -125,21 +126,21 @@ def head(p, neck=True):
     d = np.maximum(d, -(r - (EYE_R + .02)))
     d = smin(d, ear(m), .4)
     if neck:
-        n = chain(real, [(0, 2.0, -5.5, 4.5), (0, 2.3, -12, 4.3), (0, 3.2, -19, 4.9)], .5)
+        n = chain(real, [(0, 1.9, -5.5, 5.3), (0, 2.1, -12, 5.3), (0, 2.8, -19, 6.2)], .5) - gauss(real, (0, -3.3, -14.6), (1.0, 1.4, 1.2)) * .7      # with an adam's apple
         d = smin(d, n, .7)
         d = np.maximum(d, -18.5 - real[2])
     return d
 
 
-MOUTH, GAP = 2.35, .085     # half width of the mouth; the cut between the lips, closed again by close_mouth()
+MOUTH, GAP = 3.15, .085     # half width of the mouth; the cut between the lips, closed again by close_mouth()
 
 
 def lip_curves(ax):
     """Upper border, line between the lips, lower border (before the lower face is shortened)."""
     t = np.clip(ax / MOUTH, 0, 1)
-    zu = -5.38 + .10 * np.exp(-((ax - .6) / .4) ** 2) - .10 * np.exp(-(ax / .3) ** 2) - 1.02 * t ** 1.7
-    zm = -6.14 - .34 * t ** 2.2
-    zl = -7.35 + .84 * t ** 2.2
+    zu = -5.05 + .07 * np.exp(-((ax - .7) / .45) ** 2) - .08 * np.exp(-(ax / .35) ** 2) - 1.82 * t ** 1.6
+    zm = -6.25 - .62 * t ** 2
+    zl = -7.50 + .63 * t ** 2.4
     return zu, zm, zl
 
 
@@ -165,15 +166,15 @@ def close_mouth(v):
 
 
 def lash(p):
-    """Dark upper lash line with a small wing at the outer corner."""
+    """Dark edge of the upper lid; no lash wing."""
     ax = np.abs(p[0])
     ex, ey, ez = ax - EYE[0], p[1] - EYE[1], p[2] - EYE[2]
     r = length(ex, ey, ez)
     u = ex / EYE_W
     hu, _ = eyelid_heights(np.clip(u, -1, 1))
-    hu = hu + np.maximum(u - 1, 0) * 1.3 + .10
-    w = .10 + .15 * step(-1.0, .6, u) * (1 - .95 * step(1.0, 1.32, u))
-    e = np.maximum(np.abs(ez - hu - .03) - w, np.maximum(np.abs(u - .16) - 1.16, ey))
+    hu = hu + np.maximum(u - 1, 0) * .5 + .08
+    w = .11 + .05 * step(-1.0, .5, u) - .12 * step(.92, 1.14, u)
+    e = np.maximum(np.abs(ez - hu - .03) - w, np.maximum(np.abs(u - .05) - 1.08, ey))
     return smax(e, np.abs(r - (EYE_R + .27)) - .11, .06)
 
 
@@ -181,10 +182,10 @@ def brow(p):
     """Thick block brows, a little higher at the outer third."""
     x, y, z = p
     ax = np.abs(x)
-    t = np.clip((ax - 1.35) / (6.3 - 1.35), 0, 1)
-    mid = 2.18 + .62 * np.sin(np.minimum(t / .72, 1) * np.pi / 2) - .75 * step(.62, 1, t)
-    h = .78 - .06 * t - .56 * step(.60, 1, t)
-    e = np.maximum(np.abs(z - mid) - h, np.maximum(1.30 - .22 * (z - mid) - ax, ax - 6.35))
+    t = np.clip((ax - 1.2) / (6.7 - 1.2), 0, 1)
+    mid = 2.42 + .34 * np.sin(np.minimum(t / .8, 1) * np.pi / 2) - .30 * step(.75, 1, t)
+    h = .69 - .05 * t - .30 * step(.72, 1, t)
+    e = np.maximum(np.abs(z - mid) - h, np.maximum(1.15 - .15 * (z - mid) - ax, ax - 6.7))
     s = head(p, neck=False)
     return smax(smax(e, s - .24, .10), -s - .25, .05)
 

@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="COPYCAT"
-run/main_scene="res://world/westbrook.tscn"
+run/main_scene="res://world/game.tscn"
 
 [display]
 

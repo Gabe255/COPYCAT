@@ -216,7 +216,7 @@ if __name__ == "__main__":
     tip = W0 + L * 21
     lo, hi = np.minimum(WR, tip) - 6.5, np.maximum(WR, tip) + 5.5
     B = dict(hand=(hand, lo[0] - 1, hi[0], lo[1] - 3, hi[1], lo[2], hi[2], .72), shoe=(shoe, 5, 25, -24, 14, -.6, 20.5, 1), laces=(laces, 8, 21, -14, 2, 5.5, 17, .5))
-    C = dict(hand=(156, 91, 58), shoe=(78, 38, 108), laces=(238, 230, 214))
+    C = dict(hand=(128, 76, 53), shoe=(78, 38, 108), laces=(238, 230, 214))
     out = {}
     def go(k):
         f, *b, m = B[k]

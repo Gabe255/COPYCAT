@@ -14,6 +14,8 @@ def main(raw, light, out):
         if not len(e): break
         n = np.bincount(e[:, 0], minlength=len(v)); new = np.stack([np.bincount(e[:, 0], L[e[:, 1], i], len(v)) for i in range(3)], 1); L[n > 0] = new[n > 0] / n[n > 0, None]
     glow = np.zeros(len(v), bool); glow[f[np.isin(m, [mats.index(g) for g in GLOWS if g in mats])].ravel()] = True
+    e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); n = np.maximum(np.bincount(e[:, 0], minlength=len(v)), 1)
+    L = L * .5 + .5 * np.stack([np.bincount(e[:, 0], L[e[:, 1], i], len(v)) for i in range(3)], 1) / n[:, None]                 # soften leftover grain
     L = L / (1 + L.max(1, keepdims=True) * .22)                    # hot spots under lamps roll off instead of burning out
     col = np.where(glow[:, None], c, c * L * EXPOSE)
     col = np.sqrt(np.clip(col / RANGE, 0, 1))                      # square root keeps the dark end smooth in 8 bits

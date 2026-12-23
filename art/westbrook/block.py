@@ -40,7 +40,7 @@ def plain_sides(x0, y0, x1, y1, h, mat, col, skip=""):
         if k not in skip: K.quad(mat, o, u, Z * h, col=col, seg=2.2)
 
 
-def building(x0, y0, x1, y1, up, mat, col, trim, faces, lit=.45, big=True):
+def building(x0, y0, x1, y1, up, mat, col, trim, faces, lit=.45, big=True, cut=None):
     """faces: which sides have windows, e.g. "sw"."""
     h = GF + up * FH
     plain_sides(x0, y0, x1, y1, h, mat, col, faces)
@@ -48,7 +48,7 @@ def building(x0, y0, x1, y1, up, mat, col, trim, faces, lit=.45, big=True):
         o, hu, w = dict(s=((x0, y0, 0), E, x1 - x0), e=((x1, y0, 0), N, y1 - y0), n=((x1, y1, 0), W, x1 - x0), w=((x0, y1, 0), S_, y1 - y0))[k]
         K.facade(o, hu, w, GF, up, FH, mat, col, trim, lit)
         K.box("concrete", np.array(o) + hu * w / 2 + np.cross(hu, Z) * .08 + Z * (GF - .14), (w, .22, .26), np.arctan2(hu[1], hu[0]), trim, bottom=True)
-        K.cornice(o, hu, w, h + .2, trim, big)
+        for a, b in [(0, w)] if not cut or k != "w" else [(0, y1 - cut[1]), (y1 - cut[0], w)]: K.cornice(np.array(o) + hu * a, hu, b - a, h + .2, trim, big)      # cut: no ledge where the fire escape passes
     return h
 
 
@@ -73,7 +73,7 @@ def buildings():
     cream, stone, sand = (.92, .88, .80), (.74, .70, .72), (.86, .78, .66)
     ink, moss, wine, navy, plum = (.16, .14, .20), (.12, .26, .22), (.42, .10, .13), (.12, .17, .34), (.26, .12, .32)
     # north side, east of Tenth: the party building on the corner
-    building(8, 9, 26, 25, 4, "brick_red", (1, 1, 1), cream, "sw", .55)
+    building(8, 9, 26, 25, 4, "brick_red", (1, 1, 1), cream, "sw", .55, cut=(10.5, 18.3))
     corner_shop(8, 26, 9, "s", "deli", 0, moss, awning=((.20, .52, .40), (.92, .88, .76)), glow=(1, .86, .55), power=230, extra="late")
     K.wall("brick_red", (8, 25, 0), S_ * 16, GF); K.sign("poster0", (7.985, 23.2, 1.0), S_ * .8, Z * 1.2, .35); K.sign("poster2", (7.985, 22.2, 1.0), S_ * .8, Z * 1.2, .35); K.sign("poster3", (7.985, 21.2, 1.0), S_ * .8, Z * 1.2, .35)
     rows = [  # x0, x1, floors up, brick, tint, trim, shop name, view, frame, awning, light, facing
@@ -126,12 +126,12 @@ def fire_escape():
             rail((x0, y0, z), (x1, y0, z)); rail((x1, y0 + L, z), (x0, y0 + L, z)); rail((x0, y0 + L, z), (x0, prev, z)); rail((x0, y0 + 1.2, z), (x0, y0, z))
             if k == 5: rail((x0, y0 + 1.2, z), (x1 - lane, y0 + 1.2, z)); 
             rail((x1 - lane, (hi if k < 5 else y0 + 1.2), z), (x1 - lane, prev, z)) if k == 5 else None
-            for y in (y0 + .3, y0 + L / 2, y0 + L - .3): K.tube("metal", (x1, y, z - 1.1), (x0 + .2, y, z - .1), .035, n=5, col=iron, cap=False)
+            for y in (y0 + .3, y0 + L / 2, y0 + L - .3): e = x1 - lane + .05 if y == y0 + L / 2 else x0 + .2; K.tube("metal", (x1, y, z - 1.1), (e, y, z - .1), .035, n=5, col=iron, cap=False)
         if k < 5:
             z2 = zs[k + 1]; n = 14 if k else 18
             for i in range(n): K.box("metal", ((x0 + x1 - lane) / 2, lo + (hi - lo) * (i + .5) / n, z + (z2 - z) * (i + 1) / n - .05), (lane - .1, .27, .05), col=(.32, .30, .38), bottom=True)
             for x in (x0 + .04, x1 - lane - .04): K.tube("metal", (x, lo, z), (x, hi, z2), .045, n=5, col=iron, cap=False); rail((x, lo, z), (x, hi, z2))
-            K.quad("col", (x0, lo - .15, z), (lane, 0, 0), (0, hi - lo + .15, z2 - z))
+            run = (hi - lo) / n; K.quad("col", (x0, lo - run, z), (lane, 0, 0), (0, hi - lo, z2 - z)); K.quad("col", (x0, hi - run, z2), (lane, 0, 0), (0, run, 0))   # smooth ramp over the step edges
     K.light((x0 + .5, y0 + 3, GF - .5), SODIUM, 60)
     return y0
 
@@ -336,7 +336,7 @@ def party(gap):
     ends = [np.array([x, y, z + 3.55]) for x, y in poles]; runs = [(ends[0], ends[1]), (ends[1], ends[2]), (ends[3], ends[0]), (ends[3], ends[2]), (ends[0], ends[2]), (ends[1], ends[3]), (np.array([17, 9.4, z + 3.5]), np.array([15.5, 24.3, z + 5.0]))]
     for a, b in runs:
         L = np.linalg.norm(b - a); n = int(L / .85); p = [a + (b - a) * t - Z * 4 * .55 * t * (1 - t) for t in np.linspace(0, 1, n + 1)]; K.line("plain", p, .012, 3, (.04, .04, .05))
-        for q in p[1:-1]: K.tube("glow", q - Z * .04, q - Z * .16, .035, .055, n=6, col=(1, .80, .46))
+        for q in p[1:-1]: K.tube("glow", q - Z * .03, q - Z * .10, .022, .055, n=6, col=(1, .80, .46)); K.tube("glow", q - Z * .10, q - Z * .16, .055, .02, n=6, col=(1, .80, .46))
         for t in (.3, .7): K.light(a + (b - a) * t - Z * .9, (1, .74, .42), 46, .5)
 
 
