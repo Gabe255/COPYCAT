@@ -38,7 +38,7 @@ var cool := 0.0                    # seconds since an officer last had him in si
 var last_known := Vector3.ZERO     # where the police last saw him, wherever he really is
 var pickups: Array[Dictionary] = []
 var hud := Hud.new()
-var house: House = Mirage.new() if City.now == "miami" else Lantern.new()
+var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoon}[City.now].new()
 var story := Story.new()
 var side := Side.new()
 var menu := Menu.new()
@@ -136,6 +136,7 @@ func fly(to: String) -> void:
 	scene = true
 	player.thief.become(0, true)
 	hud.flight = 0.0
+	hud.bound = to
 	Sound.play("clear")
 	Save.store(self, to)
 	await get_tree().create_timer(4.4).timeout

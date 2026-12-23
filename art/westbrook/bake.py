@@ -8,7 +8,7 @@ d = np.load(a[0]); sky = [float(x) for x in d["mood"]]
 w = bpy.data.worlds.new("w"); s.world = w; w.use_nodes = True; nt = w.node_tree; b = nt.nodes["Background"]; b.inputs[1].default_value = sky[6]
 geo, sep, ramp = nt.nodes.new("ShaderNodeTexCoord"), nt.nodes.new("ShaderNodeSeparateXYZ"), nt.nodes.new("ShaderNodeValToRGB"); nt.links.new(geo.outputs["Generated"], sep.inputs[0]); nt.links.new(sep.outputs["Z"], ramp.inputs[0]); nt.links.new(ramp.outputs[0], b.inputs[0])      # low sky to high sky
 ramp.color_ramp.elements[0].color = (*sky[3:6], 1); ramp.color_ramp.elements[1].color = (*sky[:3], 1); ramp.color_ramp.elements[1].position = .55
-mats = list(d["mats"]); skip = [i for i, m in enumerate(mats) if m in ("windows", "signs", "marks", "glow", "towers", "neon", "col", "vice", "lobby")]
+mats = list(d["mats"]); skip = [i for i, m in enumerate(mats) if m in ("windows", "signs", "marks", "glow", "towers", "neon", "col", "vice", "lobby", "lot", "reel", "leds", "rooms")]
 keep = ~np.isin(d["m"], skip); f = d["f"][keep]; m = d["m"][keep]
 used = np.unique(f); back = np.full(len(d["v"]), -1); back[used] = np.arange(len(used)); f = back[f]
 me = bpy.data.meshes.new("block"); me.vertices.add(len(used)); me.vertices.foreach_set("co", d["v"][used].ravel())

@@ -152,6 +152,9 @@ VICE = {  # Miami's sheet, 2048 x 1024
     "azul": (0, 0, 1024, 192), "paloma": (1024, 0, 1024, 192), "coraline": (0, 192, 1024, 192), "flamingo": (1024, 192, 1024, 192), "tide": (0, 384, 1024, 192), "seahorse": (1024, 384, 1024, 192),
     "conch": (0, 576, 768, 144), "surf": (768, 576, 768, 144), "gelato": (0, 720, 768, 144), "bodega": (768, 720, 768, 144), "moth": (0, 864, 768, 144), "marina": (768, 864, 768, 144),
     "bird": (1536, 576, 256, 448), "horse": (1792, 576, 256, 448)}
+LOT = {  # Los Angeles, 2048 x 1024
+    "halfmoon": (0, 0, 1024, 192), "palisade": (1024, 0, 1024, 192), "moonbeam": (0, 192, 1024, 192), "comet": (1024, 192, 1024, 192), "vintage": (0, 384, 768, 144), "golden": (768, 384, 768, 144), "juice": (0, 528, 768, 144), "tacos": (768, 528, 768, 144),
+    "faux": (0, 672, 768, 144), "dozen": (768, 672, 768, 144), "regret": (0, 816, 768, 144), "showing2": (768, 816, 768, 208), "stage4": (1536, 384, 256, 256), "stage9": (1792, 384, 256, 256), "mirr": (1536, 640, 512, 128), "moon": (1536, 768, 128, 128), "rex": (1664, 768, 192, 256), "two": (1856, 768, 192, 256), "live": (1536, 896, 128, 64), "quiet": (1536, 960, 128, 64), "wardrobe": (0, 960, 768, 64)}
 MARKS = {  # second sheet, 2048 x 1024
     "lantern": (0, 0, 1024, 192), "cinema": (1024, 0, 1024, 192), "showing": (0, 192, 1024, 128), "noodle": (1024, 192, 1024, 192), "pawn": (0, 320, 1024, 192), "diner": (1024, 384, 1024, 192), "pier": (0, 512, 1024, 192), "florist": (1024, 576, 1024, 192),
     "hotel": (0, 704, 160, 320), "banner": (160, 704, 192, 320), "paint0": (352, 704, 192, 256), "paint1": (544, 704, 192, 256), "paint2": (736, 704, 192, 256), "paint3": (928, 768, 256, 192), "staff": (1184, 768, 256, 96), "exit": (1184, 864, 256, 96),
@@ -408,6 +411,59 @@ def vice():
     im.save(OUT + "frond.png", optimize=True)
 
 
+def moon_face(d, cx, cy, q, col, back):
+    d.ellipse((cx - q, cy - q, cx + q, cy + q), fill=col); d.ellipse((cx - q * .35, cy - q * 1.05, cx + q * 1.45, cy + q * .75), fill=back)
+
+
+def lot():
+    """Los Angeles: neon and painted boards, and what the drive-in is showing."""
+    sheet = Image.new("RGB", (2048, 1024), (16, 12, 20)); cream, red, teal, gold, pink = (255, 240, 212), (235, 70, 56), (70, 214, 205), (255, 196, 84), (255, 120, 150)
+    def board(name, bg, text, k, fill, line, sub=None, glow=5, face=False):
+        x, y, w, h = LOT[name]; im = Image.new("RGB", (w, h), bg); d = ImageDraw.Draw(im)
+        for i in range(2): d.rounded_rectangle((7 + i * 8, 7 + i * 8, w - 8 - i * 8, h - 8 - i * 8), 22 - i * 6, outline=tuple(int(c * (1 - i * .4)) for c in line), width=3)
+        l = h * .86 if face else 0
+        if face: moon_face(d, h * .52, h * .5, h * .30, gold, bg)
+        put(im, text, k, (int(50 + l), 26, int(w - 96 - l), h - (78 if sub else 52)), fill, glow)
+        if sub: put(im, sub, "bebas", (int(70 + l), h - 52, int(w - 140 - l), 26), line)
+        sheet.paste(im, (x, y))
+    board("halfmoon", (24, 20, 40), "HALFMOON", "bungee", cream, gold, "PICTURES . SINCE THE FIRST TALKIE", face=True); board("palisade", (60, 14, 26), "PALISADE", "monoton", gold, red); board("moonbeam", (14, 26, 58), "Moonbeam Drive-In", "script", cream, teal, "TWO PICTURES . ONE CAR . NO TALKING", face=True)
+    board("comet", (12, 60, 66), "COMET DINER", "bungee", cream, red, "PIE UNTIL FOUR"); board("vintage", (66, 38, 16), "Second Take", "marker", gold, cream, "WORN ONCE . BY SOMEBODY"); board("golden", (70, 30, 12), "Golden Hour Records", "script", gold, cream)
+    board("juice", (230, 120, 40), "SUNNY SIDE", "bungee", cream, (255, 225, 120), "JUICE . EGGS . OPINIONS", 2); board("tacos", (150, 30, 50), "TACOS LA LUNA", "bungee", gold, teal); board("faux", (12, 12, 16), "MAISON FAUX", "bebas", cream, gold, "COUTURE, ALLEGEDLY", 3)
+    board("dozen", (240, 130, 160), "Big Dozen", "script", (120, 30, 62), cream, "THIRTEEN, BECAUSE WE LIKE YOU", 0); board("regret", (18, 18, 22), "INK & REGRET", "bungee", red, cream)
+    x, y, w, h = LOT["showing2"]; im = Image.new("RGB", (w, h), (252, 246, 226)); d = ImageDraw.Draw(im)
+    for i in range(5): d.line((0, 40 * i + 14, w, 40 * i + 14), fill=(222, 210, 186), width=2)
+    put(im, "REX VALENTINE   REX VALENTINE", "bebas", (24, 18, w - 48, 56), (30, 24, 30)); put(im, "TWO OF ME", "bebas", (24, 84, w - 230, 104), (205, 40, 40)); put(im, "HE HATES", "bebas", (w - 190, 88, 166, 44), (30, 24, 30)); put(im, "HIS CO-STAR", "bebas", (w - 190, 140, 166, 40), (30, 24, 30)); sheet.paste(im, (x, y))
+    for n, c in (("4", red), ("9", (28, 28, 34))):
+        x, y, w, h = LOT["stage" + n]; im = Image.new("RGB", (w, h), (238, 226, 200)); d = ImageDraw.Draw(im); put(im, "STAGE", "bebas", (30, 14, w - 60, 46), (40, 34, 44)); put(im, n, "bungee", (40, 62, w - 80, h - 80), c); sheet.paste(im, (x, y))
+    x, y, w, h = LOT["mirr"]; im = Image.new("RGB", (w, h), (8, 9, 12)); put(im, "M I R R", "bebas", (60, 18, w - 120, 58), (238, 244, 255), 4); up = im.crop((0, 18, w, 76)).transpose(Image.FLIP_TOP_BOTTOM); im.paste(Image.blend(Image.new("RGB", up.size, (8, 9, 12)), up, .32), (0, 78)); d = ImageDraw.Draw(im); d.line((60, 77, w - 60, 77), fill=(150, 200, 255), width=2); sheet.paste(im, (x, y))
+    x, y, w, h = LOT["moon"]; im = Image.new("RGB", (w * 4, h * 4), (150, 112, 108)); d = ImageDraw.Draw(im); g = (244, 206, 130); d.rectangle((14, 14, 497, 497), outline=g, width=12); d.ellipse((126, 70, 386, 330), fill=(92, 62, 70), outline=g, width=12); d.pieslice((126, 70, 386, 330), 90, 270, fill=g); [d.ellipse((a - 12, 372, a + 12, 396), fill=g) for a in (206, 256, 306)]; d.rectangle((120, 426, 392, 446), fill=g); sheet.paste(im.resize((w, h), Image.LANCZOS), (x, y))
+    for n, bg, t, b in (("rex", (228, 92, 48), "REX", "HE'S BACK. AGAIN."), ("two", (30, 70, 96), "TWO OF ME", "ONE STAR. TWO STARS.")):
+        x, y, w, h = LOT[n]; im = Image.new("RGB", (w, h), bg); d = ImageDraw.Draw(im)
+        for k in range(12): a = k / 12 * 6.283; d.polygon([(96, 130), (96 + 200 * np.cos(a), 130 + 200 * np.sin(a)), (96 + 200 * np.cos(a + .26), 130 + 200 * np.sin(a + .26))], fill=tuple(min(255, int(c * 1.18)) for c in bg))
+        for cx in ((96,) if n == "rex" else (62, 130)): d.ellipse((cx - 24, 84, cx + 24, 144), fill=(236, 186, 150)); d.pieslice((cx - 29, 66, cx + 29, 128), 180, 360, fill=(60, 34, 26)); d.rounded_rectangle((cx - 18, 104, cx - 2, 116), 4, fill=(24, 20, 28)); d.rounded_rectangle((cx + 2, 104, cx + 18, 116), 4, fill=(24, 20, 28)); d.arc((cx - 10, 118, cx + 10, 134), 20, 160, fill=(120, 40, 40), width=3); d.polygon([(cx - 40, 210), (cx - 26, 150), (cx + 26, 150), (cx + 40, 210)], fill=(250, 246, 236)); d.polygon([(cx - 9, 150), (cx + 9, 150), (cx, 176)], fill=(200, 40, 50))
+        put(im, t, "bungee", (12, 10, w - 24, 46), (255, 244, 220)); put(im, b, "bebas", (16, 222, w - 32, 24), (255, 244, 220)); sheet.paste(im, (x, y))
+    for n, t, c in (("live", "ROLLING", red), ("quiet", "QUIET", gold)): x, y, w, h = LOT[n]; im = Image.new("RGB", (w, h), (24, 12, 14)); put(im, t, "bebas", (8, 8, w - 16, h - 16), c, 4); sheet.paste(im, (x, y))
+    x, y, w, h = LOT["wardrobe"]; im = Image.new("RGB", (w, h), (30, 60, 56)); put(im, "WARDROBE", "bebas", (40, 8, w - 80, h - 16), cream, 2); sheet.paste(im, (x, y)); sheet.save(OUT + "lot.png", optimize=True)
+    # four shots from two pictures, twice as wide as they are high
+    big = Image.new("L", (2048, 1024)); W, H = 1024, 512; g = np.random.default_rng(5)
+    def sky(a, b): return Image.fromarray(np.tile(np.linspace(a, b, H)[:, None], (1, W)).astype(np.uint8))
+    def head(d, cx, cy, q, turn, tone, hat=False):
+        p = [(-.55, 1.6), (-.62, .5), (-.50, -.5), (-.1, -.95), (.38, -.86), (.62, -.42), (.60, -.20), (.86, .12), (.66, .22), (.70, .38), (.62, .48), (.64, .66), (.38, .88), (.16, .84), (.22, 1.6)]; d.polygon([(cx + u * q * turn, cy + v * q) for u, v in p], fill=tone)
+        if hat: d.polygon([(cx + u * q * turn, cy + v * q) for u, v in [(-.95, -.52), (1.05, -.62), (1.0, -.50), (.60, -.44), (-.90, -.38)]], fill=tone); d.polygon([(cx + u * q * turn, cy + v * q) for u, v in [(-.56, -.5), (-.44, -1.2), (.1, -1.10), (.46, -1.22), (.56, -.56)]], fill=tone)
+    im = sky(40, 120); d = ImageDraw.Draw(im); d.ellipse((372, 60, 652, 340), fill=236); [d.ellipse((x_, y_, x_ + s_, y_ + s_), fill=212) for x_, y_, s_ in ((430, 120, 46), (540, 210, 60), (560, 110, 26))]; head(d, 270, 300, 170, 1, 14, True); head(d, 754, 300, 170, -1, 14, True); big.paste(im, (0, 0))      # the same man, twice, and not pleased about it
+    im = sky(18, 90); d = ImageDraw.Draw(im); [d.point((int(g.integers(0, W)), int(g.integers(0, 300))), fill=230) for _ in range(260)]; d.polygon([(0, 512), (0, 400), (180, 330), (300, 396), (520, 360), (760, 410), (900, 350), (1024, 390), (1024, 512)], fill=30); d.polygon([(470, 170), (600, 170), (800, 512), (270, 512)], fill=150); d.ellipse((380, 118, 690, 196), fill=205); d.ellipse((460, 74, 610, 156), fill=240); [d.ellipse((x_, 148, x_ + 22, 166), fill=255) for x_ in range(410, 660, 42)]; d.rectangle((520, 380, 550, 470), fill=8); d.ellipse((521, 352, 549, 384), fill=8); big.paste(im, (1024, 0))      # something over the desert, and somebody under it
+    im = sky(26, 26); d = ImageDraw.Draw(im); d.polygon([(0, 150), (1024, 90), (1024, 400), (0, 360)], fill=150)
+    for cx in (300, 724): d.polygon([(cx - 150, 250), (cx - 60, 176), (cx + 60, 176), (cx + 150, 250), (cx + 60, 312), (cx - 60, 312)], fill=245); d.ellipse((cx - 66, 178, cx + 66, 310), fill=70); d.ellipse((cx - 30, 212, cx + 30, 272), fill=6); d.ellipse((cx - 34, 200, cx - 8, 226), fill=255); d.line((cx - 170, 170 if cx > 500 else 120, cx + 170, 120 if cx > 500 else 170), fill=20, width=34)
+    big.paste(im, (0, 512))                                                                            # eyes
+    im = sky(70, 40); d = ImageDraw.Draw(im)
+    for k in range(18): a = k / 18 * 6.283; d.polygon([(512, 300), (512 + 900 * np.cos(a), 300 + 900 * np.sin(a)), (512 + 900 * np.cos(a + .17), 300 + 900 * np.sin(a + .17))], fill=90)
+    t = Image.new("RGB", (W, H)); put(t, "INTERMISSION", "bungee", (120, 30, 784, 110), (255, 255, 255)); im = Image.fromarray(np.maximum(np.asarray(im), np.asarray(t.convert("L")))); d = ImageDraw.Draw(im)
+    d.polygon([(330, 250), (490, 250), (470, 450), (350, 450)], fill=245); [d.polygon([(338 + i * 38, 250), (356 + i * 38, 250), (362 + i * 30, 450), (348 + i * 30, 450)], fill=120) for i in range(4)]; [d.ellipse((322 + (i * 37) % 150, 196 + (i * 23) % 46, 368 + (i * 37) % 150, 242 + (i * 23) % 46), fill=250 - (i % 3) * 20) for i in range(11)]
+    d.polygon([(560, 240), (690, 240), (668, 450), (582, 450)], fill=170); d.rectangle((548, 226, 702, 244), fill=240); d.line((640, 226, 664, 150), fill=240, width=10)
+    for cx in (410, 625): [d.ellipse((cx + s * 26 - 12, 320, cx + s * 26 + 12, 352), fill=10) for s in (-1, 1)]; d.arc((cx - 26, 344, cx + 26, 390), 15, 165, fill=10, width=7); [d.line((cx + s * 30, 450, cx + s * 52, 492), fill=245, width=11) for s in (-1, 1)]
+    big.paste(im, (1024, 512)); big.save(OUT + "reel.png", optimize=True)
+
+
 def skyline():
     """Far towers with lit windows, tiles sideways."""
     n = (1024, 512); im = np.zeros((n[1], n[0], 3)); im[:] = (22, 20, 38)
@@ -446,6 +502,13 @@ def lobby():
     save("lobby", np.asarray(im.resize((W, H), Image.LANCZOS)))
 
 
+def rooms(src):
+    """The eight little shops rooms.py photographed, two by four."""
+    sheet = Image.new("RGB", (2048, 2048))
+    for i in range(8): sheet.paste(Image.open(f"{src}/room{i}.png").convert("RGB"), (i % 2 * 1024, i // 2 * 512))
+    sheet.save(OUT + "rooms.png", optimize=True)
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    surfaces(); windows(); signs(); marks(); art(); vice(); lobby(); skyline()
+    surfaces(); windows(); signs(); marks(); art(); vice(); lot(); lobby(); skyline()

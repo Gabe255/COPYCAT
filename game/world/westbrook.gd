@@ -4,9 +4,13 @@ class_name Westbrook extends Node3D
 const DIR := "res://assets/westbrook/"                                 # paint is shared; light and shape belong to each city
 const WET := {"asphalt": 1.0, "sidewalk": 0.62}                         # how much each kind of ground holds after rain
 const SIGNS := ["signs", "neon"]
-const PARTY := AABB(Vector3(-12, 0, -30), Vector3(44, 30, 26))       # the only roof he can reach
+const UP := {"losangeles": AABB(Vector3(66, 0, -42), Vector3(40, 30, 84))}       # high ground he can reach: the hill in LA, elsewhere the party roof
+const PARTY := AABB(Vector3(-12, 0, -30), Vector3(44, 30, 26))
 const CUTOUT := ["leaves", "fence", "frond"]
-const NOT_SOLID := ["leaves", "glow", "windows", "signs", "marks", "neon", "towers", "vice", "frond", "lobby"]
+const NOT_SOLID := ["leaves", "glow", "windows", "signs", "marks", "neon", "towers", "vice", "frond", "lobby", "lot", "reel", "leds", "rooms"]
+
+static var screens: ShaderMaterial          # the wall of them on Stage 9, for whoever wants to be on it
+static var show: ShaderMaterial             # and the big one at the drive-in
 
 
 func _ready() -> void:
@@ -14,6 +18,7 @@ func _ready() -> void:
 	var block: Node3D = load(City.file("block.glb")).instantiate()
 	add_child(block)
 	var made := {}
+	var up: AABB = UP.get(City.now, PARTY)
 	for piece: MeshInstance3D in block.find_children("*", "MeshInstance3D", true, false):
 		var solid := PackedVector3Array()
 		for i in piece.mesh.get_surface_count():
@@ -27,7 +32,7 @@ func _ready() -> void:
 				var n: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 				for k in range(0, n.size(), 3):                     # nothing up there can be bumped into, except around the party
 					var low := minf(v[n[k]].y, minf(v[n[k + 1]].y, v[n[k + 2]].y))
-					if low < 5.5 or PARTY.has_point(v[n[k]]):
+					if low < 5.5 or up.has_point(v[n[k]]):
 						solid.append_array([v[n[k]], v[n[k + 1]], v[n[k + 2]]])
 		if solid.is_empty():
 			continue
@@ -52,7 +57,7 @@ func _water() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://world/water.gdshader")
 	m.set_shader_parameter("env", load(City.file("env.png")))
-	m.set_shader_parameter("body", Color(0.10, 0.14, 0.21) if City.now == "westbrook" else Color(0.13, 0.30, 0.38))
+	m.set_shader_parameter("body", Color(0.10, 0.14, 0.21) if City.now == "westbrook" else Color(0.13, 0.30, 0.38) if City.now == "miami" else Color(0.16, 0.22, 0.20))
 	m.render_priority = -21
 	for s: Vector4 in City.at("sea"):
 		var sea := MeshInstance3D.new()
@@ -188,8 +193,20 @@ func _material(kind: String) -> Material:
 		hidden.albedo_color = Color(0, 0, 0, 0)
 		return hidden
 	m.shader = load("res://world/%s.gdshader" % ("neon" if kind == "neon" else "cutout" if kind in CUTOUT else "road" if WET.has(kind) else "glass" if kind == "windows" else "baked"))
+	if kind == "rooms":
+		m.shader = load("res://world/rooms.gdshader")
+		m.set_shader_parameter("env", load(City.file("env.png")))
+	elif kind in ["reel", "leds"]:
+		m.shader = load("res://world/%s.gdshader" % kind)
+		m.set_shader_parameter("tex", load(DIR + "reel.png"))
+		if kind == "leds":
+			m.set_shader_parameter("face", load("res://assets/faces/miles_body.png"))
+			screens = m
+		else:
+			show = m
+		return m
 	if WET.has(kind):
-		m.set_shader_parameter("wet", WET[kind])
+		m.set_shader_parameter("wet", WET[kind] * City.at("wet"))
 		m.set_shader_parameter("env", load(City.file("env.png")))
 		m.render_priority = -20                       # drawn after everything solid, before anything see-through lying on it
 	if kind == "windows":

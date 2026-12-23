@@ -3,7 +3,7 @@ import json, struct, sys
 import numpy as np
 
 EXPOSE, RANGE = 1.18, 6.0
-GLOWS = ("windows", "signs", "marks", "glow", "towers", "neon", "vice", "lobby")
+GLOWS = ("windows", "signs", "marks", "glow", "towers", "neon", "vice", "lobby", "lot", "reel", "leds", "rooms")
 
 
 def main(raw, light, out):

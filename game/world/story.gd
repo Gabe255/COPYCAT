@@ -12,16 +12,23 @@ const JOBS := [
 	["Come As Yourself", "a card with a mirror on it, and no name", "kai", Vector3(13.4, 0.2, 20.6), 0, "westbrook", [Vector3(-6.5, 2.4, 92.0), Vector3(0.0, 9.0, 112.0), Vector3(0.3, 0.3, 0.2)]],
 	["Welcome to Miami", "eleven hundred miles from Detective Cruz", "kai", Vector3(13.4, 0.2, 20.6), 0, "westbrook", [Vector3(-66.0, 1.9, 7.0), Vector3(-88.0, 7.0, -4.0), Vector3(-0.2, 0.3, -0.2)]],
 	["Keys, Please", "nobody looks at the man in the red jacket", "dre", Vector3(26.2, 0.15, 24.2), 900, "miami", [Vector3(57.6, 1.4, 24.0), Vector3(47.0, 4.2, 15.6), Vector3(-0.1, 0.12, -0.5)]],
-	["The Man in White", "sixty metres of boat, and one locked door", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami", [Vector3(-66.0, 3.6, 25.0), Vector3(-90.0, 5.0, -2.0), Vector3(-0.5, 0.05, -0.6)]]]
+	["The Man in White", "sixty metres of boat, and one locked door", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami", [Vector3(-66.0, 3.6, 25.0), Vector3(-90.0, 5.0, -2.0), Vector3(-0.5, 0.05, -0.6)]],
+	["Golden Hour", "a whole city of people pretending", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami", [Vector3(62.0, 2.0, 40.0), Vector3(48.0, 6.0, -10.0), Vector3(0.1, 0.2, -0.8)]],
+	["Stand-In", "scene twelve: Rex meets Rex", "lex", Vector3(35.0, 0.2, -22.2), 1500, "losangeles", [Vector3(-30.0, 1.4, -2.0), Vector3(-30.0, 9.0, -34.0), Vector3(0.0, 0.4, -0.7)]],
+	["Every Angle", "he has been filming somebody", "kai", Vector3(24.4, 0.2, -23.0), 0, "losangeles", [Vector3(-30.6, 1.2, -29.0), Vector3(-26.0, 3.4, -44.0), Vector3(0.05, 0.1, -0.5)]]]
 const ROOF := Vector3(17.0, 17.4, -13.2)
 const KERB := Vector3(22.6, 0.1, 6.2)        # in front of Dre's
 const PACO := "people/suit_7"
+const REX := "people/rex_0"
+const TACOS := Vector3(17.4, 0.15, 36.4)
 const FLAMINGO := Vector3(53.4, 0.15, 13.4)  # the key stand
 const FIRE := Vector3(99.0, 0.1, -48.5)
 ## where, what he stands in front of, where the picture is taken from, what is written on it, who says something
 const VIEWS := [[Vector3(-27.4, 0.15, 27.6), Vector3(-30.0, 1.6, 32.5), Vector3(-25.6, 1.7, 23.6), "Banyan Park", "bird"], [Vector3(53.0, 0.15, 19.6), Vector3(47.0, 3.4, 16.6), Vector3(56.6, 1.5, 22.6), "The Flamingo", "everything"],
 	[Vector3(97.4, 0.1, -25.2), Vector3(101.0, 2.6, -30.0), Vector3(94.6, 1.3, -21.4), "South end, no crimes", "smile"]]
-const TONES := {"kai": Color(0.16, 0.85, 0.78), "dre": Color(1.0, 0.55, 0.16), "jade": Color(1.0, 0.27, 0.30), "guest": Color(0.85, 0.88, 0.95)}
+const TONES := {"kai": Color(0.16, 0.85, 0.78), "dre": Color(1.0, 0.55, 0.16), "jade": Color(1.0, 0.27, 0.30), "lex": Color(0.66, 0.44, 1.0), "guest": Color(0.85, 0.88, 0.95)}
+
+const LANDS := {6: "miami", 9: "losangeles"}                  # jobs that start in one city and end in another
 
 signal _never
 
@@ -81,7 +88,7 @@ func _run() -> void:
 		var job: Array = JOBS[step]
 		if step > 1:
 			game.side.open()
-		if step > 1 and not (step == 6 and City.now == "miami"):              # that one is half done already: they just landed
+		if step > 1 and LANDS.get(step, "") != City.now:                       # those are half done already: they just landed
 			await _offer(job)
 		on = true
 		fell = false
@@ -129,7 +136,7 @@ func _offer(job: Array) -> void:
 	while City.now != town:                                       # flying there loads the other city, and this starts again
 		game.hud.goal = "%s is waiting in %s. Take the airport cab" % [who, City.ALL[town].name]
 		game.hud.tone_of_mark = TONES[job[2]]
-		game.hud.mark = City.at("airport")
+		game.hud.mark = Side.desk(town)
 		await _tick()
 	while game.player.car or game.heat > 0 or game.out_of_play() or game.player.global_position.distance_to(at) > 2.6 or game.side.busy():
 		if not game.side.busy():
@@ -561,6 +568,369 @@ func _job8() -> bool:
 	await _wait(5.0)
 	cut()
 	return true
+
+
+## A film studio, a face off the taco queue, and one sheet of paper. And a blue light under the wrong door.
+func _job9() -> bool:
+	var p := game.player
+	var t := p.thief
+	if City.now == "miami":
+		face(kai, 0.4)
+		await scene(["la_room"])
+		face(jade, -0.4)
+		await scene(["boarding"])
+		face(dre, 0.4)
+		await scene(["not_it"])
+		game.fly("losangeles")
+		await until(func() -> bool: return false)
+	var h := game.house as Halfmoon
+	game.scene = true
+	await _wait(0.3)
+	game.hud.title("Los Angeles", "everybody here is pretending to be somebody", Color(0.95, 0.52, 0.16))
+	for v: Array in [["", Vector3(64.0, 15.0, 16.0), Vector3(124.0, 25.0, -2.0), Vector3(-0.9, 0.35, -1.5), 46.0, 3.4], ["pretending", Vector3(13.0, 1.7, -1.5), Vector3(19.5, 7.4, 13.0), Vector3(0.5, 0.05, 0.0), 58.0], ["two_sides", Vector3(-30.0, 4.6, 3.0), Vector3(-30.0, 5.2, -30.0), Vector3(0.0, 0.5, -1.1), 56.0],
+			["drive_in", Vector3(20.5, 2.6, -30.0), Vector3(31.0, 9.6, -53.0), Vector3(0.35, 0.05, 0.3), 58.0]]:
+		shot(v[1], v[2], v[3], v[4])
+		if v[0]:
+			say([v[0]])
+			await hush()
+		else:
+			await _wait(v[5])
+	cut()
+	face(lex, 0.4)
+	await scene(["carrying", "lunch"])
+	_lunch()
+	goal("Copy somebody from the film crew, at the taco truck", func() -> Vector3: return TACOS, TONES.lex)
+	if not await until(func() -> bool: return _holds(h, "crew")):
+		return false
+	goal("Through the studio gate, with that pass on", func() -> Vector3: return Halfmoon.GATE, TONES.kai)
+	if not await until(func() -> bool: return h.room(p.global_position) != ""):
+		return false
+	say(["through"])
+	var sheet := _paper(Vector3(-39.4, 0.80, -39.2))
+	if not await _hands_on("TAKE", "the call sheet", sheet, "Find the call sheet, on Stage 4", TONES.kai):
+		return false
+	sheet.hide()
+	say(["scene_twelve"])
+	await hush()
+	say(["blue_light"])
+	var door := Vector3(-28.6, 0.15, -39.2)
+	goal("Get close to Stage 9", func() -> Vector3: return door, TONES.kai)
+	if not await until(func() -> bool: return _near(door, 2.4) and game.heat == 0):
+		return false
+	shot(Vector3(-31.4, 1.9, -36.8), Vector3(-20.0, 2.0, -43.6), Vector3(0.10, 0.0, -0.05), 50.0)
+	await scene(["filming_what", "subject"])
+	say(["at_lunch"])
+	game.accuse(t.look(), p.global_position, 2)
+	if not await _off_the_lot(h):
+		return false
+	face(jade, 0.4)
+	await scene(["who_looks"])
+	face(p, 0.35)
+	await scene(["everyone_looks"])
+	return true
+
+
+## Rex Valentine by his pool, Rex Valentine on his marks, and then Rex Valentine in the doorway.
+func _job10() -> bool:
+	var p := game.player
+	var t := p.thief
+	var h := game.house as Halfmoon
+	face(lex, 0.4)
+	await scene(["rude", "by_pool"])
+	_move(h.rex, Vector3(-35.4, 0.15, 14.6), -1.5)
+	h.rex.round = [[Vector3(-35.4, 0.15, 14.6), -1.5, 26.0], [Vector3(-44.4, 0.42, 22.6), PI, 14.0]]
+	goal("Copy Rex Valentine, by his pool", func() -> Vector3: return h.rex.global_position, TONES.lex)
+	if not await until(func() -> bool: return _holds(h, "star")):
+		return false
+	say(["no_shoes"])
+	goal("Be Rex. They want you on Stage 4", func() -> Vector3: return Halfmoon.GATE if h.room(p.global_position) == "" else Halfmoon.MARKS[1], TONES.lex)
+	var hello := false
+	while not (h.room(p.global_position) == "Stage 4" and t.look() == REX):
+		if fell:
+			return false
+		if not hello and t.look() == REX and _near(Halfmoon.GATE, 5.0):
+			hello = true
+			h._staff[0].say("Mr. Valentine! My wife loved the twin one!", 3.2)
+		await _tick()
+	h.filming = true
+	h.margot.round = [[Vector3(-39.8, 0.15, -40.8), PI, 900.0]]
+	_move(h.margot, Vector3(-39.8, 0.15, -40.8), PI)
+	face(h.margot, 0.4)
+	await scene(["finally"])
+	for i in 3:
+		say([["take_one", "take_two", "take_three"][i]])
+		var mark := Halfmoon.MARKS[i]
+		goal("Hit the %s mark, and hold it  %d / 3" % [["red", "gold", "blue"][i], i], func() -> Vector3: return mark, [TONES.jade, TONES.dre, TONES.kai][i])
+		var held := 0.0
+		var lost := false
+		while held < 0.8:
+			if fell:
+				h.filming = false
+				return false
+			if t.look() != REX and not lost:
+				lost = true
+				h.margot.say("Who is THIS?! Where's Rex?!", 3.0)
+			lost = lost and t.look() != REX
+			held = held + get_physics_process_delta_time() if t.look() == REX and _near(mark, 1.1) and p.velocity.length() < 0.6 else 0.0
+			await _tick()
+		_place(mark, 0.0, [Avatar.HANDS, Avatar.COWER, Avatar.GROOVE][i])
+		shot(Vector3(-42.0, 1.75, -42.4), mark + Vector3(0, 1.25, 0), Vector3.ZERO, 30.0)
+		await _wait(0.9)
+		await game.hud.snap(["Take one: shock", "Take two: terror", "Take three: oh no"][i])
+		Sound.play("tick")
+		game.hud.flash(0.9)
+		await _wait(0.7)
+		p.pose = Avatar.STAND
+		cut()
+	face(h.margot, -0.4)
+	await scene(["felt"])
+	# and now the man himself
+	_place(Vector3(-41.6, 0.27, -47.4), 0.0, Avatar.STAND)
+	h.rex.round = [[Vector3(-41.0, 0.15, -43.6), PI, 900.0]]
+	_move(h.rex, Vector3(-41.0, 0.15, -43.6), PI)
+	shot(p.global_position + Vector3(0.7, 1.75, -1.5), h.rex.global_position + Vector3(0, 1.45, 0), Vector3(-0.1, 0, 0), 46.0)
+	for id: String in ["who_is_that", "im_you", "id_know", "print_both", "six_hours", "did_who", "gloves"]:
+		if id != "who_is_that":
+			face({"miles": p, "rex": h.rex, "margot": h.margot}[Lines.ALL[id][0]], -0.4 if id in ["id_know", "gloves"] else 0.4)
+		say([id])
+		await hush()
+	p.pose = Avatar.STAND
+	cut()
+	h.filming = false
+	say(["two_of_him"])
+	game.accuse(t.look(), p.global_position, 3)
+	h.rex.round = [[Vector3(-15.2, 0.15, -10.9), 0.2, 40.0], [Vector3(-20.6, 0.15, -17.2), 2.6, 14.0]]
+	if not await _off_the_lot(h):
+		return false
+	face(lex, 0.4)
+	await scene(["a_movie"])
+	face(kai, -0.4)
+	await scene(["not_sending"])
+	face(lex, -0.3)
+	await scene(["define"])
+	return true
+
+
+## Every screen on Stage 9 has his own face on it, whoever he happens to be wearing.
+func _job11() -> bool:
+	var p := game.player
+	var t := p.thief
+	var h := game.house as Halfmoon
+	face(kai, 0.4)
+	await scene(["white_coats"])
+	face(dre, -0.4)
+	await scene(["film_cans"])
+	_lunch()
+	var coat: Person = h._staff.filter(func(q: Person) -> bool: return q.face_name == "Lindqvist")[0]
+	coat.round = [[Vector3(-32.0, 0.15, -48.4), 0.6, 400.0]]
+	_move(coat, Vector3(-32.0, 0.15, -48.4), 0.6)
+	goal("Get on the lot, and copy the white coat by the water tower", func() -> Vector3: return coat.global_position if h.room(p.global_position) else Halfmoon.GATE, TONES.kai)
+	if not await until(func() -> bool: return _holds(h, "tech")):
+		return false
+	goal("Into Stage 9, in the white coat", func() -> Vector3: return Vector3(-26.4, 0.15, -39.2), TONES.kai)
+	if not await until(func() -> bool: return h.room(p.global_position) == "Stage 9"):
+		return false
+	# he walks in as somebody else, and it makes no difference
+	game._calm()
+	game.hot.clear()
+	h.filming = true
+	_place(Halfmoon.RING + Vector3(0.0, 0.0, 0.4), PI, Avatar.STAND)
+	var up := create_tween()
+	up.tween_property(h, "seen", 1.0, 3.2)
+	shot(Vector3(-18.6, 1.5, -38.6), Vector3(-17.4, 2.7, -49.0), Vector3(0.12, 0.10, 0.10), 66.0)
+	await _wait(2.6)
+	say(["on_screen"])
+	await hush()
+	t.become(0, true)
+	for id: String in ["not_that", "seen_all", "the_walk", "how_long", "since_roof", "what_want", "properly"]:
+		if Lines.ALL[id][0] == "miles":
+			face(p, 0.4 if id != "how_long" else -0.4)
+		else:                                                   # there is nobody to look at. Only him, forty times
+			var a: float = {"seen_all": 0.4, "the_walk": 2.5, "since_roof": 4.0, "properly": 5.4}[id]
+			shot(Halfmoon.RING + Vector3(cos(a) * 3.2, 1.0, sin(a) * 3.2), Halfmoon.RING + Vector3(-cos(a) * 3.0, 2.3, -sin(a) * 3.0), Vector3(-sin(a), 0.05, cos(a)) * 0.22, 68.0)
+		say([id])
+		await hush()
+	p.pose = Avatar.STAND
+	cut()
+	var can := _tin(Halfmoon.REEL)
+	if not await _hands_on("TAKE", "the reel with your name on it", can, "The archive. Take a reel", TONES.dre):
+		h.filming = false
+		return false
+	can.hide()
+	h.filming = false
+	Westbrook.screens.set_shader_parameter("broken", 1.0)
+	Sound.play("glass", -4.0, 0.6)
+	game.hud.flash(0.5)
+	say(["power"])
+	game.accuse(t.look(), p.global_position, 3)
+	var car := _car("sports", Vector3(-21.0, 0.0, -3.9), PI)
+	car.fine = func() -> bool: return true
+	var street := Vector3(-41.0, 0.15, -20.0)
+	goal("Out the big door, and through the fake street", func() -> Vector3: return street, TONES.dre)
+	if not await until(func() -> bool: return _near(street, 7.0) or h.room(p.global_position) == ""):
+		return false
+	say(["our_block", "plywood"])
+	goal("Jade left a car outside the gate", func() -> Vector3: return car.global_position, TONES.jade)
+	if not await until(func() -> bool: return p.car != null):
+		return false
+	say(["the_river"])
+	goal("Down the ramp, into the river", func() -> Vector3: return Vector3(-73.0, 0.5, 56.0), TONES.jade)
+	if not await until(func() -> bool: return p.global_position.y < -2.0 or game.heat == 0):
+		return false
+	if not await _off_the_lot(h):
+		return false
+	await _the_last_reel()
+	return true
+
+
+## They thread it up on the big screen. It is not a film about the past.
+func _the_last_reel() -> void:
+	var p := game.player
+	var screen := Westbrook.show
+	for q in game.party.guests:
+		q.visible = false
+	_stand([Vector3(27.2, 0.15, -30.0), Vector3(33.6, 0.15, -30.2), Vector3(29.2, 0.15, -30.8)], [PI, PI, PI], [Avatar.STAND, Avatar.CUP, Avatar.STAND])
+	_move(lex, Vector3(35.4, 0.15, -30.6), PI)
+	_place(Vector3(31.4, 0.15, -30.6), PI, Avatar.STAND)
+	screen.set_shader_parameter("found", load("res://assets/faces/miles_body.png"))
+	screen.set_shader_parameter("tonight", 1.0)
+	shot(Vector3(25.0, 1.9, -26.0), Vector3(31.0, 7.4, -52.0), Vector3(0.12, 0.02, 0.0), 60.0)
+	await _wait(1.0)
+	say(["socks", "skip_end"])
+	await hush()
+	shot(Vector3(38.6, 6.6, -21.6), Vector3(29.6, 3.0, -40.0), Vector3.ZERO, 50.0)          # what the camera on the hill can see
+	if DisplayServer.get_name() != "headless":
+		for i in 3:
+			await _tick()
+		game.hud.visible = false
+		await RenderingServer.frame_post_draw
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		game.hud.visible = true
+		im.resize(960, 480)
+		screen.set_shader_parameter("found", ImageTexture.create_from_image(im))
+		screen.set_shader_parameter("wide", 1.0)
+	shot(Vector3(30.8, 1.7, -25.4), Vector3(30.8, 8.4, -52.0), Vector3(0.0, 0.03, -0.25), 56.0)
+	await _wait(1.4)
+	say(["thats_here", "right_now"])
+	await hush()
+	face(p, 0.35)
+	say(["nobody_move"])
+	await hush()
+	var him := crew("people/vincent", "_0", "Vincent Cross", Vector3(87.0, 6.44, -2.0), -PI / 2.0, Avatar.STAND)
+	_extras.append(him)
+	shot(Vector3(40.0, 3.2, -27.0), Vector3(87.0, 7.6, -2.0), Vector3(0, 0, 0), 7.0)
+	await _wait(2.8)
+	him.visible = false
+	Sound.play("glass", -8.0, 0.7)
+	game.hud.flash(0.5)
+	await _wait(1.6)
+	# later: nobody left but the popcorn
+	for q: Person in [jade, dre, kai, lex]:
+		q.visible = false
+	p.visible = false
+	var cruz := crew("crew/elena", "_body", "Det. Cruz", Vector3(30.8, 0.15, -32.0), PI, Avatar.STAND)
+	_extras.append(cruz)
+	shot(Vector3(28.2, 0.8, -26.6), Vector3(31.0, 5.2, -50.0), Vector3(0.08, 0.05, -0.12), 58.0)
+	await _wait(1.6)
+	say(["hiding"])
+	await hush()
+	face(cruz, 0.4)
+	say(["from_him"])
+	await hush()
+	shot(Vector3(30.8, 2.0, -36.4), Vector3(30.8, 1.5, -31.0), Vector3(0.0, 0.5, -0.9), 44.0)
+	game.hud.title("End of Act Two", "he was never the only one being watched", Color(0.95, 0.52, 0.16))
+	await _wait(5.0)
+	screen.set_shader_parameter("tonight", 0.0)
+	screen.set_shader_parameter("wide", 0.0)
+	for q in game.party.guests:
+		q.visible = true
+	for q: Person in [jade, dre, kai, lex]:
+		q.visible = true
+	p.visible = true
+	p.pose = Avatar.STAND
+	cut()
+	_stand(City.at("crew")[0], City.at("crew")[1], City.at("crew")[2])
+	_move(lex, City.at("crew")[0][3], City.at("crew")[1][3])
+
+
+## Two of the film crew, on their break, at Tacos La Luna.
+func _lunch() -> void:
+	for i in 2:
+		var q := game._person(["people/guy", "people/lady"][i], 13, ["Dez", "Inez"][i])
+		q.guest = true
+		q.post = TACOS + [Vector3(-1.4, 0, 0.0), Vector3(-0.3, 0, -0.9)][i]
+		q.position = q.post
+		q.facing = [1.9, -1.2][i]
+		q.body.act = [Avatar.CUP, Avatar.TALK][i]
+		add_child(q)
+		_extras.append(q)
+
+
+## Whether he is carrying the face of somebody who does that for a living.
+func _holds(h: House, role: String) -> bool:
+	return game.player.thief.faces.any(func(f: Dictionary) -> bool: return h.roles.get(f.look, "") == role)
+
+
+func _off_the_lot(h: House) -> bool:
+	while h.room(game.player.global_position) != "" or game.heat > 0 or not _near(City.at("home"), 8.0) or game.player.car:
+		if fell:
+			return false
+		var on_it := h.room(game.player.global_position) != ""
+		goal("Get off the lot" if on_it else "Lose them" if game.heat > 0 else "Back to the Moonbeam", func() -> Vector3: return Halfmoon.GATE if on_it else City.at("home"), TONES.kai)
+		await _tick()
+	return true
+
+
+## Something to pick up, or press, or read: marks it, waits for his hands.
+func _hands_on(verb: String, named: String, thing: Node3D, line: String, tone: Color) -> bool:
+	var done := [false]
+	var use := {"verb": verb, "name": named, "node": thing, "near": 1.9, "secs": 0.7, "do": func() -> void: done[0] = true}
+	game.uses.append(use)
+	goal(line, func() -> Vector3: return thing.global_position, tone)
+	var ok := await until(func() -> bool: return done[0])
+	game.uses.erase(use)
+	return ok
+
+
+func _prop(mesh: Mesh, at: Vector3, colour: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var paint := StandardMaterial3D.new()
+	paint.albedo_color = colour
+	paint.emission_enabled = true
+	paint.emission = colour * 0.35
+	m.mesh = mesh
+	m.material_override = paint
+	m.position = at
+	add_child(m)
+	_extras.append(m)
+	return m
+
+
+func _paper(at: Vector3) -> MeshInstance3D:
+	var b := BoxMesh.new()
+	b.size = Vector3(0.24, 0.02, 0.32)
+	return _prop(b, at, Color(0.95, 0.93, 0.86))
+
+
+func _tin(at: Vector3) -> MeshInstance3D:
+	var c := CylinderMesh.new()
+	c.top_radius = 0.19
+	c.bottom_radius = 0.19
+	c.height = 0.06
+	return _prop(c, at, Color(0.95, 0.72, 0.25))
+
+
+## Somebody, somewhere else, this instant.
+func _move(q: Person, at: Vector3, facing: float) -> void:
+	q.global_position = at
+	if q.post != Vector3.INF:
+		q.post = at
+	q.facing = facing
+	q.body.rotation.y = facing
+	q._goal = Vector3.INF
+	q._way.clear()
+	q.reset_physics_interpolation()
 
 
 ## A car for the valet: waits up the road until somebody is there to take the keys.

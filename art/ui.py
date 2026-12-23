@@ -84,4 +84,5 @@ def faces():
 
 
 paper("night", 160, 420, (21, 16, 29), (104, 72, 178), 7.0); paper("talk", 128, 256, (34, 25, 50), (142, 104, 226), 7.0); paper("shout", 128, 256, (255, 214, 74), (226, 132, 24))
-brush("brush", 96, 420, .75); brush("wide", 190, 900, 1.0); panel(); faces(); cards(); mirror(); slip("vincent_0", Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vincent.png")).convert("RGB").resize((276, 276), Image.LANCZOS), (150, 134, 214))
+brush("brush", 96, 420, .75); brush("wide", 190, 900, 1.0); panel(); faces(); cards(); mirror(); 
+for who, tone in dict(vincent=(150, 134, 214), rex=(30, 150, 146), margot=(232, 140, 44)).items(): slip(who + "_0", Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), who + ".png")).convert("RGB").resize((276, 276), Image.LANCZOS), tone)

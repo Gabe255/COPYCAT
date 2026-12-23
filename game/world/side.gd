@@ -71,12 +71,20 @@ func _ready() -> void:
 		m.visible = false
 		add_child(m)
 		_rings.append(m)
-	var cab := Node3D.new()
-	cab.position = City.at("airport")
-	add_child(cab)
-	var away: String = "miami" if City.now == "westbrook" else "westbrook"
-	game.uses.append({"verb": "FLY", "name": "to %s" % City.ALL[away].name, "node": cab, "near": 2.2, "secs": 0.6, "do": game.fly.bind(away), "when": func() -> bool: return game.story.step > 6 and not game.story.on and game.heat == 0 and game.player.thief.bag.is_empty()})
+	for away: String in City.ALL:
+		if away == City.now:
+			continue
+		var cab := Node3D.new()
+		cab.position = desk(away)
+		add_child(cab)
+		game.uses.append({"verb": "FLY", "name": "to %s" % City.ALL[away].name, "node": cab, "near": 1.7, "secs": 0.6, "do": game.fly.bind(away), "when": func() -> bool: return game.story.step > City.ALL[away].since and City.at("since") < game.story.step and not game.story.on and game.heat == 0 and game.player.thief.bag.is_empty()})
 	game.uses.append({"verb": "SHOP", "name": "with Dre", "node": game.story.dre, "near": 2.4, "secs": 0.15, "do": func() -> void: game.menu.open("shop"), "when": func() -> bool: return _open and game.player.thief.bag.is_empty() and not game.story.on})
+
+
+## Where to stand by the airport cabs for that city: they queue one behind the other.
+static func desk(to: String) -> Vector3:
+	var others: Array = City.ALL.keys().filter(func(k: String) -> bool: return k != City.now)
+	return City.at("airport") + Vector3(3.4 * others.find(to), 0, 0)
 
 
 static func _glow(c: Color) -> StandardMaterial3D:

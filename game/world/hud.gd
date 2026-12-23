@@ -10,7 +10,7 @@ const PANEL := preload("res://assets/ui/panel.png")
 enum { CALM, SMIRK, LAUGH, THINK, SHOCK, FOCUS }          # everybody's faces, in this order
 ## who is on the line: their name, their colour, how many faces
 const CREW := {"kai": ["Kai", Color(0.10, 0.62, 0.58), 6], "jade": ["Jade", Color(0.80, 0.14, 0.17), 6], "dre": ["Dre", Color(0.88, 0.42, 0.08), 6], "lex": ["Lex", Color(0.55, 0.32, 0.88), 6],
-	"elena": ["Det. Cruz", Color(0.52, 0.12, 0.23), 6], "miles": ["Miles", Color(0.44, 0.20, 0.78), 6], "guest": ["???", Color(0.55, 0.58, 0.68), 1], "vincent": ["Vincent", Color(0.52, 0.46, 0.80), 1]}
+	"elena": ["Det. Cruz", Color(0.52, 0.12, 0.23), 6], "miles": ["Miles", Color(0.44, 0.20, 0.78), 6], "guest": ["???", Color(0.55, 0.58, 0.68), 1], "vincent": ["Vincent", Color(0.52, 0.46, 0.80), 1], "rex": ["Rex Valentine", Color(0.06, 0.46, 0.46), 1], "margot": ["Margot", Color(0.80, 0.42, 0.06), 1]}
 const INK := Color(0.07, 0.05, 0.10, 0.72)
 const VIOLET := Color(0.66, 0.40, 1.0)
 const CYAN := Color(0.22, 0.88, 1.0)
@@ -40,6 +40,7 @@ var skip := false                  # he has heard enough of this line
 var _flash := 0.0
 var _credits := -1.0
 var flight := -1.0                 # seconds into a plane ride
+var bound := "miami"               # and where to
 var _snaps: Array = []             # photographs still drying: picture, words, seconds
 var _voice := AudioStreamPlayer.new()
 var _line := RichTextLabel.new()
@@ -486,7 +487,7 @@ func _draw_flight(w: float) -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(30, 0), Vector2(20, -5), Vector2(6, -5), Vector2(-10, -30), Vector2(-18, -30), Vector2(-8, -5), Vector2(-22, -4), Vector2(-30, -13), Vector2(-35, -13), Vector2(-31, 0),
 		Vector2(-35, 13), Vector2(-30, 13), Vector2(-22, 4), Vector2(-8, 5), Vector2(-18, 30), Vector2(-10, 30), Vector2(6, 5), Vector2(20, 5)]), Color(1, 1, 1, a))
 	draw_set_transform(Vector2.ZERO)
-	for c: Array in [[from, City.at("name"), VIOLET], [to, City.ALL["miami" if City.now == "westbrook" else "westbrook"].name, Color(0.95, 0.30, 0.50)]]:
+	for c: Array in [[from, City.at("name"), VIOLET], [to, City.ALL[bound].name, Color(0.95, 0.30, 0.50)]]:
 		draw_circle(c[0], 9.0, Color(1, 1, 1, a))
 		_painted(c[0] + Vector2(0, 56), c[1], 40, Color(c[2], a), -0.04, 1.0, Color(1, 1, 1, a))
 	_text(Vector2(0, h - 46), "Five seats, none of them together.", 30, Color(1, 1, 1, a * smoothstep(0.8, 1.4, flight)), HORIZONTAL_ALIGNMENT_CENTER, w)

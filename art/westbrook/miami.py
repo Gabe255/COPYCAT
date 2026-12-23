@@ -13,10 +13,10 @@ YX, YZ = -90.0, 1.2                          # the boat: its middle, and how hig
 a_ = np.array
 
 
-def palm(x, y, h=8.0, z=CURB, lean=None):
-    a = r.uniform(0, 6.283) if lean is None else lean; b = h * r.uniform(.06, .16); t = np.linspace(0, 1, 7)
-    p = np.stack([x + np.cos(a) * b * t ** 2, y + np.sin(a) * b * t ** 2, z + h * t], 1); shade = a_([.72, .60, .52]) * r.uniform(.9, 1.1)
-    for i in range(6): [K.tube("concrete", p[i] + (p[i + 1] - p[i]) * q, p[i] + (p[i + 1] - p[i]) * (q + .5), .165 - .014 * (i + q), .200 - .014 * (i + q), n=7, col=shade, cap=False) for q in (0, .5)]
+def palm(x, y, h=8.0, z=CURB, lean=None, bark=(.72, .60, .52)):
+    a = r.uniform(0, 6.283) if lean is None else lean; b = h * r.uniform(.06, .16); m = max(6, round(h * .75)); t = np.linspace(0, 1, m + 1)
+    p = np.stack([x + np.cos(a) * b * t ** 2, y + np.sin(a) * b * t ** 2, z + h * t], 1); shade = a_(bark) * r.uniform(.9, 1.1)
+    for i in range(m): [K.tube("concrete", p[i] + (p[i + 1] - p[i]) * q, p[i] + (p[i + 1] - p[i]) * (q + .5), .165 - .084 * (i + q) / m, .192 - .084 * (i + q) / m, n=7, col=shade, cap=False) for q in (0, .5)]
     top = p[-1]; K.tube("wood", top - Z * .5, top + Z * .1, .17, .24, n=7, col=(.50, .46, .30))
     n = int(r.integers(12, 16))
     for i in range(n):
@@ -37,8 +37,11 @@ def strip(a, b, col, t=.04): K.tube("glow", a, b, t, n=5, col=a_(col) * 1.45, ca
 
 
 def hedge(x0, y0, x1, y1, h=.8):
-    K.box("grass", ((x0 + x1) / 2, (y0 + y1) / 2, CURB), (x1 - x0, y1 - y0, h), col=(.75, .95, .75)); L = max(x1 - x0, y1 - y0)
-    for i in range(int(L * 2.2)): p = a_([r.uniform(x0, x1), r.uniform(y0, y1), CURB + h * r.uniform(.6, 1.05)]); u = a_([r.normal(), r.normal(), r.normal()]); u /= np.linalg.norm(u); w = np.cross(u, Z + .01); w /= np.linalg.norm(w); K.quad("leaves", p - u * .3 - w * .3, u * .6, w * .6, (0, 0, .4, .4), (.75, .95, .75), seg=2)
+    """Clipped, but not by anybody careful."""
+    K.box("grass", ((x0 + x1) / 2, (y0 + y1) / 2, CURB), (x1 - x0, y1 - y0, h), col=(.62, .82, .60), seg=.7); w, d = x1 - x0, y1 - y0; area = [w * d, w * h, w * h, d * h, d * h]
+    for _ in range(int(min(sum(area) * 5, 260))):
+        k = r.choice(5, p=a_(area) / sum(area)); s, t = r.random(2); p, n = [((x0 + w * s, y0 + d * t, h), (0, 0, 1)), ((x0 + w * s, y0, h * t), (0, -1, 0)), ((x0 + w * s, y1, h * t), (0, 1, 0)), ((x0, y0 + d * s, h * t), (-1, 0, 0)), ((x1, y0 + d * s, h * t), (1, 0, 0))][k]
+        n = a_(n, float) + r.normal(0, .35, 3) + [0, 0, .25]; n /= np.linalg.norm(n); u = np.cross([.31, .2, .93] if abs(n[2]) < .8 else [1, .1, 0], n); u /= np.linalg.norm(u); v = np.cross(n, u); q = r.uniform(.22, .34); K.quad("leaves", a_(p) + [0, 0, CURB] + n * .03 - (u + v) * q, u * 2 * q, v * 2 * q, (0, 0, 1, 1), a_([.80, 1.0, .74]) * r.uniform(.8, 1.15), seg=2)
 
 
 # ---- hotels ---------------------------------------------------------------------------------------------------

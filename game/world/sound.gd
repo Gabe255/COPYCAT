@@ -49,7 +49,7 @@ static func _loop(named: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = load("res://assets/sound/%s.ogg" % named)
 	(p.stream as AudioStreamOggVorbis).loop = true
-	p.bus = "Music" if named in ["night", "chase", "party", "drive", "heist", "coast", "gala"] else "Sound"
+	p.bus = "Music" if named in ["night", "chase", "party", "drive", "heist", "coast", "gala", "sunset"] else "Sound"
 	p.volume_db = db
 	_on.add_child(p)
 	p.play()

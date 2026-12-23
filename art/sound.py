@@ -161,6 +161,19 @@ def coast():                           # Miami with the sun gone down: a slow ba
     return np.tanh(flt(song(p), 8500) * 1.05)
 
 
+def sunset():                          # Los Angeles with the roof down: a fat slow bass, claps, warm chords, and a whistle sliding about on top
+    p = []; tune = [{0: 88, 1: 86, 1.5: 83, 2.5: 81}, {0: 83, 2: 86, 3: 84}, {.5: 88, 1.5: 91, 2: 90, 3: 86}, {0: 84, 1.5: 83}]
+    def slide(notes, s):                 # one long note that never lets go
+        t = T(s * BEAT); m = np.interp(t / BEAT, *zip(*[q for k in sorted(notes) for q in ((k + (.16 if k else 0), notes[k]), (max([j for j in notes if j > k], default=9) , notes[k]))])); m = m + .16 * np.sin(2 * np.pi * 5.4 * t) * np.minimum(t * 1.2, 1); w = np.sin(2 * np.pi * np.cumsum(hz(m)) / SR); return (w + .22 * np.sin(4 * np.pi * np.cumsum(hz(m)) / SR)) * np.minimum(t * 12, 1) * np.minimum((s * BEAT - t) * 5, 1)
+    for b, (root, ch) in enumerate(CHORDS):
+        o = b * 4; p += [(o + k, bass(root + n, BEAT * g, .55), .34) for k, n, g in ((0, 0, .9), (1.5, 0, .4), (2.25, 12, .3), (2.75, 7, .5), (3.5, 10, .4))] + [(o, kick(), .62), (o + 1.75, kick(), .34), (o + 2.5, kick(), .5)] + [(o + k, clap(), .26) for k in (1, 3)]
+        p += [(o + k * .5 + (.06 if k % 2 else 0), hat(.03 if k % 4 != 3 else .09), .06) for k in range(8)]
+        for k, s in ((0, 1.4), (1.66, .5), (2.66, 1.1)): p += [(o + k + i * .012, keys(m, BEAT * s, 1.0), .085) for i, m in enumerate(ch)]
+        for m in ch: t = T(BEAT * 4.2); p.append((o, flt(sum(saw(hz(m + 12) * d, t) for d in (.996, 1.004)), 900) * np.minimum(t * 1.2, 1) * np.minimum((BEAT * 4.2 - t) * 5, 1), .012))
+        if b % 8 >= 2: p.append((o, slide(tune[b % 4], 3.7), .050))
+    return np.tanh(flt(song(p), 8800) * 1.1)
+
+
 def gala():                            # what rich people dance to: brushed drums, a walking bass, somebody very good at the piano
     p = []; walk = (0, 4, 7, 9, 12, 9, 7, 4)
     for b, (root, ch) in enumerate(CHORDS):
@@ -170,7 +183,7 @@ def gala():                            # what rich people dance to: brushed drum
     return np.tanh(flt(song(p), 9500) * 1.05)
 
 
-LOUD = dict(coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
+LOUD = dict(sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
 SOUNDS = LOUD | dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
 for name, f in SOUNDS.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue

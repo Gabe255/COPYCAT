@@ -206,6 +206,8 @@ func _roll(dt: float) -> void:
 	for i in get_slide_collision_count():
 		var hit := get_slide_collision(i)
 		var n := hit.get_normal()
+		if n.y > 0.6:                                             # a ramp is not a wall
+			continue
 		n.y = 0.0
 		var hard := -before.dot(n.normalized())
 		if hard < 1.5:

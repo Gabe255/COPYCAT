@@ -1,5 +1,5 @@
 class_name Rides extends Node3D
-## Things in the city that never stop: the big wheel and the train in Westbrook; in Miami, boats on the bay and a small plane with something to say.
+## Things in the city that never stop: the big wheel and the train in Westbrook; in Miami, boats on the bay and a small plane with something to say; in Los Angeles the plane has a film to sell, and the Palisade sweeps the sky for stars.
 
 const AXLE := Vector3(0.0, 15.2, 112.0)
 const CABINS := 10
@@ -14,14 +14,19 @@ var _train: Array[MeshInstance3D] = []
 var _t := 20.0
 var _tick := 0
 var _plane: Node3D
+var _lights: Array[Node3D] = []
 var _boats: Array[MeshInstance3D] = []
 var _wakes: Array[CPUParticles3D] = []
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	if City.now == "miami":
-		_over_the_bay()
+	if City.now != "westbrook":
+		_tow(["EVERYBODY HAS A FACE", "YOU LOOK FAMILIAR"] if City.now == "miami" else ["TWO OF ME  TONIGHT", "REX IS WATCHING"])
+		if City.now == "miami":
+			_over_the_bay()
+		else:
+			_premiere()
 		return
 	_ring = Motor.piece("wheel_ring")
 	_ring.position = AXLE
@@ -64,7 +69,7 @@ func _process(dt: float) -> void:
 			Motor.light(_train[i], _train[i].position + Vector3(0, 1, 0))
 
 
-func _over_the_bay() -> void:
+func _tow(says: Array[String]) -> void:
 	_plane = Node3D.new()
 	var body := Motor.piece("plane", Color(0.85, 0.30, 0.22))
 	Motor.paint(body, "lights", 1.0)
@@ -83,7 +88,7 @@ func _over_the_bay() -> void:
 	_plane.add_child(sheet)
 	for side: float in [1.0, -1.0]:
 		var words := Label3D.new()
-		words.text = ["EVERYBODY HAS A FACE", "YOU LOOK FAMILIAR"][0 if side > 0.0 else 1]
+		words.text = says[0 if side > 0.0 else 1]
 		words.font = Hud.FONT
 		words.font_size = 256
 		words.pixel_size = 0.0118
@@ -93,6 +98,9 @@ func _over_the_bay() -> void:
 		words.rotation.y = 0.0 if side > 0.0 else PI
 		_plane.add_child(words)
 	add_child(_plane)
+
+
+func _over_the_bay() -> void:
 	for i in 3:
 		var m := Motor.piece("boat", [Color(0.90, 0.88, 0.92), Color(0.16, 0.42, 0.50), Color(0.70, 0.16, 0.24)][i])
 		Motor.paint(m, "lights", 1.0)
@@ -122,11 +130,40 @@ func _over_the_bay() -> void:
 		_wakes.append(w)
 
 
+## Two big lights on the pavement, looking for somebody famous.
+func _premiere() -> void:
+	var cone := CylinderMesh.new()
+	cone.top_radius = 7.0
+	cone.bottom_radius = 0.7
+	cone.height = 120.0
+	cone.cap_top = false
+	cone.cap_bottom = false
+	cone.radial_segments = 20
+	for i in 2:
+		var hub := Node3D.new()
+		hub.position = Vector3([13.0, 27.0][i], 0.9, 11.4)
+		var m := MeshInstance3D.new()
+		var mat := ShaderMaterial.new()
+		mat.shader = load("res://world/beam.gdshader")
+		mat.set_shader_parameter("colour", Vector3(1.0, 0.86, 0.62))
+		mat.set_shader_parameter("rising", 1.0)
+		mat.set_shader_parameter("power", 1.5)
+		m.mesh = cone
+		m.material_override = mat
+		m.position.y = 60.0
+		hub.add_child(m)
+		add_child(hub)
+		_lights.append(hub)
+
+
 func _fly() -> void:
 	var a := _t * 0.045                                        # up the beach, round over the sea, down it again
-	_plane.position = Vector3(150.0 + cos(a) * 62.0, 34.0 + sin(a * 3.0) * 2.0, sin(a) * 190.0)
+	var mid_air := 150.0 if City.now == "miami" else -40.0      # in Los Angeles it goes round downtown and back over the boulevard
+	_plane.position = Vector3(mid_air + cos(a) * 62.0, (34.0 if City.now == "miami" else 52.0) + sin(a * 3.0) * 2.0, sin(a) * 190.0)
 	var to := Vector3(-sin(a) * 62.0, 0.0, cos(a) * 190.0).normalized()
 	_plane.rotation = Vector3(0.0, atan2(-to.z, to.x), 0.0)
+	for i in _lights.size():
+		_lights[i].rotation = Vector3(0.42 * sin(_t * 0.31 + i * 2.4), 0.0, 0.46 * cos(_t * 0.23 + i * 1.7))
 	for i in _boats.size():
 		var go_round: float = [0.05, -0.036, 0.042][i]
 		var b := _t * go_round + i * 2.1
