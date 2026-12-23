@@ -4,6 +4,7 @@ class_name TouchPad extends Control
 signal menu_requested(page: String)
 
 const R := 78.0
+const DEAD_ZONE := 0.08
 const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
 const FONT := preload("res://assets/fonts/PermanentMarker-Regular.ttf")
@@ -89,6 +90,7 @@ func _input(e: InputEvent) -> void:
 			_home = event.position
 			stick = Vector2.ZERO
 			rush = false
+			queue_redraw()
 		elif _look_id < 0:
 			# A second free finger can look even near the middle of the screen.
 			_look_id = event.index
@@ -98,9 +100,7 @@ func _input(e: InputEvent) -> void:
 			return
 		var event := make_input_local(e) as InputEventScreenDrag
 		if event.index == _move_id:
-			var by: Vector2 = (event.position - _home) / R
-			stick = by.limit_length(1.0)
-			rush = not driving and by.length() > (1.15 if rush else 1.55)
+			_move_thumb(event.position)
 		elif event.index == _look_id:
 			# Absolute local positions stay independent of other moving fingers.
 			_look += event.position - _look_at
@@ -111,11 +111,27 @@ func _input(e: InputEvent) -> void:
 			pad = e is not InputEventKey
 
 
+## Floating origin follows the thumb after its comfortable travel is exceeded.
+func _move_thumb(at: Vector2) -> void:
+	var delta := at - _home
+	var distance := delta.length()
+	var reach := R if driving else R * 1.6
+	if distance > reach:
+		_home = at - delta.normalized() * reach
+		delta = at - _home
+	var by := delta / R
+	rush = not driving and by.length() > (1.15 if rush else 1.55)
+	var strength := clampf((by.length() - DEAD_ZONE) / (1.0 - DEAD_ZONE), 0.0, 1.0)
+	stick = by.normalized() * strength
+	queue_redraw()
+
+
 func _release_finger(index: int) -> void:
 	if index == _move_id:
 		_move_id = -1
 		stick = Vector2.ZERO
 		rush = false
+		queue_redraw()
 	if index == _look_id:
 		_look_id = -1
 		_look_at = Vector2.ZERO
@@ -185,13 +201,14 @@ func _draw() -> void:
 		if not driving:
 			_draw_copy(size - Vector2(104, 104), 60.0, Player.called("copy", pad))
 		return
-	var home := _home if _move_id >= 0 else Vector2(150.0, size.y - 128.0)
-	draw_circle(home, R, Color(INK, 0.34))
-	draw_arc(home, R, 0.0, TAU, 48, Color(1, 1, 1, 0.55 if _move_id >= 0 else 0.28), 2.0, true)
-	if rush:
-		for k in 2:
-			_chevron(home + stick * (R + 22.0 + k * 13.0), stick.angle(), 13.0, Color(1, 1, 1, 0.95 - 0.35 * k))
-	draw_circle(home + stick * R * 0.72, 31.0, Color(1, 1, 1, 0.80 if _move_id >= 0 else 0.45))
+	if _move_id >= 0:
+		var home := _home
+		draw_circle(home, R, Color(INK, 0.34))
+		draw_arc(home, R, 0.0, TAU, 48, Color(1, 1, 1, 0.55 if _move_id >= 0 else 0.28), 2.0, true)
+		if rush:
+			for k in 2:
+				_chevron(home + stick * (R + 22.0 + k * 13.0), stick.angle(), 13.0, Color(1, 1, 1, 0.95 - 0.35 * k))
+		draw_circle(home + stick * R * 0.72, 31.0, Color(1, 1, 1, 0.80 if _move_id >= 0 else 0.45))
 	var set_now := _set_now()
 	for a: String in set_now:
 		if a == "copy":
