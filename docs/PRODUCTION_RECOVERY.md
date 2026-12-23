@@ -9,7 +9,7 @@ Branch `claude/production-recovery`, from the playable head `a57591b`. That head
 | 1 | Running stops | One frame with the stick near the middle, or a raised arm, cancelled the run for good (read in code; not reproduced headless on a straight run, so other causes on a real iPad are possible). A thumb held through a cut or a pause was dead until lifted (reproduced). | The run ends after a quarter second of really letting go. A held thumb carries on. | `recovery` PART 1 |
 | 2 | Stick and camera together | Codex's finger ownership holds in both orders. New find: after a controller, the small map sits where the thumb goes, so the first touch opened the map. | The first touch after a controller only brings the touch controls back. | PART 1, `touch_regression` |
 | 3 | Trapped in "break free" | An evenly matched struggle had no end (20 s and still going). After an arrest he was still inside his hiding place, with no collision. A door that never finished kept the controls for ever. | Settled after 8 s. Arrests empty hiding places and hands. Doors give up after 10 s and it is counted (`stuck_state`). | PART 4: enter, finish, cancel, time out, pause, scene, arrest, knock-out |
-| 4 | Cutscenes skip themselves | Any press counted as "hold to skip", also one already held, and some never cleared (a double tap, shift + key, a lost release). After one of those every scene ended in 0.8 s. | A skip button (or the jump key or button), held 1.1 s, pressed during the scene, with a bar that fills. Cleared at every cut and on losing focus. | PART 2; `FULL=1` plays all twelve jobs with every scene to the end; no caption ends before its voice (all recorded lines) |
+| 4 | Cutscenes skip themselves | Any press counted as "hold to skip", also one already held, and some never cleared (a double tap, shift + key, a lost release). After one of those every scene ended in 0.8 s. | A skip button (or the jump key or button), held 1.1 s, pressed during the scene, with a bar that fills. Cleared at every cut and on losing focus. | PART 2; `FULL=1` plays all twelve jobs with every scene to the end; no caption ends before its voice (every recorded line the game uses) |
 | 5 | Jobs start by walking past | Coming within 2.6 m started the job. After a failure it restarted at once if he stood there. | START has to be held. Walking off takes it away. | PART 3, PART 6 (after loading) |
 | 6 | Cars die too fast | One crash hurt the other car several times, once for every moment they touched. | One crash, one hit, until they part or something hits harder. Damage numbers unchanged. A bar shows the car's condition. | PART 5 |
 | 8 | Way back when stuck | There was none. | "Back to last save" in the pause menu. Held to confirm, never writes, uses the backup if the file is broken, greyed out with nothing saved. | PART 6 |
@@ -34,7 +34,7 @@ All exit 0 on the commit above, apart from the last help text line, which was ch
 ## For Gabriel to decide (nothing changed)
 
 - **Officers can grab again at once.** The one he shakes off needs 2.2 s. Any other needs a third of a second. A second of grace would feel fairer.
-- **Breaking free:** about 1.2 s to react at two stars, and roughly four taps a second or more to win.
+- **Breaking free:** about 1.2 s to react at two stars. Three taps a second only just holds on; five wins in about two seconds.
 
 ## For Codex
 
