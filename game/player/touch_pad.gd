@@ -196,19 +196,23 @@ func _process(_dt: float) -> void:
 		queue_redraw()
 
 
+func joystick_display_origin() -> Vector2:
+	return _home if _move_id >= 0 else Vector2(150.0, size.y - 128.0)
+
+
 func _draw() -> void:
 	if not active:
 		if not driving:
 			_draw_copy(size - Vector2(104, 104), 60.0, Player.called("copy", pad))
 		return
-	if _move_id >= 0:
-		var home := _home
-		draw_circle(home, R, Color(INK, 0.34))
-		draw_arc(home, R, 0.0, TAU, 48, Color(1, 1, 1, 0.55 if _move_id >= 0 else 0.28), 2.0, true)
-		if rush:
-			for k in 2:
-				_chevron(home + stick * (R + 22.0 + k * 13.0), stick.angle(), 13.0, Color(1, 1, 1, 0.95 - 0.35 * k))
-		draw_circle(home + stick * R * 0.72, 31.0, Color(1, 1, 1, 0.80 if _move_id >= 0 else 0.45))
+	var home := joystick_display_origin()
+	var held := _move_id >= 0
+	draw_circle(home, R, Color(INK, 0.42 if held else 0.30))
+	draw_arc(home, R, 0.0, TAU, 48, Color(1, 1, 1, 0.65 if held else 0.46), 2.0, true)
+	if rush and held:
+		for k in 2:
+			_chevron(home + stick * (R + 22.0 + k * 13.0), stick.angle(), 13.0, Color(1, 1, 1, 0.95 - 0.35 * k))
+	draw_circle(home + stick * R * 0.72 if held else home, 31.0, Color(1, 1, 1, 0.85 if held else 0.60))
 	var set_now := _set_now()
 	for a: String in set_now:
 		if a == "copy":
