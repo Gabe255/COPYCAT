@@ -22,18 +22,20 @@ var _all := {}                     # the same, for every city
 
 
 func busy() -> bool:
-	return gate >= 0
+	return gate >= 0 or game.heist.on
 
 
 func keep() -> Dictionary:
 	_all[City.now] = {"found": found, "best": best, "wins": wins}
 	_all["listed"] = listed
+	_all["heists"] = game.heist.done
 	return _all
 
 
 func restore(d: Dictionary) -> void:
 	_all = {"westbrook": d.duplicate()} if d.has("found") else d      # from before there was a second city
 	listed = int(d.get("listed", 0))
+	game.heist.done = int(d.get("heists", 0))
 	var here: Dictionary = _all.get(City.now, {})
 	found = here.get("found", {})
 	best = here.get("best", 0.0)
@@ -125,7 +127,7 @@ func offer(c: Car) -> Dictionary:
 	if not _open or game.story.on or c.fit <= 0.0 or game.heat > 0:
 		return {}
 	var at := c.global_position
-	if gate < 0 and at.distance_to(City.at("start")) < 7.0:
+	if not busy() and at.distance_to(City.at("start")) < 7.0:
 		return {"kind": "use", "verb": "RACE", "name": "Jade's lap", "worth": 0, "node": c, "secs": 0.3, "do": _race}
 	if at.distance_to(City.at("kerb")) < 6.5 and c.tag == "":
 		return {"kind": "use", "verb": "SELL", "name": Car.KINDS[c.kind].name + " to Dre", "worth": _price(c), "node": c, "secs": 0.7, "do": _sell.bind(c)}

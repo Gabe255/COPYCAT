@@ -130,15 +130,21 @@ func use(verb: String, named: String, at: Vector3, near: float, secs: float, do:
 	game.uses.append(u)
 
 
-## Who is in tonight, and what there is.
-func _open_up() -> void:
+## Who works there and who owns it: the same two people every night.
+static func cast(place: Array) -> Array:
 	var deck: Array = City.at("deck")
 	var seed_of := absi(hash(place[0]))
-	var cast := []
-	for i in 2:                                          # the same two people every night
+	var both := []
+	for i in 2:
 		var d: Array = deck[(seed_of + i) % deck.size()]
 		var n: int = (seed_of / 7 + i * 3) % d[1].size()
-		cast.append([d[0], n, d[1][n]])
+		both.append([d[0], n, d[1][n]])
+	return both
+
+
+## Who is in tonight, and what there is.
+func _open_up() -> void:
+	var cast := Inside.cast(place)
 	roles = {"%s_%d" % [cast[0][0], cast[0][1]]: "clerk", "%s_%d" % [cast[1][0], cast[1][1]]: "boss"}
 	var all := Rect2(box.position.x, box.position.z, box.size.x, box.size.z)
 	rooms = [[_rect(marks.behind), "Behind the counter", ["clerk", "boss", "guard"]], [_rect(marks.office), "Back room", ["clerk", "boss", "guard"]]]
@@ -151,7 +157,8 @@ func _open_up() -> void:
 	clerk.post = spot(marks.clerk)
 	var stops: Array = marks.browse.duplicate()
 	stops.shuffle()
-	boss = hire(cast[1][0], cast[1][1], cast[1][2], [[spot(marks.boss), 0.0, 20.0], [spot(stops[0]), 1.0, 9.0], [spot(stops[1]), -1.6, 7.0]])
+	if not game.heist.out(place):
+		boss = hire(cast[1][0], cast[1][1], cast[1][2], [[spot(marks.boss), 0.0, 20.0], [spot(stops[0]), 1.0, 9.0], [spot(stops[1]), -1.6, 7.0]])
 	for i in 2:
 		var q := game.stranger()
 		while roles.has(q.look()):                       # not a twin of the owner
@@ -161,7 +168,7 @@ func _open_up() -> void:
 		q.position = q.round[0][0]
 		add_child(q)
 	_things()
-	use("LEAVE", place[2], spot([marks.door[0], 0.1], 0.9), 1.7, 0.2, game.doors.leave)
+	use("LEAVE", place[2], spot([marks.door[0], 0.1], 0.9), 2.0, 0.2, game.doors.leave)
 	use("SLIP OUT", "the back", spot([marks.back[0] - 0.6, marks.back[1]], 0.9), 1.6, 0.3, game.doors.leave.bind(true))
 	use("EMPTY", "the till", spot(marks.till, marks.till[2]) if marks.has("till") else Vector3.INF, 1.35, 1.5, _till, func() -> bool: return fill <= 0.0 and not game.doors.gone(place[0], "till"), true)
 	use("OPEN", "the safe", spot(marks.safe, 0.7), 1.3, 0.5, _safe, func() -> bool: return dial.is_empty() and not _safe_open and SAFE[place[1]] > 0 and not game.doors.gone(place[0], "safe"), true)
@@ -190,7 +197,8 @@ func _rect(r: Array) -> Rect2:
 ## The fade is over and he can move.
 func arrive() -> void:
 	var look := game.player.thief.look()
-	game.talk({"corner": "shop_in"}.get(place[1], place[1]), true)
+	if not game.heist.on:
+		game.talk({"corner": "shop_in"}.get(place[1], place[1]), true)
 	if game.doors.grudge.get(place[0], {}).has(look):
 		clerk.say(["YOU! Not again!", "Oh, no you don't. I KNOW you.", "Hey! That's HIM!"].pick_random(), 3.0)
 		game.talk("shop_known")
@@ -261,7 +269,7 @@ func ring(late := 0.0) -> void:
 		return
 	rung = true
 	robber = game.player.thief.look()
-	coming = 28.0 + late
+	coming = 28.0 + late + (25.0 if game.heist.on and game.heist.who == "dre" else 0.0)
 	game.doors.remember(place[0], robber)
 	game.doors.mark_gone(place[0], "shut")
 	game.talk("shop_alarm")

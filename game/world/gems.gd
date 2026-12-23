@@ -13,6 +13,11 @@ func _open_up() -> void:
 	var stops: Array = marks.browse
 	var g := hire("people/officer", 1, "Security", [[spot(marks.guard), PI, 9.0], [spot(stops[0]), 0.5, 5.0], [spot(marks.guard), PI, 10.0], [spot(stops[1]), -0.6, 5.0]])
 	g.guard = true
+	if game.heist.done > 0:                                  # they have learned something
+		roles["people/officer_2"] = "guard"
+		hire("people/officer", 2, "New guy", [[spot(stops[2]), 1.4, 7.0], [spot([-1.6, 5.4]), 0.0, 9.0], [spot(stops[3]), -1.4, 6.0]]).guard = true
+	if game.heist.on and game.heist.way == "switch":
+		use("SWAP", "in the fake", spot(marks.glass[4], marks.glass[4][2] - 0.1), 1.75, 2.2, _swap, func() -> bool: return shut[4], true)
 	for i in 5:
 		var name: String = marks.take[i][0]
 		var l: Array = stock.filter(func(s: Dictionary) -> bool: return s.name == name)
@@ -47,6 +52,29 @@ func _free(i: int) -> void:
 	for l in stock:
 		if l.name == marks.take[i][0]:
 			game.loot.append(l)
+
+
+## Out with the real one, in with the gummy bear. The glass never knew.
+func _swap() -> void:
+	shut[4] = false
+	game.heist.swapped = true
+	haul += marks.take[4][1]
+	game.doors.mark_gone(place[0], marks.take[4][0])
+	game.player.thief.bag.append({"name": marks.take[4][0], "worth": int(marks.take[4][1])})
+	game.note("+$%d" % marks.take[4][1], "gold", "The Encore")
+	Sound.play("take")
+
+
+## Kai, with a lot of questions about watches.
+func phone() -> void:
+	game.talk("wall_phone", false, true)
+	Sound.play("tick", 0.0, 2.0)
+	for q in game.people:
+		if not q.role or q.down > 0.0:
+			continue
+		q.round = [[q.global_position, 0.0, 26.0]] if q == clerk else [[spot([-4.4, 1.0]), -2.2, 26.0], [spot(marks.guard), PI, 9.0]]
+		q.post = Vector3.INF if q != clerk else q.post
+		q.facing = PI if q == clerk else q.facing
 
 
 ## The other way.

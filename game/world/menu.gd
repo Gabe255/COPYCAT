@@ -1,8 +1,8 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4"}
-const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?"}
+const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4", "wall": ""}
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?", "wall": "The wall"}
 const SHOP := ["shop", "guns", "ammo"]
 const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
 	["soles", "Soft Soles", 400, "Sneak right behind them. I tested it on Kai."], ["long", "Long Shift", 800, "Hold somebody's face nearly twice as long."]]
@@ -16,6 +16,7 @@ var _t := 0.0
 var _boxes: Array[Rect2] = []
 var _art := {}
 var _ready_at := 0
+var _board: Texture2D = load("res://assets/ui/wall.png")
 
 
 func _ready() -> void:
@@ -83,6 +84,12 @@ func _list() -> void:
 				var v: Variant = Save.prefs[s[0]]
 				_row(s[1], _turn.bind(s[0], 0), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
 			_row("Back", _back)
+		"wall":
+			var h := game.heist
+			_row("Plan", _next.bind(1, "way"), Heist.WAYS[h.way][0], _next.bind("way"), Heist.WAYS[h.way][1])
+			_row("Help", _next.bind(1, "who"), Heist.HELP[h.who][0], _next.bind("who"), Heist.HELP[h.who][2])
+			_row("Do it", func() -> void: close(); h.go(), "", Callable(), "Dre has a buyer for the diamond, if nobody is looking for it.")
+			_row("Not tonight", close)
 		"shop":
 			_row("Guns", func() -> void: open("guns", "shop"), "", Callable(), "Rubber rounds. Everybody gets up again. House rule.")
 			_row("Rounds", func() -> void: open("ammo", "shop"), "", Callable(), "For whatever you already carry.")
@@ -99,6 +106,47 @@ func _list() -> void:
 				if Gun.KINDS[k].ammo:
 					_sell(["+" + k, "%s x%d" % [Gun.KINDS[k].name, Gun.KINDS[k].box], Gun.KINDS[k].ammo, "You have %d." % game.player.gun.spare[k]], false)
 			_row("Back", _back)
+
+
+## The next way to do it, or the next friend.
+func _next(by: int, what: String) -> void:
+	var all: Array = (Heist.WAYS if what == "way" else Heist.HELP).keys()
+	game.heist.set(what, all[posmod(all.find(game.heist.get(what)) + by, all.size())])
+	Sound.play("tick", -12.0, 1.2)
+	_list()
+
+
+## His plan of the place, and the way in that goes with this one, in paint.
+func _draw_wall(inn: float) -> void:
+	var h := game.heist
+	var r := Rect2(size.x - 580.0 + 90.0 * (1.0 - inn), 150, 540, 341)
+	draw_set_transform(r.get_center(), 0.015)
+	var o := -r.size / 2
+	draw_rect(Rect2(o - Vector2(12, 12), r.size + Vector2(24, 24)), Color(0.24, 0.14, 0.08, inn))
+	draw_texture_rect(_board, Rect2(o, r.size), false, Color(1, 1, 1, inn))
+	var k := r.size.x / 1216.0
+	var on := func(x: float, y: float) -> Vector2: return o + Vector2(338.0 + x * 52.0, 702.0 - y * 52.0) * k
+	var way: Array = {"quiet": [[0, 0.3], [0, 3.3], [1.1, 5.0], [2.9, 5.6], [2.9, 7.0], [2.3, 8.6]], "loud": [[0, 0.3], [-2.6, 1.6], [-2.7, 5.2], [0, 3.4], [2.7, 1.8], [2.7, 5.4], [-2.6, 5.8], [-2.9, 8.2], [-4.6, 8.5]], "switch": [[0.4, 0.3], [0.9, 2.2], [0.5, 3.4], [-0.6, 3.3], [-0.9, 1.8], [-0.4, 0.3]]}[h.way]
+	var line := PackedVector2Array()
+	for i in way.size() - 1:
+		var a: Array = way[maxi(i - 1, 0)]
+		var b: Array = way[mini(i + 2, way.size() - 1)]
+		for j in 10:
+			line.append(on.call(cubic_interpolate(way[i][0], way[i + 1][0], a[0], b[0], j * 0.1), cubic_interpolate(way[i][1], way[i + 1][1], a[1], b[1], j * 0.1)))
+	line.append(on.call(way[-1][0], way[-1][1]))
+	var far := clampi(int(_t * 60.0) % (line.size() + 70), 2, line.size())      # it paints itself, again and again
+	var tone: Color = Heist.TONES[h.way]
+	draw_polyline(line.slice(0, far), Color(0.05, 0.02, 0.08, 0.5 * inn), 11.0, true)
+	draw_polyline(line.slice(0, far), Color(tone.lightened(0.15), inn), 7.0, true)
+	var nose := (line[far - 1] - line[maxi(far - 4, 0)]).normalized()
+	draw_colored_polygon(PackedVector2Array([line[far - 1] + nose * 15.0, line[far - 1] + nose.orthogonal() * 11.0, line[far - 1] - nose.orthogonal() * 11.0]), tone.lightened(0.15))
+	var ring: Vector2 = {"kai": Vector2(1117, 380), "jade": Vector2(1055, 138), "dre": Vector2(772, 654), "none": Vector2.INF}[h.who]
+	if ring != Vector2.INF:
+		for i in 2:
+			draw_arc(o + ring * k, (118.0 + i * 5.0) * k, 0.4 + i, 6.4 + i, 40, Color(1.0, 0.86, 0.25, inn), 4.5, true)
+	draw_set_transform(Vector2.ZERO)
+	var cut: int = Heist.HELP[h.who][1]
+	game.hud._text_on(self, Vector2(r.position.x, 552), "The Encore  $1800     Dre's buyer  +$%d%s" % [Heist.BUYER[h.way], "     %s keeps %d%%" % [Heist.HELP[h.who][0], cut] if cut else ""], 25, Hud.GOLD)
 
 
 func _play(fresh: bool) -> void:
@@ -226,7 +274,7 @@ func _draw() -> void:
 		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w * 0.62, 0), Vector2(w * 0.34, size.y), Vector2(0, size.y)]), PackedColorArray([Color(0.05, 0.02, 0.09, 0.92), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.92)]))
 	else:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.86 * inn))
-	var tone: Color = {"shop": Color(0.88, 0.42, 0.08), "guns": Color(0.88, 0.42, 0.08), "ammo": Color(0.88, 0.42, 0.08), "settings": Color(0.10, 0.62, 0.58), "sure": Color(0.80, 0.14, 0.17)}.get(page, Color(0.44, 0.20, 0.78))
+	var tone: Color = {"shop": Color(0.88, 0.42, 0.08), "guns": Color(0.88, 0.42, 0.08), "ammo": Color(0.88, 0.42, 0.08), "settings": Color(0.10, 0.62, 0.58), "sure": Color(0.80, 0.14, 0.17), "wall": Heist.TONES[game.heist.way]}.get(page, Color(0.44, 0.20, 0.78))
 	var top := 96.0
 	if page == "title":
 		draw_set_transform(Vector2(70 - 60.0 * (1.0 - inn), 150), -0.05)
@@ -251,6 +299,9 @@ func _draw() -> void:
 		if page in SHOP:
 			h._text_on(self, Vector2(60, 116), "You have $%d" % game.money, 28, Hud.GOLD)
 			top = 140.0
+	if page == "wall":
+		_draw_wall(inn)
+		top = 150.0
 	_boxes.clear()
 	var step := minf(62.0, (size.y - top - 70.0) / rows.size())
 	for i in rows.size():

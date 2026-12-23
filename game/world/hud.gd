@@ -402,7 +402,7 @@ func _draw() -> void:
 	for i in _notes.size():
 		var n: Array = _notes[i]
 		var a := smoothstep(2.6, 2.2, n[2])
-		var at := Vector2(w * 0.5, 152.0 + i * 78.0)
+		var at := Vector2(w * 0.5, (190.0 if goal and game.heat > 0 else 152.0) + i * 78.0)
 		_painted(at, n[0], 38 if i == 0 else 26, Color(n[1], a), -0.045, 1.0 + 0.8 * (1.0 - _slap(n[2])), Color(0.09, 0.05, 0.13, a) if n[1] == GOLD else Color(1, 1, 1, a))
 		if n[3] and i == 0:
 			_text(at + Vector2(-200, 50), n[3], 25, Color(1, 1, 1, a * smoothstep(0.12, 0.3, n[2])), HORIZONTAL_ALIGNMENT_CENTER, 400)
@@ -618,7 +618,7 @@ func _draw_place(w: float) -> void:
 	if game.doors.now and (game.doors.now is Flat):        # that spot is taken
 		return
 	var room: String = game.house.room(game.player.global_position)
-	if room == "" or game.heat > 0:
+	if room == "" or game.heat > 0 or goal and game.doors.now:
 		return
 	var fine: bool = game.house.allowed(game.player.thief.look(), game.player.global_position)
 	_painted(Vector2(w * 0.5, 44), room if fine else room + ": not with that face", 24, Color(0.10, 0.60, 0.56) if fine else RED, -0.02)
@@ -834,7 +834,7 @@ func _prompt(t: Thief) -> void:
 
 func _tag(at: Vector2, key: String, line: String, tone: Color, full: float) -> void:
 	var wide := _wide(line, 26) + (36 if key else 0) + 44
-	var r := Rect2(clampf(at.x - wide * 0.5, 215, size.x - wide - 20), clampf(at.y - 24, 218 if _notes else 130, size.y - 190), wide, 50)          # below whatever was just announced
+	var r := Rect2(clampf(at.x - wide * 0.5, 215, size.x - wide - 20), clampf(at.y - 24, 256 if _notes and goal else 218 if _notes else 130, size.y - 190), wide, 50)          # below whatever was just announced
 	draw_style_box(_papers.tag, r)
 	if full > 0.0:
 		draw_rect(Rect2(r.position + Vector2(9, 10), Vector2((r.size.x - 18) * full, 30)), Color(tone, 0.55))

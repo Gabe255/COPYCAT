@@ -257,7 +257,7 @@ func _notice(p: Player, near: float, dt: float) -> void:
 	var wrong := ""
 	if game.out_of_play():
 		alert = 0.0
-	elif t.stealing():
+	elif t.stealing() and not (game.doors.now and game.house.roles.get(t.look(), "") == "boss"):      # it is their own shop
 		wrong = "steal"
 	elif law() and (game.known() or sharp and game.heat > 0 and near < 9.0) and not p.blended():
 		wrong = "hot"

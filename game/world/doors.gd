@@ -21,6 +21,8 @@ func _ready() -> void:
 		add_child(knob)
 		if d[1] == "flat":
 			add_child(_window(d))
+		elif d[1] == "gems":
+			add_child(_front(d))
 		game.uses.append({"verb": "CLIMB IN" if d[1] == "flat" else "GO IN", "name": d[2], "node": knob, "near": 1.75, "secs": 0.22, "do": go_in.bind(d), "when": func() -> bool: return now == null and not moving and not game.story.on})
 
 
@@ -67,6 +69,15 @@ func go_in(d: Array) -> void:
 	await _veil(0.0)
 
 
+## Where the alley behind a place comes out.
+static func behind(d: Array) -> Vector3:
+	var out := Vector3(sin(d[4]), 0, cos(d[4]))
+	var at: Vector3 = d[3] + out * 0.9
+	var spots: Array = City.at("spots").map(func(s: Vector2) -> Vector3: return Vector3(s.x, 0.2, s.y)).filter(func(s: Vector3) -> bool: return s.distance_to(at) > 13.0 and (s - at).dot(out) < 1.0)
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	return spots[0] if spots else at
+
+
 ## Back to the street: by the front, or out into the alley where nobody is waiting.
 func leave(back := false) -> void:
 	if now == null or moving:
@@ -75,14 +86,13 @@ func leave(back := false) -> void:
 	Sound.play("door", -8.0)
 	await _veil(1.0)
 	var was := now
+	game.hud._queue.clear()                              # whatever was about to be said about that room
 	close()
 	var d: Array = was.place
 	var out := Vector3(sin(d[4]), 0, cos(d[4]))
 	var at: Vector3 = d[3] + out * 0.9
 	if back != (d[1] == "flat"):                                          # not the way he came in
-		var spots: Array = City.at("spots").map(func(s: Vector2) -> Vector3: return Vector3(s.x, 0.2, s.y)).filter(func(s: Vector3) -> bool: return s.distance_to(at) > 13.0 and (s - at).dot(out) < 1.0)
-		spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
-		at = spots[0] if spots else at
+		at = behind(d)
 	_stand(at, d[4] + PI)
 	was.after(d[3], at)
 	await get_tree().physics_frame
@@ -115,6 +125,25 @@ func close() -> void:
 	City.go(City.now)
 	game.player.cam.environment = null
 	_sleep(false)
+
+
+## Gold on the outside too: a sign over the door, and velvet in the windows.
+func _front(d: Array) -> Node3D:
+	var f := Node3D.new()
+	f.position = d[3]
+	f.rotation.y = d[4]
+	for b: Array in [["gems_sign", Vector3(0, 3.40, 0.36), Vector2(5.5, 1.20), 1.5], ["gems_window", Vector3(-2.36, 1.36, 0.14), Vector2(3.4, 1.86), 1.0], ["gems_window", Vector3(2.36, 1.36, 0.14), Vector2(3.4, 1.86), 1.0]]:
+		var m := MeshInstance3D.new()
+		m.mesh = QuadMesh.new()
+		m.mesh.size = b[2]
+		m.position = b[1]
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_texture = load("res://assets/ui/%s.png" % b[0])
+		mat.albedo_color = Color(b[3], b[3], b[3])
+		m.material_override = mat
+		f.add_child(m)
+	return f
 
 
 ## A window somebody left open, with the curtain blowing out of it: they are home, and they are asleep.

@@ -18,17 +18,17 @@ func _ready() -> void:
 	for i in 30:
 		await get_tree().physics_frame
 	var only := OS.get_environment("ONLY").split(",", false)
-	if only and only[0] == "windows":                  # how they look from the street
+	if only and only[0] in ["windows", "fronts"]:                  # how they look from the street
 		City.now = City.now
 		var n := 0
 		for d: Array in City.at("doors"):
-			if d[1] != "flat":
+			if d[1] != ("flat" if only[0] == "windows" else "gems"):
 				continue
 			var c := Camera3D.new()
 			add_child(c)
 			c.fov = 60.0
 			var out := Vector3(sin(d[4]), 0, cos(d[4]))
-			c.look_at_from_position(d[3] + out * 3.6 + out.cross(Vector3.UP) * 1.6 + Vector3(0, 1.7, 0), d[3] + Vector3(0, 1.3, 0))
+			c.look_at_from_position(d[3] + out * (3.6 if only[0] == "windows" else 7.0) + out.cross(Vector3.UP) * 1.6 + Vector3(0, 1.7, 0), d[3] + Vector3(0, 1.3 if only[0] == "windows" else 1.8, 0))
 			c.make_current()
 			game.player.global_position = d[3] + out * 0.9
 			game.player.face(d[4] + PI)
