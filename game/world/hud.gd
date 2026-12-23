@@ -10,7 +10,7 @@ const PANEL := preload("res://assets/ui/panel.png")
 enum { CALM, SMIRK, LAUGH, THINK, SHOCK, FOCUS }          # everybody's faces, in this order
 ## who is on the line: their name, their colour, how many faces
 const CREW := {"kai": ["Kai", Color(0.10, 0.62, 0.58), 6], "jade": ["Jade", Color(0.80, 0.14, 0.17), 6], "dre": ["Dre", Color(0.88, 0.42, 0.08), 6], "lex": ["Lex", Color(0.55, 0.32, 0.88), 6],
-	"elena": ["Det. Cruz", Color(0.52, 0.12, 0.23), 6], "miles": ["Miles", Color(0.44, 0.20, 0.78), 6], "guest": ["???", Color(0.55, 0.58, 0.68), 1], "vincent": ["Vincent", Color(0.52, 0.46, 0.80), 1], "rex": ["Rex Valentine", Color(0.06, 0.46, 0.46), 1], "margot": ["Margot", Color(0.80, 0.42, 0.06), 1]}
+	"elena": ["Det. Cruz", Color(0.52, 0.12, 0.23), 6], "miles": ["Miles", Color(0.44, 0.20, 0.78), 6], "guest": ["???", Color(0.55, 0.58, 0.68), 1], "vincent": ["Vincent", Color(0.52, 0.46, 0.80), 1], "dj": ["Slow Lane 98.4", Color(0.85, 0.36, 0.56), 0], "news": ["WBRK News", Color(0.30, 0.48, 0.72), 0], "rex": ["Rex Valentine", Color(0.06, 0.46, 0.46), 1], "margot": ["Margot", Color(0.80, 0.42, 0.06), 1]}
 const INK := Color(0.07, 0.05, 0.10, 0.72)
 const VIOLET := Color(0.66, 0.40, 1.0)
 const CYAN := Color(0.22, 0.88, 1.0)
@@ -919,6 +919,20 @@ func _draw_health() -> void:
 	draw_circle(mask, 6.5, CYAN)
 	draw_circle(mask + Vector2(-2.6, -1), 1.6, INK)
 	draw_circle(mask + Vector2(2.6, -1), 1.6, INK)
+	if p.car == null and (p.sneaking or game.heat > 0 or Sound.quiet > 0.5) and game.shadows.den.is_empty():
+		var c := MAP.position + Vector2(MAP.size.x + 26, MAP.size.y + 18)
+		var wide := game.shadows.lit                                    # an eye: open in the light, nearly shut in the dark
+		var tone := CYAN.lerp(GOLD, wide)
+		var lid := PackedVector2Array()
+		for i in 25:
+			var a := i / 24.0 * TAU
+			lid.append(c + Vector2(cos(a) * 17.0, sin(a) * (3.0 + 8.5 * wide)))
+		draw_circle(c, 23.0, INK)
+		draw_colored_polygon(lid, Color(1, 1, 1, 0.92))
+		draw_circle(c, 2.4 + 5.0 * wide, tone.darkened(0.25))
+		draw_polyline(lid, tone, 3.0, true)
+		if wide < 0.35:
+			_text(c + Vector2(30, 8), "in the dark", 21, CYAN)
 	var red := maxf(_ouch * 0.55, smoothstep(45.0, 5.0, p.health) * (0.40 + 0.12 * sin(_clock * 7.0)))
 	if red > 0.01:                                                       # the edges of the picture close in
 		var in_by := 190.0
@@ -932,7 +946,16 @@ func _draw_health() -> void:
 ## The gun in his hand, what is in it, and where it is pointing.
 func _draw_gun(w: float) -> void:
 	var g := game.player.gun
-	if game.player.car:
+	if game.player.car:                                             # what is on, and what turns it
+		var c := _plate_at()
+		var off: bool = game.radio.station() == "Radio off"
+		draw_circle(c, 30.0, INK)
+		draw_arc(c, 30.0, 0.0, TAU, 40, Color(1, 1, 1, 0.25), 2.0, true)
+		for i in 5:                                                  # bars that jump with the beat
+			var tall := 3.0 if off else 5.0 + 13.0 * absf(sin(Sound.beat * PI * (0.5 + 0.25 * i) + i))
+			draw_line(c + Vector2(-14 + 7 * i, 12), c + Vector2(-14 + 7 * i, 12 - tall), Color(1, 1, 1, 0.4) if off else CYAN, 4.0)
+		_text(c + Vector2(-270, 54), game.radio.station(), 24, Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 312)
+		_text(c + Vector2(-270, 76), "tap: change it" if game.player.touch.active else "%s: change it" % Player.called("swap", game.player.touch.pad), 19, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_RIGHT, 312)
 		return
 	if g.now == "":
 		if game.player.touch.active:
@@ -1182,7 +1205,7 @@ func _draw_map() -> void:
 			var tone := RED if q.mood == Person.CHASE else GOLD if q.mood != Person.CALM else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25)
 			var ahead := Vector2(sin(q.body.rotation.y), cos(q.body.rotation.y))
 			var small := 0.3 if room else 1.0
-			_map.draw_colored_polygon(PackedVector2Array([at, at + ahead.rotated(-0.9) * 11.0 * small, at + ahead * 14.0 * small, at + ahead.rotated(0.9) * 11.0 * small]), Color(tone, 0.22))
+			_map.draw_colored_polygon(PackedVector2Array([at, at + ahead.rotated(-0.9) * q.eyesight(p) * 0.7 * small, at + ahead * q.eyesight(p) * small, at + ahead.rotated(0.9) * q.eyesight(p) * 0.7 * small]), Color(tone, 0.22))
 			_map.draw_circle(at, 1.7 * small, tone)
 	for c in game.traffic.cars:
 		var at := Vector2(c.global_position.x, c.global_position.z)

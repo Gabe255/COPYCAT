@@ -52,6 +52,7 @@ var story := Story.new()
 var side := Side.new()
 var gigs := Gigs.new()
 var street := Street.new()
+var radio := Radio.new()
 var menu := Menu.new()
 var uses: Array[Dictionary] = []   # things his hands can do besides stealing: {verb, name, node, near, secs, do, when}
 var _watch := 0.0
@@ -108,6 +109,8 @@ func _ready() -> void:
 	add_child(gigs)
 	street.game = self
 	add_child(street)
+	radio.game = self
+	add_child(radio)
 	heist.game = self
 	add_child(heist)
 	banter.game = self

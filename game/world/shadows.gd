@@ -5,6 +5,10 @@ const TOSS := 11.5                 # metres per second out of his hand
 const RINGS := 9.0                 # how far a coin on concrete carries
 const HALF := 1.137                # half of what a person takes in, matches Person.sees
 
+var lit := 1.0                     # how well he can be seen: 0 in the dark, 1 under a lamp
+var _ghost: Skeleton3D
+var _ghost_on := false
+var _ghost_mat := StandardMaterial3D.new()
 var game: Game
 var p: Player
 var den := {}                      # what he is hiding in
@@ -23,6 +27,10 @@ var _eyes: MeshInstance3D
 
 
 func _ready() -> void:
+	_ghost_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ghost_mat.albedo_color = Color(0.25, 0.85, 1.0, 0.35)
+	_ghost_mat.no_depth_test = false
 	p = game.player
 	_look.mesh = _fan
 	_look.top_level = true
@@ -207,7 +215,36 @@ func _fly(at: Vector3, v: Vector3, dt: float) -> Dictionary:
 	return {"at": hit.position + hit.normal * 0.02 if hit else to, "v": v + Vector3(0, -Player.GRAVITY * dt, 0), "hit": hit}
 
 
+## Where they think he still is: the last thing anybody saw, standing there in blue.
+func _afterimage() -> void:
+	var gone := game.heat > 0 and game.cool > 0.5 and not game.scene
+	if gone == _ghost_on:
+		if _ghost_on:
+			_ghost_mat.albedo_color.a = 0.30 + 0.10 * sin(Time.get_ticks_msec() * 0.006)
+		return
+	_ghost_on = gone
+	if _ghost:
+		_ghost.queue_free()
+		_ghost = null
+	if not gone or p.car or game.last_known.distance_to(p.global_position) > 30.0:
+		return
+	_ghost = p.body.skel.duplicate(0)
+	for m: MeshInstance3D in _ghost.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = _ghost_mat
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_ghost)
+	_ghost.global_transform = p.body.skel.global_transform
+	_ghost.global_position += game.last_known - p.global_position
+	for b in p.body.skel.get_bone_count():
+		_ghost.set_bone_pose_position(b, p.body.skel.get_bone_pose_position(b))
+		_ghost.set_bone_pose_rotation(b, p.body.skel.get_bone_pose_rotation(b))
+
+
 func _physics_process(dt: float) -> void:
+	_afterimage()
+	if Engine.get_physics_frames() % 8 == 0:
+		var l: Vector3 = StreetLight.lamp_at(p.global_position + Vector3(0, 1.35, 0))[1]
+		lit = lerpf(lit, 1.0 if game.doors.now else smoothstep(0.25, 0.70, l[l.max_axis_index()]), 0.35)
 	_wait -= dt
 	for s: Array in smoke:
 		s[1] -= dt

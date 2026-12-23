@@ -3,7 +3,7 @@ class_name Save
 
 const AT := "user://copycat.json"
 const PREFS := "user://settings.json"
-static var prefs := {"look": 1.0, "flip": false, "shake": true, "shine": true, "smooth": true, "music": 1.0, "voice": 1.0, "sound": 1.0, "subs": true, "names": true, "text": 1.0, "keys": {}}
+static var prefs := {"look": 1.0, "flip": false, "shake": true, "shine": true, "smooth": true, "music": 1.0, "voice": 1.0, "sound": 1.0, "subs": true, "radio": 0, "names": true, "text": 1.0, "keys": {}}
 
 
 static func exists() -> bool:

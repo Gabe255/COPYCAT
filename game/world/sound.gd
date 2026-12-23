@@ -75,6 +75,17 @@ static func _loop(named: String, db: float) -> AudioStreamPlayer:
 	return p
 
 
+## Another station: the same loudspeaker, another tape, somewhere in the middle of it.
+static func tune(named: String) -> void:
+	if _drive.get_meta("on", "drive") == named:
+		return
+	_drive.set_meta("on", named)
+	if named:
+		_drive.stream = load("res://assets/sound/%s.ogg" % named)
+		(_drive.stream as AudioStreamOggVorbis).loop = true
+		_drive.play(randf() * _drive.stream.get_length() * 0.7)
+
+
 ## The music and the street step back while somebody is talking, and come forward again after.
 static func duck(on: bool, dt: float) -> void:
 	_low = move_toward(_low, 1.0 if on else 0.0, dt * (5.0 if on else 1.6))
@@ -110,7 +121,7 @@ static func mix(on: bool, roof: float, car: Car, siren: float, train: float, dt:
 		_crowd.volume_db = -60.0
 	var wheel := car != null and not on
 	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-60.0 if still or wheel or quiet > 0.5 else -26.0 if on else -13.0, -50.0, _roof), 0.04)
-	_drive.volume_db = lerpf(_drive.volume_db, -14.0 if wheel else -60.0, 0.06)
+	_drive.volume_db = lerpf(_drive.volume_db, -14.0 if wheel and _drive.get_meta("on", "drive") else -60.0, 0.06)
 	_heist.volume_db = lerpf(_heist.volume_db, -11.0 if quiet > 0.5 and not on and not car else -60.0, 0.05)
 	_siren.volume_db = lerpf(_siren.volume_db, -21.0 - siren * 0.20 if siren < 110.0 else -60.0, 0.1)
 	_train.volume_db = lerpf(_train.volume_db, -13.0 - train * 0.35 if train < 120.0 else -60.0, 0.1)

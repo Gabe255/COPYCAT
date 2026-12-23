@@ -124,7 +124,7 @@ func chest() -> Vector3:
 func eyesight(p: Player) -> float:
 	if mood == CHASE:
 		return 30.0
-	return (17.0 if law() else 11.0) * ((0.35 if game.own.has("soles") else 0.55) if p.sneaking else 1.0) * (0.4 if role and game.house.dark > 0.0 else 1.0)
+	return (17.0 if law() else 11.0) * ((0.35 if game.own.has("soles") else 0.55) if p.sneaking else 1.0) * (0.4 if role and game.house.dark > 0.0 else lerpf(0.55, 1.0, game.shadows.lit))
 
 
 ## A noise. Officers go and look; everybody else just turns round.
@@ -164,7 +164,7 @@ func sees(p: Player, reach := 0.0) -> bool:
 	if to.length() > far or absf(to.y) > 5.0:
 		return false
 	var flat := Vector3(to.x, 0.0, to.z)
-	if flat.length() > 0.9 and body.global_basis.z.normalized().dot(flat.normalized()) < (0.1 if mood == CHASE else 0.42):
+	if flat.length() > 0.9 and body.global_basis.z.normalized().dot(flat.normalized()) < (0.1 if mood == CHASE else lerpf(0.05, 0.60, smoothstep(2.5, 12.0, flat.length()))):      # wide up close, narrow far off
 		return false
 	var space := get_world_3d().direct_space_state
 	for h: float in ([0.8] if p.sneaking else [1.5, 0.9]):
@@ -285,7 +285,11 @@ func _notice(p: Player, near: float, dt: float) -> void:
 	elif not law() and t.now > 0 and near < 5.0 and t.look() == look():
 		wrong = "double"
 	if wrong != "" and sees(p):
-		var keen: float = 1.0 / (0.30 + near * 0.075) * {"double": 0.35, "place": 0.30}.get(wrong, 1.0) * (0.45 if wrong == "steal" and "officer" in t.look() else 1.0)
+		var keen: float = 1.0 / (0.30 + near * 0.075) * {"double": 0.35, "place": 0.30}.get(wrong, 1.0) * (0.45 if wrong == "steal" and "officer" in t.look() else 1.0) * lerpf(0.6, 1.0, game.shadows.lit) * (0.7 if p.sneaking else 1.0)
+		if law() and mood == CALM and alert > 0.5 and _hush <= 0.0:              # not sure yet: he comes and looks first
+			look_into(p.global_position)
+			_calmly = true
+			say(["Hm?", "Somebody there?", "What was that?"].pick_random(), 1.6)
 		alert = minf(alert + keen * dt, 1.0)
 		if wrong == "place" and alert > 0.25 and alert < 0.8 and _say_for <= 0.0:
 			say(["Sorry, this part's staff only.", "Are you lost, friend?", "You can't be back here."].pick_random())

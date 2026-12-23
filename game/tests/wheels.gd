@@ -69,8 +69,13 @@ func _ready() -> void:
 	parked.global_position = Vector3(36, 0, -30)
 	await _wait(9.0)
 	var going: Array = game.traffic.cars.filter(func(c: Car) -> bool: return c.mode == Car.TRAFFIC)
-	var moving := going.filter(func(c: Car) -> bool: return c.pace > 1.0).size()
-	_ok(going.size() >= 10 and moving >= going.size() / 2, "traffic flows (%d of %d moving)" % [moving, going.size()])
+	var far := {}
+	for i in 24:                                             # a whole turn of the lights: waiting at a red one is not a jam
+		await _wait(1.0)
+		for c: Car in going:
+			far[c] = far.get(c, 0.0) + c.pace
+	var moving := going.filter(func(c: Car) -> bool: return far[c] > 12.0).size()
+	_ok(going.size() >= 10 and moving >= going.size() - 1, "traffic flows (%d of %d got somewhere: %s m)" % [moving, going.size(), far.values().map(func(m: float) -> int: return int(m))])
 	var stacked := 0
 	for a: Car in going:
 		for b: Car in going:

@@ -27,6 +27,8 @@ var pick := Vector2.ZERO           # where on the wheel he is pointing
 var _held := -1.0
 var casual := false                # held out in one hand, not shooting: a quick tap on AIM, or half a pull of the trigger
 var _tap := 0.0
+var _out := -1.0                   # the hand is on its way to it
+var _climb := 0.0                  # how far the last shots have lifted his aim
 var _since := 0.0                  # how long the gun has been up
 
 
@@ -46,8 +48,14 @@ func draw(kind: String) -> void:
 	casual = false
 	if kind:
 		_last = kind
-	player.body.hold(kind)
-	_next = 0.28
+	_next = 0.40
+	if game.out_of_play() or not game.shadows.den.is_empty():
+		player.body.hold(kind)
+		_out = -1.0
+	else:                                                        # a hand to the hip or over the shoulder, and then it is there
+		var big: String = kind if kind else player.body._gun_kind
+		player.body.play("unsling" if big and KINDS[big].has("butt") else "draw", 0.44)
+		_out = 0.20
 	Sound.play("empty", -12.0, 0.8)
 
 
@@ -67,6 +75,14 @@ func swap() -> void:
 
 
 func _physics_process(dt: float) -> void:
+	if _out > 0.0:
+		_out -= dt
+		if _out <= 0.0:
+			player.body.hold(now)
+	if _climb > 0.0005 and _next <= 0.05:                          # and the barrel comes back down by itself
+		var back := _climb * (1.0 - exp(-9.0 * dt))
+		_climb -= back
+		player.nudge(0.0, -back, 1.0)
 	_next -= dt
 	_up -= dt
 	var free := not game.out_of_play() and player.thief.held == null and not player.car and not player.slow and not player.body.down
@@ -182,6 +198,7 @@ func _shoot(k: Dictionary) -> void:
 	_up = 0.7
 	player.body.kick = 1.0
 	player.nudge(0.0, k.kick * wild, 1.0)
+	_climb = minf(_climb + k.kick * wild * 0.7, 0.12)
 	player.shake(k.get("shake", 0.025 if now == "smg" else 0.045))
 	Sound.play(k.sound, -9.0 if now == "smg" else -5.0, randf_range(0.95, 1.05) * k.get("pitch", 1.0))
 	var cam := player.cam
