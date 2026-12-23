@@ -48,6 +48,18 @@ func _run() -> void:
 	move.pressed = false
 	pad._input(move)
 	check(pad.stick == Vector2.ZERO, "Joystick stuck after release")
+	pad.stick = Vector2(0.5, 0)
+	pad._sample_diagnostics(0.0)
+	check(pad.stick == Vector2.ZERO, "Orphan joystick was not reset")
+	check(pad.diagnostic_events.orphan_stick == 1, "Orphan joystick was not counted")
+	move.pressed = true
+	pad._input(move)
+	pad._input(move)
+	check(pad.diagnostic_events.duplicate_touch == 1, "Duplicate touch was not counted")
+	move.canceled = true
+	move.pressed = false
+	pad._input(move)
+	check(pad._move_id == -1, "Canceled touch retained ownership")
 	pad.drop()
 	check(pad.take_look() == Vector2.ZERO, "Camera delta stuck after reset")
 	pad.queue_free()
