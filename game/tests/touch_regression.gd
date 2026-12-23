@@ -99,6 +99,29 @@ func _run() -> void:
 	pad._input(look_drag)
 	check(pad.take_look().is_equal_approx(Vector2(20, 10)), "Joystick release canceled camera")
 	pad.drop()
+	# A fresh touch chooses its own origin, and a long drag moves the base.
+	move.position = Vector2(285, 440)
+	move.pressed = true
+	pad._input(move)
+	check(pad._home.is_equal_approx(move.position), "Floating joystick did not spawn at touch")
+	drag.position = move.position + Vector2(3, 0)
+	pad._input(drag)
+	check(pad.stick == Vector2.ZERO, "Joystick dead zone did not suppress jitter")
+	drag.position = move.position + Vector2(220, 0)
+	pad._input(drag)
+	check(pad._home.x > move.position.x + 80, "Joystick base did not follow long drag")
+	check(is_equal_approx(pad.stick.length(), 1.0), "Floating joystick lost full travel")
+	drag.position = pad._home
+	pad._input(drag)
+	check(pad.stick == Vector2.ZERO, "Returning to floating origin did not stop movement")
+	move.pressed = false
+	pad._input(move)
+	check(pad._move_id == -1 and pad.stick == Vector2.ZERO, "Floating joystick did not release")
+	move.position = Vector2(90, 300)
+	move.pressed = true
+	pad._input(move)
+	check(pad._home.is_equal_approx(move.position), "New touch reused the old origin")
+	pad.drop()
 	pad.queue_free()
 	print("Touch regression failures: ", failures)
 	quit(1 if failures else 0)
