@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/sun_6.png-b371f83044cef424e40d6a64e9b38db8.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/jade_2.png-0b36857318a4094b47ae00e9f47f99f0.c
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

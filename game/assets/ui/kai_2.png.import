@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/kai_2.png-e6b3bf088e65db34e30969c98d27d13f.ct
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
