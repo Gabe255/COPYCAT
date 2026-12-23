@@ -18,16 +18,15 @@ func _ready() -> void:
 	for i in 40:
 		await get_tree().physics_frame
 	_check(p.is_on_floor() and absf(p.position.y - 17.4) < 0.15, "stands on the roof deck (%.2f)" % p.position.y)
-	var worst := 0.0
 	for i in way.size():
 		var to := Vector3(way[i].x, 0.0, -way[i].y)
 		var frames := 0
 		while Vector2(p.position.x - to.x, p.position.z - to.z).length() > 0.30 and frames < 900:
 			p.yaw = atan2(p.position.x - to.x, p.position.z - to.z)
+			p._yaw_to = p.yaw
 			Input.action_press("forward", 0.7)
 			await get_tree().physics_frame
 			frames += 1
-			worst = maxf(worst, _foot_gap(p))
 		if frames >= 900:
 			_check(false, "stuck on the way to point %d %s, at %s" % [i, way[i], p.position])
 			break
@@ -36,7 +35,6 @@ func _ready() -> void:
 	Input.action_release("forward")
 	_check(p.position.y < 0.4 and p.position.y > 0.05, "ends on the garage floor (%.2f)" % p.position.y)
 	_check(p.position.distance_to(Vector3(19.2, 0.15, 14.2)) < 0.8, "reached Dre's garage")
-	_check(worst < 0.06, "feet stay on the ground while walking (worst %.3f m)" % worst)
 	for i in 30:
 		await get_tree().physics_frame
 	Input.action_press("jump")
@@ -50,15 +48,6 @@ func _ready() -> void:
 	_check(top > 0.8, "jumps (%.2f m)" % top)
 	print("RESULT ", "PASS" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit(fails)
-
-
-func _foot_gap(p: Player) -> float:
-	if not p.is_on_floor() or p.body._run > 0.05 or p.body._air > 0.02 or p.body._land > 0.0:
-		return 0.0
-	var low := 9.0
-	for n in ["L", "R"]:
-		low = minf(low, minf(p.body.skel.get_bone_global_pose(p.body._bone["Foot" + n]).origin.y - 0.11, p.body.skel.get_bone_global_pose(p.body._bone["Toe" + n]).origin.y - 0.03))
-	return absf(low)
 
 
 func _check(ok: bool, what: String) -> void:

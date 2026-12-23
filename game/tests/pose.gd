@@ -16,7 +16,7 @@ func _ready() -> void:
 	p.body.rotation.y = 0.0
 	var at := p.global_position
 	for s: Array in [["idle", 0.0, true, 0.45, 50], ["walk", 2.3, true, 1.35, 47], ["run", 6.2, true, 1.35, 49], ["jump", 5.0, false, 0.9, 30]]:
-		p.body.speed = s[1]
+		p.body.velocity = Vector3(0.0, 2.0 if not s[2] else 0.0, s[1])
 		p.body.grounded = s[2]
 		for i in s[4]:
 			await get_tree().process_frame

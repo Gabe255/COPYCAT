@@ -1,8 +1,9 @@
 class_name Player extends CharacterBody3D
 ## Miles on foot: keys, controller or touch; the camera follows over his shoulder.
 
-const WALK := 2.3
-const RUN := 6.2
+const WALK := 1.6
+const JOG := 3.5
+const RUN := 6.4
 const JUMP := 5.4
 const GRAVITY := 15.0
 const STEP := 0.32        # tallest curb or ledge he walks straight up
@@ -15,12 +16,20 @@ var pitch := -0.12
 var spawn := Vector3.ZERO
 var touch: TouchPad
 var body := Avatar.new()
-var arm := SpringArm3D.new()
 var cam := Camera3D.new()
 var _coyote := 0.0
 var _early := 0.0
 var _fall := 0.0
 var _run_on := false
+var _yaw_to := 0.0
+var _pitch_to := -0.12
+var _idle_look := 0.0
+var _follow := Vector3.ZERO
+var _fast := 0.0
+var _time := 0.0
+var _room := 1.0
+var _swing := 0.0
+var _ball := SphereShape3D.new()
 
 
 static func bind_keys() -> void:
@@ -56,53 +65,90 @@ func _ready() -> void:
 	col.position.y = 0.9
 	add_child(col)
 	add_child(body)
-	arm.top_level = true
-	arm.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # moved every drawn frame
-	arm.spring_length = 3.3
-	arm.margin = 0.15
-	var ball := SphereShape3D.new()
-	ball.radius = 0.16
-	arm.shape = ball
-	arm.add_excluded_object(get_rid())
-	add_child(arm)
-	cam.fov = 62.0
 	cam.near = 0.08
 	cam.far = 600.0
-	cam.position.x = 0.0
-	arm.add_child(cam)
+	cam.top_level = true
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF      # moved every drawn frame
+	_ball.radius = 0.17
+	add_child(cam)
 	cam.make_current()
 	touch = TouchPad.new()
 	var layer := CanvasLayer.new()
 	layer.add_child(touch)
 	add_child(layer)
-	arm.global_position = _eye()
-
-
-func _eye() -> Vector3:
-	return get_global_transform_interpolated().origin + Vector3(0.0, 1.52, 0.0) + Basis(Vector3.UP, yaw) * Vector3(0.38, 0.0, 0.0)
+	_follow = global_position
 
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and (e.button_mask & MOUSE_BUTTON_MASK_LEFT or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED) and not touch.active:
-		look(e.relative * 0.0032)
-
-
-func look(by: Vector2) -> void:
-	yaw = wrapf(yaw - by.x, -PI, PI)
-	pitch = clampf(pitch - by.y, -1.1, 0.75)
+		_aim(e.relative * 0.0030)
 
 
 func _process(dt: float) -> void:
-	look(touch.take_look() * 0.0052)
+	_aim(touch.take_look() * 0.0050)
 	var s := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if s.length() > 0.15:
-		look(s * s.length() * dt * 2.9)
-	var eye := _eye()
-	arm.global_position = Vector3(eye.x, lerpf(arm.global_position.y, eye.y, 1.0 - exp(-14.0 * dt)), eye.z)      # stairs do not shake the picture
-	if absf(arm.global_position.y - eye.y) > 1.2:
-		arm.global_position.y = eye.y
-	arm.global_rotation = Vector3(pitch, yaw, 0.0)
-	cam.fov = lerpf(cam.fov, 62.0 + 6.0 * smoothstep(WALK, RUN, body.speed), 1.0 - exp(-4.0 * dt))
+	if s.length() > 0.12:
+		_aim(s.normalized() * pow((s.length() - 0.12) / 0.88, 1.8) * dt * Vector2(3.4, 2.3))
+	_idle_look += dt
+	var here := get_global_transform_interpolated().origin
+	var going := Vector2(velocity.x, velocity.z).length()
+	# hands off the camera for a moment while moving: it swings round behind him by itself
+	if _idle_look > 0.9 and going > 1.0:
+		var ease := smoothstep(0.9, 2.4, _idle_look) * clampf(going / RUN, 0.25, 1.0)
+		var off := wrapf(atan2(-velocity.x, -velocity.z) - _yaw_to, -PI, PI)
+		if absf(off) < 2.4:                       # running straight at the camera does not spin it
+			_yaw_to += off * (1.0 - exp(-1.9 * ease * dt))
+		_pitch_to = lerpf(_pitch_to, -0.13, 1.0 - exp(-0.9 * ease * dt))
+	yaw += wrapf(_yaw_to - yaw, -PI, PI) * (1.0 - exp(-24.0 * dt))
+	pitch = lerpf(pitch, _pitch_to, 1.0 - exp(-24.0 * dt))
+	# the camera follows on a soft lead: quick sideways, slower up and down, so stairs and steps do not shake it
+	if here.distance_to(_follow) > 4.0:
+		_follow = here
+	var soft := 1.0 - exp(-11.0 * dt)
+	_follow = Vector3(lerpf(_follow.x, here.x, soft), lerpf(_follow.y, here.y, 1.0 - exp(-(6.0 if is_on_floor() else 9.0) * dt)), lerpf(_follow.z, here.z, soft))
+	var fast := smoothstep(WALK, RUN, going)
+	_fast = lerpf(_fast, fast, 1.0 - exp(-3.0 * dt))
+	_time += dt
+	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	var head := _follow + Vector3(0.0, 1.50 - 0.10 * _fast, 0.0)
+	var pivot := head + Basis(Vector3.UP, yaw) * Vector3(lerpf(0.46, 0.34, _fast), 0.0, 0.0)
+	var space := get_world_3d().direct_space_state
+	pivot = head + (pivot - head) * _clear(space, head, pivot - head)
+	var back := turn * Vector3(0.0, 0.0, lerpf(2.9, 3.9, _fast))
+	var room := _clear(space, pivot, back)
+	_room = room if room < _room else lerpf(_room, room, 1.0 - exp(-4.5 * dt))         # in at once, out gently
+	# a person is holding this camera
+	var hand := Vector3(sin(_time * 0.83) + 0.5 * sin(_time * 1.71), sin(_time * 1.07) + 0.5 * sin(_time * 2.03), 0.0) * 0.0022
+	var beat := sin(body.stride_phase * TAU * 2.0) * _fast * 0.0035
+	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02)), pivot + back * _room)
+	_swing = lerpf(_swing, clampf(wrapf(_yaw_to - yaw, -PI, PI) * 6.0, -1.0, 1.0), 1.0 - exp(-5.0 * dt))
+	cam.fov = lerpf(58.0, 70.0, _fast)
+	body.visible = (back * _room).length() > 0.75
+
+
+## How much of this move the camera can make before touching something (0..1).
+func _clear(space: PhysicsDirectSpaceState3D, from: Vector3, by: Vector3) -> float:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = _ball
+	q.transform.origin = from
+	q.motion = by
+	q.exclude = [get_rid()]
+	q.collision_mask = 1
+	return space.cast_motion(q)[0]
+
+
+func _aim(by: Vector2) -> void:
+	if by == Vector2.ZERO:
+		return
+	_idle_look = 0.0
+	_yaw_to = wrapf(_yaw_to - by.x, -PI, PI)
+	_pitch_to = clampf(_pitch_to - by.y, -1.15, 0.7)
+
+
+func face(to: float) -> void:
+	yaw = to
+	_yaw_to = to
+	body.rotation.y = to + PI
 
 
 func _physics_process(dt: float) -> void:
@@ -113,11 +159,11 @@ func _physics_process(dt: float) -> void:
 		_run_on = not _run_on if not Input.is_key_pressed(KEY_SHIFT) else true
 	if want.length() < 0.1 or Input.is_action_just_released("run") and not Input.is_key_pressed(KEY_SHIFT) and Input.get_connected_joypads().is_empty() and not touch.active:
 		_run_on = false
-	var top := RUN if _run_on else WALK * (1.0 if want.length() < 0.75 else 1.35)
-	var dir := Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)
+	var top := RUN if _run_on else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
+	var dir := (Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)).normalized() * minf(want.length() / 0.55, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
-	var grip := 11.0 if is_on_floor() else 3.0
-	flat = flat.lerp(dir * top, 1.0 - exp(-grip * dt))
+	var grip := (13.0 if want.length() > 0.1 else 17.0) if is_on_floor() else 5.0         # metres per second, per second: he has weight
+	flat = flat.move_toward(dir * top, grip * dt)
 	_coyote = 0.12 if is_on_floor() else _coyote - dt
 	_early = 0.14 if Input.is_action_just_pressed("jump") or touch.take_jump() else _early - dt
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * dt, flat.z)
@@ -132,16 +178,11 @@ func _physics_process(dt: float) -> void:
 	body.position.y = lerpf(body.position.y, 0.0, 1.0 - exp(-14.0 * dt))
 	if is_on_floor() and not was and _fall < -3.0:
 		body.land(-_fall / 14.0)
-	var real := get_real_velocity()
-	body.speed = Vector2(real.x, real.z).length()
+	body.velocity = get_real_velocity()
 	body.grounded = is_on_floor() or _coyote > 0.04
 	if want.length() > 0.1:
-		var aim := atan2(dir.x, dir.z)
-		var off := wrapf(aim - body.rotation.y, -PI, PI)
-		body.turn = clampf(off * 1.6, -1.0, 1.0)
-		body.rotation.y += off * (1.0 - exp(-11.0 * dt))
-	else:
-		body.turn = 0.0
+		var off := wrapf(atan2(dir.x, dir.z) - body.rotation.y, -PI, PI)
+		body.rotation.y += clampf(off * (1.0 - exp(-9.0 * dt)), -9.0 * dt, 9.0 * dt)
 	if global_position.y < -8.0:
 		global_position = spawn
 		velocity = Vector3.ZERO
