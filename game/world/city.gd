@@ -7,7 +7,7 @@ static var bags := {}              # what he had on him when he got on it
 
 const ALL := {
 	"westbrook": {
-		"name": "Westbrook", "scene": "res://world/westbrook.tscn", "home": Vector3(19.2, 0.2, 13.4), "deck": [["people/guy", Game.GUYS], ["people/lady", Game.LADIES]], "crew": [[Vector3(19.4, 0.2, 11.6), Vector3(10.8, 0.2, 14.2), Vector3(12.4, 0.2, 22.5)], [0.2, 1.1, 2.7], [Avatar.STAND, Avatar.STAND, Avatar.TALK]], "calm": "night", "party": "party",
+		"name": "Westbrook", "scene": "res://world/westbrook.tscn", "home": Vector3(19.2, 0.2, 13.4), "deck": [["people/guy", Game.GUYS], ["people/lady", Game.LADIES]], "crew": [[Vector3(19.4, 0.2, 11.6), Vector3(10.8, 0.2, 14.2), Vector3(12.4, 0.2, 22.5), Vector3(16.6, 0.2, 21.4)], [0.2, 1.1, 2.7, 2.9], [Avatar.STAND, Avatar.STAND, Avatar.TALK, Avatar.GROOVE]], "calm": "night", "party": "party",
 		"drop": Vector3(23.3, 0.58, 16.6), "kerb": Vector3(22.6, 0.1, 6.2), "airport": Vector3(29.6, 0.3, 7.6),
 		"cross": [Vector3(-79, 0, -65), Vector3(0, 0, -65), Vector3(79, 0, -65), Vector3(-79, 0, 0), Vector3(0, 0, 0), Vector3(79, 0, 0), Vector3(-79, 0, 65), Vector3(0, 0, 65), Vector3(79, 0, 65)],
 		"parked": Traffic.PARKED, "spots": Person.SPOTS, "loot": Game.LOOT, "stickers": Side.STICKERS, "gates": Side.GATES, "start": Side.START, "lap": 52.0,

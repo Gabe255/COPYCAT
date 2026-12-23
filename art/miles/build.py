@@ -30,11 +30,14 @@ def weights(name, v):
         a, b = step(101, 111, z), step(114, 128, z)
         w[:, 0] += k * (1 - a); w[:, 1] += k * a * (1 - b); w[:, 2] += k * a * b
     base = name.rstrip("LR") if name[:-1] in ("hand", "shoe", "laces", "pocket") else name
-    if base in ("jacket", "vest", "arms"):
+    if base in ("jacket", "vest", "arms", "bare", "coat"):
         p = [x, y, z]; t, r, _ = outfit.arm(p); side = step(-3, 3, outfit.section(p, outfit.TORSO) - (r - outfit.SLEEVE(t)[0]))
         k = side * step(-.35, .30, t); e = step(.78, 1.22, t)
         for s, on in (("L", x > 0), ("R", x <= 0)): w[on, ID["Arm" + s]] = (k * (1 - e))[on]; w[on, ID["ForeArm" + s]] = (k * e)[on]
         spine(1 - k)
+        if base == "bare": a = w[:, 2] * step(147, 153, z); w[:, 2] -= a; w[:, 3] += a
+        if base == "coat":                       # the skirt of a long coat swings with the legs
+            a = w[:, 0] * step(101, 80, z) * .97; w[:, 0] -= a; l = step(-6, 6, x); w[:, ID["LegL"]] += a * l; w[:, ID["LegR"]] += a * (1 - l)
     elif base in ("tee", "hem", "belt", "hipchain", "strap"): spine()
     elif base == "figure": a = step(147, 153, z); spine(1 - a); w[:, 3] += a
     elif base in ("jeans", "pocket", "cargo"):
@@ -47,6 +50,7 @@ def weights(name, v):
     elif base in ("shoe", "laces"):
         f = limbs.shoe_frame([np.abs(x), y, z])[1]; t = step(18.5, 24, f) * (base == "shoe"); w[:, ID["Toe" + name[-1]]] = t; w[:, ID["Foot" + name[-1]]] = 1 - t
     elif base == "head": a, b = step(147, 153, z), step(153, 161, z); w[:, 2] = 1 - a; w[:, 3] = a * (1 - b); w[:, 4] = a * b
+    elif base == "mane": a = step(140, 158, z); w[:, 4] = a; w[:, 2] = 1 - a      # long hair lies on the back
     elif base in ("hood", "collar", "chain0", "chain1", "tag"): w[:, 2] = 1
     else: w[:, 4] = 1
     return w

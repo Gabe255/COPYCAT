@@ -94,7 +94,7 @@ func wear(new_who: String, new_skin: String) -> void:
 	_mats.clear()
 	fresh = true
 	gun = null
-	scale = Vector3.ONE * {"jade/jade": 0.92, "people/lady": 0.93, "people/sun": 0.93}.get(who, 1.0)
+	scale = Vector3.ONE * {"jade/jade": 0.92, "crew/lex": 0.92, "crew/elena": 0.95, "people/lady": 0.93, "people/sun": 0.93}.get(who, 1.0)
 	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]

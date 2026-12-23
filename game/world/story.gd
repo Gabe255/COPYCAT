@@ -32,6 +32,7 @@ var fell := false                 # caught or knocked out since the job began
 var jade: Person
 var dre: Person
 var kai: Person
+var lex: Person                   # not in every city
 var _cam := Camera3D.new()
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
@@ -48,6 +49,8 @@ func _ready() -> void:
 	jade = crew("jade/jade", "_body", "Jade", at[0][0], at[1][0], at[2][0])
 	dre = crew("crew/dre", "_body", "Dre", at[0][1], at[1][1], at[2][1])
 	kai = crew("crew/kai", "_body", "Kai", at[0][2], at[1][2], at[2][2])
+	if at[0].size() > 3:
+		lex = crew("crew/lex", "_body", "Lex", at[0][3], at[1][3], at[2][3])
 
 
 ## Somebody on his side: stands where they are put, sees nothing, cannot be copied or hurt.
@@ -283,7 +286,8 @@ func _job5() -> bool:
 		return false
 	await _meet(guest, ["own_face", "what", "counting", "run"])
 	await _gone(guest)
-	var cruz := game._person("people/blazer", 3, "Det. Cruz")
+	var cruz := game._person("crew/elena", 0, "Det. Cruz")
+	cruz.body.skin = "_body"
 	cruz.cop = true
 	cruz.sharp = true
 	cruz.wallet = 0

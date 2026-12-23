@@ -66,7 +66,7 @@ func _ready() -> void:
 	for q in game.people:
 		if not q.crew:                                            # nobody wears a friend's face
 			_pic(q.look().get_file())
-	for named: String in ["miles_body", "suit_0", "suit_1", "suit_2", "suit_7", "blazer_3"]:
+	for named: String in ["miles_body", "suit_0", "suit_1", "suit_2", "suit_7", "elena_body"]:
 		_pic(named)
 	_split.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE

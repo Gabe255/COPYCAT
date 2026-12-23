@@ -88,10 +88,10 @@ def bust(p, over=0.0):
     return ellipsoid([np.sqrt(p[0] ** 2 + 5.0), p[1], p[2]], (5.5, -6.9, 137.2), (5.7 + over, 5.3 + over, 5.9 + over))
 
 
-def face_paint(q, skin, lip=(134, 58, 48), hairy=None, locks=(30, 22, 24)):
+def face_paint(q, skin, lip=(134, 58, 48), hairy=None, locks=(30, 22, 24), blush=.30, freckles=46):
     """Drawn-on shading, make-up and freckles, for points in head space."""
     skin = np.asarray(skin, float); c = np.tile(skin, (len(q), 1)); ax, y, z = np.abs(q[:, 0]), q[:, 1], q[:, 2]; f = y < -4.6; lay = paint.lay; dim = skin * (.62, .54, .52); ink = (30, 18, 20)
-    c = lay(c, np.exp(-(((ax - 5.0) / 1.9) ** 2 + ((z + 2.9) / 1.3) ** 2)) * f * .30, skin * (1.10, .80, .74))                                                              # blush
+    c = lay(c, np.exp(-(((ax - 5.0) / 1.9) ** 2 + ((z + 2.9) / 1.3) ** 2)) * f * blush, skin * (1.10, .80, .74))                                                              # blush
     zu, zm, zl = lips(ax); on = step(MOUTH + .05, MOUTH - .25, ax) * f; m = step(zu + .07, zu - .07, z) * step(zl - .07, zl + .07, z) * on; lip = np.asarray(lip, float)
     c = lay(c, m, lip); c = lay(c, m * (z > zm), lip * .80); c = lay(c, m * np.exp(-(((ax - .0) / 1.0) ** 2 + ((z + 6.35) / .28) ** 2)) * .35, np.minimum(lip * 1.35 + 12, 255)); c = lay(c, np.exp(-((z - zm) / .085) ** 2) * on * .9, (58, 22, 24))
     c = lay(c, np.exp(-((ax / 1.7) ** 4 + ((z + 7.45) / .32) ** 2)) * f * .42, dim); c = lay(c, np.exp(-((ax / 1.35) ** 4 + ((z + 3.72) / .22) ** 2)) * f * .42, dim); c = lay(c, np.exp(-(((ax - .54) / .27) ** 2 + ((z + 3.60) / .13) ** 2)) * f * .85, (70, 32, 26))   # under lip, under nose, nostrils
@@ -100,7 +100,7 @@ def face_paint(q, skin, lip=(134, 58, 48), hairy=None, locks=(30, 22, 24)):
     tip = np.clip((u - .82) / .62, 0, 1); wing = lids(np.array([1.0]))[0][0] + (u - 1) * 1.55; c = lay(c, step(.05, -.05, np.abs(e - wing - .05) - .36 * (1 - tip) ** .8) * (u > .8) * (u < 1.44) * f, ink)                                          # wing of the liner
     c = lay(c, np.exp(-((e - hl + .05) / .09) ** 2) * step(-.5, .6, u) * step(1.1, .95, u) * f * .85, ink); c = lay(c, np.exp(-((e - hl + .30) / .22) ** 2) * step(1.0, .7, np.abs(u)) * f * .18, dim)
     r = np.random.default_rng(5)
-    for _ in range(46): fx, fz, fr = r.normal(0, 3.0), r.normal(-2.1, .75), r.uniform(.055, .10); c = lay(c, step(fr, fr * .4, np.hypot(q[:, 0] - fx, z - fz)) * f * .38, skin * (.62, .50, .46))
+    for _ in range(freckles): fx, fz, fr = r.normal(0, 3.0), r.normal(-2.1, .75), r.uniform(.055, .10); c = lay(c, step(fr, fr * .4, np.hypot(q[:, 0] - fx, z - fz)) * f * .38, skin * (.62, .50, .46))
     if hairy is not None: c = lay(c, hairy, locks)
     return neck_shade(c, q, skin)
 

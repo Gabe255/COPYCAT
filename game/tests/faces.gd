@@ -16,7 +16,7 @@ func _ready() -> void:
 	var cam := Camera3D.new()
 	cam.fov = 16.0
 	add_child(cam)
-	var looks: Array = [["miles/miles", "_body"], ["jade/jade", "_body"]]
+	var looks: Array = [["miles/miles", "_body"], ["jade/jade", "_body"], ["crew/elena", "_body"]]
 	for i in 3:
 		looks.append(["people/officer", "_%d" % i])
 	for i in 12:

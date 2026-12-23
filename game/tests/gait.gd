@@ -25,7 +25,7 @@ func _ready() -> void:
 			a._process(1.0 / 120.0)
 			for n: String in ["L", "R"]:
 				var q := fposmod(a.stride_phase + (0.0 if n == "L" else 0.5), 1.0)
-				var toe := a.skel.get_bone_global_pose(a._bone["Toe" + n]).origin
+				var toe: Vector3 = a.skel.get_bone_global_pose(a._bone["Toe" + n]).origin * a.scale.x
 				low = minf(low, toe.y - 0.03)
 				if q > 0.09 and q < a._mix(Avatar.DUTY) - 0.03:
 					if was.has(n):
