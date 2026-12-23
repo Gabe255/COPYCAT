@@ -86,7 +86,7 @@ func _input(e: InputEvent) -> void:
 		taps += 1
 		_unowned_drag_active = false
 		var a := _hit(event.position)
-		if a in ["pause", "map"]:
+		if a in ["pause", "map", "phone"]:
 			menu_requested.emit(a)
 			return
 		if a != "":
