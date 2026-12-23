@@ -99,11 +99,13 @@ func _run() -> void:
 	pad._input(look_drag)
 	check(pad.take_look().is_equal_approx(Vector2(20, 10)), "Joystick release canceled camera")
 	pad.drop()
+	check(pad.joystick_display_origin().is_equal_approx(Vector2(150.0, pad.size.y - 128.0)), "Idle joystick missing its resting origin")
 	# A fresh touch chooses its own origin, and a long drag moves the base.
 	move.position = Vector2(285, 440)
 	move.pressed = true
 	pad._input(move)
 	check(pad._home.is_equal_approx(move.position), "Floating joystick did not spawn at touch")
+	check(pad.joystick_display_origin().is_equal_approx(move.position), "Visible joystick did not follow touch origin")
 	drag.position = move.position + Vector2(3, 0)
 	pad._input(drag)
 	check(pad.stick == Vector2.ZERO, "Joystick dead zone did not suppress jitter")
@@ -117,6 +119,7 @@ func _run() -> void:
 	move.pressed = false
 	pad._input(move)
 	check(pad._move_id == -1 and pad.stick == Vector2.ZERO, "Floating joystick did not release")
+	check(pad.joystick_display_origin().is_equal_approx(Vector2(150.0, pad.size.y - 128.0)), "Joystick did not return to resting origin")
 	move.position = Vector2(90, 300)
 	move.pressed = true
 	pad._input(move)
