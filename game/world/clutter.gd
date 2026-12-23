@@ -27,6 +27,8 @@ func _ready() -> void:
 	var piece := 0
 	var turn := 0
 	for w: Array in d.shutter:
+		if City.at("doors").any(func(q: Array) -> bool: return q[1] == "bank" and Vector2(q[3].x - w[0], q[3].z - w[1]).dot(Vector2(w[2], w[3])) > 0.0 and Vector2(q[3].x - w[0], q[3].z - w[1]).length() < w[4]):
+			continue                                                             # it is not a shutter any more
 		var o := Vector3(w[0], 0.0, w[1])
 		var along := Vector3(w[2], 0.0, w[3])
 		var out := along.cross(Vector3.UP)

@@ -32,6 +32,7 @@ func _ready() -> void:
 			_way.connect_points(a, b)
 	for p: Array in City.at("parked"):
 		var c := make(p[3], Vector3(p[0], 0.0, p[1]), p[2])
+		c.locked = cars.size() % 3 != 0                               # one in three people trust their neighbours
 		c.global_position.y = p[4] if p.size() > 4 else 0.0
 	if City.now == "westbrook":
 		_signals()

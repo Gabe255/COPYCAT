@@ -34,6 +34,8 @@ var said := 0.0                    # how long ago they started saying it
 var last_seen := Vector3.ZERO
 var _say_for := 0.0
 var _way := PackedVector3Array()
+var run := 0.0                      # somebody else says where, this fast (street.gd)
+var halt := false                  # and somebody else says stay
 var _at := 0
 var _goal := Vector3.INF
 var _wait := 0.0
@@ -206,6 +208,9 @@ func _physics_process(dt: float) -> void:
 		if hands <= 0.0 and role == "":
 			panic(p.global_position)
 		_walk(0.0, dt)
+		return
+	if run > 0.0 or halt:
+		_walk(run, dt)
 		return
 	if fear > 0.0:
 		fear -= dt

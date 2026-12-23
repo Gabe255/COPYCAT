@@ -25,7 +25,7 @@ var player := Player.new()
 var party := Party.new()
 var traffic := Traffic.new()
 var rides := Rides.new()
-var film := 4.8                    # seconds of opening left; nobody plays until it is over
+var film := 1.0                    # above zero until the opening is over; nobody plays before that
 var _crane := Camera3D.new()
 var _deck: Array = []              # everyone who might be out tonight, shuffled
 var _dealt := 0
@@ -51,12 +51,14 @@ var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoo
 var story := Story.new()
 var side := Side.new()
 var gigs := Gigs.new()
+var street := Street.new()
 var menu := Menu.new()
 var uses: Array[Dictionary] = []   # things his hands can do besides stealing: {verb, name, node, near, secs, do, when}
 var _watch := 0.0
 var _out := 0.0                    # caught: the screen is dark and nobody moves
 var _said := {}
 var _more := 0.0
+var picks := Picks.new()
 var _hush := 0.0
 var _loot_scene: Node3D = load("res://assets/loot/loot.glb").instantiate()
 
@@ -94,6 +96,8 @@ func _ready() -> void:
 	add_child(house)
 	shadows.game = self
 	add_child(shadows)
+	picks.game = self
+	add_child(picks)
 	story.game = self
 	add_child(story)
 	side.game = self
@@ -102,6 +106,8 @@ func _ready() -> void:
 	add_child(doors)
 	gigs.game = self
 	add_child(gigs)
+	street.game = self
+	add_child(street)
 	heist.game = self
 	add_child(heist)
 	banter.game = self
@@ -143,6 +149,10 @@ func start(fresh: bool) -> void:
 	title = false
 	if fresh:
 		player.gun.give("pistol", 6)
+		await story.opening()
+		film = 0.0
+		_crane.queue_free()
+		story.begin(0)
 		return
 	var there := Save.city()
 	if there != City.now and not City.landed:                                             # he was somewhere else when he stopped
@@ -271,6 +281,11 @@ func _officer(at: Vector2, n: int) -> Person:
 	q.position = Vector3(at.x, 0.15, at.y)
 	add_child(q)
 	return q
+
+
+## What the big button means right now, instead of whatever is in reach.
+func ask() -> String:
+	return "CLICK" if picks.pins else {"hoops": "SHOOT", "cups": "PICK"}.get(street.on, "") if street.still else doors.now.ask if doors.now else ""
 
 
 func out_of_play() -> bool:
@@ -614,7 +629,6 @@ func _physics_process(dt: float) -> void:
 				l.node.visible = true
 
 
-## The opening, like a film: over the DJ's shoulder into the crowd, then down from the sky to Miles.
 func _process(dt: float) -> void:
 	Sound.mix(heat > 0, party.closeness(player.global_position), player.car, traffic.siren_near(player.cam.global_position) if heat > 0 and not scene else 999.0, rides.train_near(player.cam.global_position), dt / Engine.time_scale)
 	Fx.pour(dt, player.cam.global_position)
@@ -630,20 +644,6 @@ func _process(dt: float) -> void:
 		_crane.global_position = Vector3(17.0 + sin(a) * 25.0, 25.5, -17.0 + cos(a) * 25.0)
 		_crane.look_at(Vector3(17.0, 17.0, -17.0) + _crane.global_basis.x * -7.0)
 		return
-	film -= dt
-	var t := 4.8 - film
-	if t < 2.3:
-		_crane.global_position = Vector3(13.6, 19.35, -21.5).lerp(Vector3(16.6, 19.15, -21.2), t / 2.3)
-		_crane.look_at(Vector3(15.6, 18.3, -16.0))
-	else:
-		var k := smoothstep(0.0, 1.0, (t - 2.3) / 2.5)
-		_crane.global_position = Vector3(17.4, 23.4, -5.4)
-		_crane.look_at(Vector3(15.5, 17.6, -16.5))
-		_crane.global_transform = _crane.global_transform.interpolate_with(player.cam.global_transform, k)
-	if film <= 0.0:
-		player.cam.make_current()
-		_crane.queue_free()
-		story.begin(0)
 
 
 func cool_for() -> float:

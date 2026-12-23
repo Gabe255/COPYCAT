@@ -16,12 +16,14 @@ func _ready() -> void:
 	await _wait(0.5)
 	await _clear()
 	var parked: Car = game.traffic.cars[3]
+	parked.locked = false                                  # tests/bank.gd does the locks
 
 	# a parked car, nobody looking
 	await _put(parked.door(1.0) + Vector3(0, 0.2, 0))
 	_ok(p.thief.target.get("verb", "") == "DRIVE", "a parked car offers itself (%s)" % p.thief.target.get("name", "nothing"))
 	await _hold("act", 0.8)
 	_ok(p.car == parked and game.heat == 0, "behind the wheel, heat %d" % game.heat)
+	await _wait(0.6)                                       # he has to get his legs in first
 	var from := parked.global_position
 	Input.action_press("gas")
 	await _wait(3.0)

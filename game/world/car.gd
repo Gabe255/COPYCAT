@@ -20,6 +20,8 @@ var tag := ""                      # the one a job is about
 var fine := Callable()             # true when he is allowed to take it
 var driver := ""                   # who gets out and shouts when he takes it
 var siren := false
+var locked := false                # a slim jim, or a fist
+var alarm := 0.0
 var gas := 0.0
 var steer := 0.0
 var brake := false                 # handbrake
@@ -112,6 +114,16 @@ func lamps(on: bool) -> void:
 
 func door(side := 1.0) -> Vector3:
 	return global_position - right() * (_of.half.y + 0.62) * side + fwd() * 0.15
+
+
+## The other way in. The whole street knows about it for a while.
+func smash() -> void:
+	locked = false
+	alarm = 11.0
+	Sound.play("glass", -3.0, randf_range(0.9, 1.1))
+	Fx.sparks(game, global_position + Vector3(0, 1.1, 0) + global_position.direction_to(game.player.global_position) * 0.9, Color(0.75, 0.95, 1.0), 40)
+	game.shadows.noise(global_position, 20.0, "glass")
+	game.talk("smash", true)
 
 
 ## Shunted by something heavier than good manners.
@@ -279,6 +291,13 @@ func honk() -> void:
 
 func _process(dt: float) -> void:
 	_honk -= dt
+	if alarm > 0.0:                                                # everything it has, twice a second
+		var was := alarm
+		alarm -= dt
+		if int(alarm * 2.0) != int(was * 2.0):
+			lamps(int(alarm * 2.0) % 2 == 0 and alarm > 0.0)
+			if int(alarm * 2.0) % 2 == 0:
+				Sound.play("horn2", -15.0 - global_position.distance_to(game.player.global_position) * 0.3, 1.25)
 	if siren:
 		_flash()
 	if mode == PARKED or not on_screen():

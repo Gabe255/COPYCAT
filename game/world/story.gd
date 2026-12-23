@@ -174,8 +174,162 @@ func _offer(job: Array) -> void:
 
 # ---- the jobs -------------------------------------------------------------------------------------------------
 
+## The first minute. Kai is telling it, whether or not anybody asked: the city, the roof, a man in a good suit, and who he really is.
+func opening() -> void:
+	var p := game.player
+	var hud := game.hud
+	var roof := ROOF.y
+	_quiet()
+	hud.black = 1.0
+	_place(Vector3(15.4, roof, -10.2), PI, Avatar.STAND)                       # out of everybody's way
+	p.body.visible = false
+	shot(Vector3(-46.0, 74.0, 66.0), Vector3(15.0, 16.0, -16.0), Vector3(8.6, -8.2, -10.6), 48.0)
+	await _wait(0.8)
+	say(["open_1"])
+	await _fade(0.0, 1.8)
+	hud.say_where("Westbrook. Friday, 11:48 PM.")
+	await _wait(3.0)
+	await hush()
+	# three of the free faces
+	var her: Person = null
+	var him: Person = null
+	for q in game.party.guests:
+		if q.body.act in [Avatar.CUP, Avatar.TALK, Avatar.BOUNCE]:
+			if q.body.who == "people/lady" and her == null:
+				her = q
+			elif q.body.who == "people/guy" and him == null:
+				him = q
+	var big := _hire("people/suit", "_2", "Tiny", Vector3(21.3, roof, -22.1), -PI / 2.0 + 0.2)
+	say(["open_2"])
+	face(him, 0.5)
+	await _wait(1.5)
+	face(her, -0.5)
+	await _wait(1.4)
+	shot(Vector3(19.5, roof + 1.5, -21.5), Vector3(21.3, roof + 1.5, -22.05), Vector3(0.05, 0, 0.02), 38.0)
+	await hush()
+	# and one that is not free at all
+	var bell := _hire("people/blazer", "_3", "Ms. Bell", Vector3(21.9, roof, -21.3), -0.9)
+	bell.set_physics_process(false)
+	var way: Array[Vector3] = [Vector3(21.9, roof, -21.3), Vector3(20.0, roof, -19.9), Vector3(19.55, roof, -16.0), Vector3(19.2, roof, -11.6)]
+	shot(Vector3(18.3, roof + 1.25, -16.9), Vector3(20.9, roof + 1.45, -20.6), Vector3(0.12, 0.02, 0.10), 40.0)
+	big.say("Evening, Ms. Bell.", 2.2)
+	var gone := 0.0
+	while gone < 6.2 and not hud.skip_all:
+		gone += get_physics_process_delta_time() * 1.55
+		var left := gone
+		for k in 3:
+			var leg := way[k].distance_to(way[k + 1])
+			if left <= leg or k == 2:
+				bell.global_position = way[k].move_toward(way[k + 1], left)
+				var to := way[k].direction_to(way[k + 1])
+				bell.body.velocity = to * 1.55
+				bell.facing = lerp_angle(bell.facing, atan2(to.x, to.z), 0.09)
+				bell.body.rotation.y = bell.facing
+				break
+			left -= leg
+		if gone > 2.7:                                                          # then right behind him, through all of them
+			var ahead := Vector3(sin(bell.facing), 0, cos(bell.facing))
+			if _cam.fov != 52.0:
+				shot(Vector3.ZERO, Vector3.ONE, Vector3.ZERO, 52.0)
+			_from = bell.global_position - ahead * 1.7 + ahead.cross(Vector3.UP) * 0.55 + Vector3(0, 1.72, 0)
+			_to = bell.global_position + ahead * 4.0 + Vector3(0, 1.35, 0)
+			_t = 0.0
+		await _tick()
+	# one step into the light, and it is Miles
+	_drop(bell)
+	_place(way[3], 0.0, Avatar.STAND)
+	p.body.wear("people/blazer", "_3")
+	p.thief.faces.append({"look": "people/blazer_3", "who": "people/blazer", "skin": "_3", "name": "Ms. Bell"})
+	p.thief.now = 1
+	face(p, 0.32)
+	say(["open_3"])
+	await _wait(1.0)
+	p.thief.become(0, true)
+	hud.flash(0.35)
+	await _wait(0.7)
+	p.body.mood = 1
+	p.body.feels = 4.0
+	await hush()
+	await _wait(0.5)
+	face(p, -0.5)
+	say(["open_4"])
+	await hush()
+	face(kai, 0.4)
+	hud.introduce("Kai", "the brother. The brains, if you ask him", TONES.kai)
+	say(["open_5"])
+	await hush()
+	await _wait(0.6)
+	# downstairs, somebody is waiting with the engine running
+	var ride := _ride()
+	var cop := _hire("people/officer", "_1", "Officer Kim", Vector3(6.4, 0.15, -17.2), 0.2)
+	_move(jade, Vector3(5.2, 0.15, -12.4), 0.25)
+	shot(Vector3(5.5, 1.45, -9.0), Vector3(4.7, 1.22, -13.4), Vector3(0.02, 0, -0.10), 44.0)
+	hud.introduce("Jade", "the driver. That is not her car", TONES.jade)
+	say(["open_6"])
+	await hush()
+	_drop(cop)
+	face(dre, -0.4)
+	hud.introduce("Dre", "the mechanic. The grown-up", TONES.dre)
+	say(["open_7"])
+	await hush()
+	# and back up, over his shoulder, and it is yours
+	p.pose = Avatar.STAND
+	_place(way[3] + Vector3(-2.0, 0, 0.6), PI, Avatar.STAND)
+	p.face(0.0)
+	shot(p.global_position + Vector3(1.3, 1.5, 5.2), p.global_position + Vector3(0, 1.5, -6.0), Vector3(-0.35, 0.02, -0.55), 58.0)
+	hud.introduce("Miles", "all of the above", Hud.CREW.miles[1])
+	say(["open_8"])
+	await hush()
+	_drop(big)
+	_extras.erase(ride)
+	game.traffic.remove(ride)
+	_move(jade, City.at("crew")[0][0], City.at("crew")[1][0])
+	p.thief.faces.resize(1)
+	p.thief.now = 0
+	p.thief._to = -1
+	p.thief.torn = 0.0
+	p.thief.stamina = 100.0
+	p.thief._first = true
+	p.body.wear(p.thief.faces[0].who, p.thief.faces[0].skin)
+	hud._card = {}
+	hud._name = []
+	hud.black = 0.0
+	hud.caption = ""
+	cut()
+
+
+func _fade(to: float, secs: float) -> void:
+	var from := game.hud.black
+	var t := 0.0
+	while t < secs and not game.hud.skip_all:
+		t += get_physics_process_delta_time()
+		game.hud.black = lerpf(from, to, t / secs)
+		await _tick()
+	game.hud.black = to
+
+
+func _hire(who: String, skin: String, named: String, at: Vector3, facing: float) -> Person:
+	var q := crew(who, skin, named, at, facing, Avatar.STAND)
+	_extras.append(q)
+	return q
+
+
+func _drop(q: Person) -> void:
+	_extras.erase(q)
+	game.people.erase(q)
+	q.queue_free()
+
+
+## Jade's idea of parked.
+func _ride() -> Car:
+	var c := _car("sedan", Vector3(3.3, 0.0, -13.4), PI / 2.0)
+	c.lamps(true)
+	return c
+
+
 func _job0() -> bool:
-	var t := game.player.thief
+	var p := game.player
+	var t := p.thief
 	game.talk("party")
 	goal("Stand next to somebody and press COPY")
 	await until(func() -> bool: return t.now > 0)
@@ -185,18 +339,99 @@ func _job0() -> bool:
 	goal("Lift the DJ's gold chain", func() -> Vector3: return chain.node.global_position)
 	await until(func() -> bool: return not chain.there)
 	await _wait(1.0)
-	var guest := _stranger(Vector3(23.6, 17.4, -21.4))
+	var guest := _stranger(Vector3(20.2, 17.4, -13.0))                         # across the floor, and the only one standing still
+	shot(guest.global_position + guest.global_position.direction_to(p.global_position) * 3.4 + Vector3(0, 1.35, 0), guest.global_position + Vector3(0, 1.45, 0), Vector3(0.05, 0, 0.05), 34.0)
 	say(["waving"])
+	await hush()
+	cut()
 	goal("Find the man in the silver suit", func() -> Vector3: return guest.global_position, Color(0.85, 0.88, 0.95))
 	await until(func() -> bool: return _near(guest.global_position, 2.3))
+	Sound.still = true                                                         # the music goes before he says it
 	await _meet(guest, ["accident", "who"])
 	await _gone(guest)
-	say(["nobody", "down"])
-	goal("Take the fire escape down", func() -> Vector3: return ESCAPE)
-	await until(func() -> bool: return game.player.global_position.y < 13.0)
-	goal("Dre's garage", func() -> Vector3: return Game.DROP)
-	await until(func() -> bool: return _near(Game.DROP, 7.0))
+	await _logo()
+	await _raid()
+	var ride := _ride()
+	_move(jade, Vector3(5.2, 0.15, -12.4), 0.25)
+	goal("Get off this roof! Fire escape", func() -> Vector3: return ESCAPE)
+	await until(func() -> bool: return p.global_position.y < 13.0)
+	say(["escape"])
+	goal("Get in Jade's car", func() -> Vector3: return ride.global_position, TONES.jade)
+	fell = false
+	if await until(func() -> bool: return p.car == ride or _near(Game.DROP, 7.0)) and p.car:
+		jade.visible = false                                                   # she slides over
+		say(["you_drive"])
+		ride.hot = 80.0
+		game.accuse(t.look(), ride.global_position, 2)
+		goal("Lose the cops, then Dre's garage", func() -> Vector3: return KERB if p.car else Game.DROP, TONES.jade)
+		await until(func() -> bool: return game.heat == 0 and (p.car != null and _near(KERB, 7.0) and absf(p.car.speed()) < 4.0 or p.car == null and _near(Game.DROP, 7.0)))
+	while game.heat > 0 or game.out_of_play() or p.car == null and not _near(Game.DROP, 7.0):      # caught on the way is only a longer walk
+		goal("Dre's garage", func() -> Vector3: return Game.DROP)
+		await _tick()
+	if p.car:
+		p.get_out()
+		say(["clean_getaway"])
+	_move(jade, City.at("crew")[0][0], City.at("crew")[1][0])
+	jade.visible = true
 	return true
+
+
+## No music, one man on a roof, all of that city. Then the name of the thing.
+func _logo() -> void:
+	var p := game.player
+	_quiet()
+	p.body.mood = 4
+	p.body.feels = 3.0
+	face(p, -0.3)
+	await _wait(1.5)
+	var from := p.global_position + Vector3(0.6, 2.0, 2.6)
+	var far := p.global_position + Vector3(-5.0, 15.0, 30.0)
+	shot(from, p.global_position + Vector3(0, 1.4, 0), Vector3.ZERO, 50.0)
+	var t := 0.0
+	var hit := false
+	while t < 6.6 and not game.hud.skip_all:
+		t += get_physics_process_delta_time()
+		var u := smoothstep(0.0, 5.0, t)
+		_from = from.lerp(far, u)
+		_to = p.global_position + Vector3(0, lerpf(1.4, 9.0, u), lerpf(0.0, -40.0, u))
+		_t = 0.0
+		if t > 1.5 and not hit:
+			hit = true
+			game.hud.show_logo(true)
+			Sound.play("boom", -2.0, 0.8)
+		await _tick()
+	game.hud.show_logo(false)
+	Sound.still = false
+	cut()
+
+
+## Somebody called somebody.
+func _raid() -> void:
+	var roof := ROOF.y
+	var in_blue: Array[Person] = []
+	for i in 3:
+		in_blue.append(_hire("people/officer", "_%d" % i, "Officer", Vector3(21.7 + i * 0.5, roof, -21.4 - i * 0.5), -0.8))
+		in_blue[i].set_physics_process(false)
+	for q in game.party.guests:
+		q._habit = Avatar.HANDS
+		q.body.act = Avatar.HANDS
+	say(["nobody", "raid"])
+	shot(Vector3(18.4, roof + 1.5, -16.6), Vector3(20.8, roof + 1.2, -20.4), Vector3(0.1, 0, 0.1), 46.0)
+	Sound.play("whistle")
+	in_blue[0].say("POLICE! Party's OVER!", 2.6)
+	var t := 0.0
+	while t < 2.4 and not game.hud.skip_all:
+		t += get_physics_process_delta_time()
+		for i in 3:
+			var q := in_blue[i]
+			var to := Vector3(-0.72, 0, 0.69).rotated(Vector3.UP, (i - 1) * 0.35)
+			q.global_position += to * 2.3 * get_physics_process_delta_time() * float(t < 1.7 + i * 0.3)
+			q.body.velocity = to * (2.3 if t < 1.7 + i * 0.3 else 0.0)
+			q.body.rotation.y = atan2(to.x, to.z)
+		await _tick()
+	for q in in_blue:
+		q.body.velocity = Vector3.ZERO
+	cut()
 
 
 func _job1() -> bool:

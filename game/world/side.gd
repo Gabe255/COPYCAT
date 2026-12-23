@@ -22,7 +22,7 @@ var _all := {}                     # the same, for every city
 
 
 func busy() -> bool:
-	return gate >= 0 or game.heist.on or game.gigs.on != ""
+	return gate >= 0 or game.heist.on or game.gigs.on != "" or game.street.on != ""
 
 
 func keep() -> Dictionary:

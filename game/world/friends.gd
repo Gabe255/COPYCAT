@@ -69,7 +69,7 @@ func settle(now := false) -> void:
 
 
 func _physics_process(_dt: float) -> void:
-	if Engine.get_physics_frames() % 30 == 0 and game.doors.now == null:
+	if Engine.get_physics_frames() % 30 == 0 and game.doors.now == null and not game.story.on and game.film <= 0.0:
 		settle()
 
 

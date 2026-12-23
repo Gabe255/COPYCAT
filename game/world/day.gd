@@ -6,7 +6,7 @@ const HOURS := [[0.0, Color(0, 0, 0), Color(0, 0, 0), 1.0], [4.8, Color(0, 0, 0)
 	[9.5, Color(1.90, 1.74, 1.52), Color(0.96, 0.87, 0.74), 0.0], [15.5, Color(1.90, 1.72, 1.48), Color(1.00, 0.89, 0.74), 0.0], [17.8, Color(1.24, 0.96, 0.98), Color(1.38, 0.72, 0.30), 0.10],
 	[19.2, Color(0.44, 0.30, 0.56), Color(0.62, 0.20, 0.12), 0.70], [20.4, Color(0, 0, 0), Color(0, 0, 0), 1.0], [24.0, Color(0, 0, 0), Color(0, 0, 0), 1.0]]
 ## When each kind of place is open. People leave a window up only when they are asleep behind it.
-const OPEN := {"corner": [6, 3], "gems": [10, 23], "flat": [21, 6], "arcade": [11, 4], "wash": [5, 3]}
+const OPEN := {"corner": [6, 3], "gems": [10, 23], "bank": [8, 20], "flat": [21, 6], "arcade": [11, 4], "wash": [5, 3]}
 const DRY := {"clear": 0.0, "cloudy": 0.0, "rain": 1.0}
 static var sky := Color(0, 0, 0)
 static var sun := Color(0, 0, 0)

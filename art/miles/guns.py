@@ -8,7 +8,7 @@ A = sys.argv[sys.argv.index("--") + 1:]; OUT, SIZE, SAMPLES, SET = A[0], int((A 
 #           paint, roughness, metal, glow, what the surface is made of
 MATS = dict(blue=((.050, .055, .070), .30, 1, 0, "metal"), steel=((.44, .45, .47), .24, 1, 0, "metal"), dark=((.022, .022, .026), .55, 0, 0, "grip"), poly=((.030, .031, .036), .62, 0, 0, "cast"), wood=((.235, .085, .032), .38, 0, 0, "wood"), pale=((.36, .19, .085), .42, 0, 0, "wood"),
             brass=((.72, .46, .16), .25, 1, 0, "metal"), red=((.42, .030, .022), .45, 0, 0, "cast"), pink=((.80, .070, .24), .40, 0, 0, "cast"), sun=((.85, .42, .035), .42, 0, 0, "cast"), bore=((.004, .004, .005), .9, 0, 0, "cast"), glass=((.05, .16, .30), .04, 0, .35, "cast"), cyan=((.10, .85, 1.0), .3, 0, 1, "cast"), hot=((1., .16, .06), .3, 0, 1, "cast"), canvas=((.050, .046, .062), .85, 0, 0, "cloth"), strap=((.30, .10, .62), .70, 0, 0, "cloth"), note=((.30, .46, .27), .80, 0, 0, "cast"), rubber=((.055, .055, .065), .7, 0, 0, "cast"), sack=((.52, .45, .34), .85, 0, 0, "cloth"), towel=((.62, .60, .58), .9, 0, 0, "cloth"), aqua=((.10, .42, .44), .9, 0, 0, "cloth"), eye=((.88, .88, .84), .3, 0, .42, "cast"),
-            bin=((.007, .007, .010), .20, 0, 0, "cast"), card=((.40, .245, .12), .85, 0, 0, "cast"), teal=((.030, .27, .30), .32, 0, 0, "cast"), leaf=((.075, .24, .085), .70, 0, 0, "cast"), lamp=((.95, .90, .74), .3, 0, .8, "cast"), rust=((.30, .085, .11), .92, 0, 0, "cloth"), stone=((.34, .32, .31), .8, 0, 0, "cast"), chalk=((.030, .040, .042), .9, 0, 0, "cast"), hide=((.200, .078, .038), .42, 0, 0, "cast"), felt=((.030, .150, .165), .9, 0, 0, "cloth"), plum=((.150, .040, .210), .5, 0, 0, "cast"), navy=((.030, .060, .160), .5, 0, 0, "cast"))
+            bin=((.007, .007, .010), .20, 0, 0, "cast"), card=((.40, .245, .12), .85, 0, 0, "cast"), teal=((.030, .27, .30), .32, 0, 0, "cast"), leaf=((.075, .24, .085), .70, 0, 0, "cast"), lamp=((.95, .90, .74), .3, 0, .8, "cast"), rust=((.30, .085, .11), .92, 0, 0, "cloth"), stone=((.34, .32, .31), .8, 0, 0, "cast"), chalk=((.030, .040, .042), .9, 0, 0, "cast"), hide=((.200, .078, .038), .42, 0, 0, "cast"), felt=((.030, .150, .165), .9, 0, 0, "cloth"), plum=((.150, .040, .210), .5, 0, 0, "cast"), navy=((.030, .060, .160), .5, 0, 0, "cast"), marble=((.66, .60, .50), .30, 0, 0, "cast"), pane=((.95, .62, .28), .05, 0, .55, "cast"))
 NAMES = list(MATS); parts = []
 
 
@@ -506,6 +506,32 @@ def pegs():
     block(-150, f - 5, 50, 180, 11, 2, "steel", .4); [can(-226 + k * 15, f - 5, 51, ("hot", "sun", "teal", "leaf", "navy", "pink", "hot", "sun", "teal", "plum", "leaf")[k], 4.4, 11 + k % 3 * 2) for k in range(11)]; block(120, f - 5, 50, 220, 11, 2, "steel", .4); [block(24 + k * 24, f - 5, 57.4, 20, 9.4, 12.6, ("red", "navy", "sun", "teal")[k % 4], .8) for k in range(9)]; [block(24 + k * 24, f - 10, 59, 9, .5, 4, "towel", .2) for k in range(9)]
 
 
+def letters(line, x, z, high, c, y, deep=2.):
+    """Cut out of plate and bolted on."""
+    q = bpy.data.curves.new("w", "FONT"); q.body = line; q.size = high; q.extrude = deep / 2; q.align_x = "CENTER"; q.align_y = "CENTER"; q.resolution_u = 3; q.font = bpy.data.fonts.load(__file__.rsplit("/", 2)[0] + "/westbrook/fonts/Bungee-Regular.ttf")
+    o = bpy.data.objects.new("w", q); bpy.context.scene.collection.objects.link(o); bm = bmesh.new(); bm.from_mesh(bpy.data.meshes.new_from_object(o)); bpy.data.objects.remove(o); bmesh.ops.rotate(bm, matrix=__import__("mathutils").Matrix.Rotation(pi / 2, 3, "X"), verts=bm.verts); bmesh.ops.translate(bm, vec=(x, y, z), verts=bm.verts); return solid(bm, c, 0)
+
+
+def bankfront():
+    """What money thinks it looks like: a temple, stuck on the front of a brick building."""
+    W = 1060; block(0, -34, 4, W + 40, 128, 8, "stone", 1.); block(0, -4, 190, W, 10, 376, "marble", 1.)
+    for x in (-470, -300, -118, 118, 300, 470):                                # columns, fluted, with a brass collar
+        block(x, -46, 18, 66, 66, 20, "marble", 2.); turn([(28, 27), (33, 29), (38, 27), (42, 24.5)], "marble", 0, -46, x, 28, axis="z"); turn([(42, 24), (180, 23), (306, 20.5)], "marble", 0, -46, x, 28, axis="z")
+        [turn([(48, 0), (48, 2.4), (300, 2.0), (300, 0)], "marble", 0, -46 - math.cos(k) * 22.4, x + math.sin(k) * 22.4, 8, axis="z") for k in (-1.25, -.75, -.25, .25, .75, 1.25)]
+        turn([(304, 22), (308, 24), (312, 22)], "brass", 0, -46, x, 28, axis="z"); turn([(310, 21), (324, 31), (330, 31)], "marble", 0, -46, x, 28, axis="z"); block(x, -46, 335, 68, 68, 12, "marble", 1.5)
+    block(0, -44, 362, W + 24, 84, 44, "marble", 2.); block(0, -47, 388, W + 44, 96, 10, "marble", 2.); block(0, -87.4, 343, W + 24, 2, 5, "brass", .6)
+    plate([(-W / 2 - 20, 393), (W / 2 + 20, 393), (0, 470)], 70, "marble", 2., -38); plate([(-W / 2 + 70, 403), (W / 2 - 70, 403), (0, 456)], 4, "stone", .5, -73); [plate([(q * (W / 2 + 34), 393), (q * (W / 2 + 34), 402), (0, 484), (0, 472)][::q], 96, "marble", 1.5, -46) for q in (-1, 1)]
+    turn([(0, 26), (-4, 28), (-7, 26), (-7, 0)], "brass", 428, -75, 0, 36, axis="y"); letters("M", 0, 428, 36, "marble", -83.4)
+    block(0, -87, 366, 860, 4, 34, "navy", .6); letters("MERIDIAN TRUST", 0, 366, 62, "sun", -90.5, 3.)
+    # the doors, and windows either side with the lights on behind them
+    block(0, -11, 150, 176, 12, 284, "brass", 1.5); block(0, -15, 126, 152, 10, 236, "wood", 1.)
+    for q in (-1, 1): block(q * 38, -20.6, 140, 56, 3, 176, "pane", .6); [block(q * 38, -22.4, z, 58, 3, 5, "brass", .5) for z in (54, 112, 170, 226)]; block(q * 38, -20, 30, 62, 4, 34, "wood", 1.); bent([(q * 8, -21, 96), (q * 8, -28, 100), (q * 8, -28, 142), (q * 8, -21, 146)], 1.6, "brass", 10)
+    block(0, -20.6, 268, 150, 3, 34, "pane", .5); [block(x, -22.6, 268, 3, 3, 36, "brass", .3) for x in (-38, 0, 38)]
+    for x in (-385, -209, 209, 385):
+        w = 104 if abs(x) > 300 else 112; block(x, -10, 196, w + 14, 10, 226, "brass", 1.5); block(x, -14.6, 196, w, 2, 212, "pane", .5); [block(x + k * w / 4, -16.4, 196, 2.6, 2.4, 212, "brass", .3) for k in (-1, 0, 1)]; [block(x, -16.4, z, w, 2.4, 2.6, "brass", .3) for z in (130, 196, 262)]; block(x, -18, 78, w + 26, 26, 9, "marble", 1.5); block(x, -10, 44, w + 6, 8, 52, "stone", 1.)
+    for q in (-1, 1): block(q * 158 - q * 0, -30, 214, 9, 26, 5, "brass", .6); turn([(-17, 5), (-14, 11), (14, 13), (17, 8)], "lamp", 224, -46, q * 158, 18, axis="z"); turn([(16, 14), (22, 6), (26, 0)], "brass", 224, -46, q * 158, 18, axis="z")
+
+
 def paint(name):
     """Colour x dirt in the corners, bright metal on the edges, and grain."""
     (r, g, b), rough, metal, glow, kind = MATS[name]; m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = lambda k, **v: (lambda q: ([setattr(q, a, c) for a, c in v.items()], q)[1])(t.nodes.new("ShaderNode" + k)); L = t.links.new
@@ -514,7 +540,7 @@ def paint(name):
     def mix(f, a, b): q = N("Mix", data_type="RGBA"); [L(v, q.inputs[i]) if hasattr(v, "is_output") else setattr(q.inputs[i], "default_value", v if i == 0 else (*v, 1)) for i, v in ((0, f), (6, a), (7, b))]; return q.outputs[2]
     co = N("TexCoord").outputs["Object"]
     def noise(scale, detail=3., stretch=(1, 1, 1), warp=0.): s = N("Mapping"); s.inputs["Scale"].default_value = stretch; L(co, s.inputs[0]); q = N("TexNoise"); q.inputs["Scale"].default_value = scale; q.inputs["Detail"].default_value = detail; q.inputs["Distortion"].default_value = warp; L(s.outputs[0], q.inputs["Vector"]); return q.outputs["Fac"]
-    ao = N("AmbientOcclusion", samples=12); ao.inputs["Distance"].default_value = 16. if SET in ("street", "den") else 1.4; dirt = math_("POWER", ao.outputs["AO"], 1.5); bev = N("Bevel", samples=8); bev.inputs["Radius"].default_value = 1.1 if SET in ("street", "den") else .16; geo = N("NewGeometry"); dot = N("VectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["True Normal"], dot.inputs[1])
+    ao = N("AmbientOcclusion", samples=12); ao.inputs["Distance"].default_value = 16. if SET in ("street", "den", "bank") else 1.4; dirt = math_("POWER", ao.outputs["AO"], 1.5); bev = N("Bevel", samples=8); bev.inputs["Radius"].default_value = 1.1 if SET in ("street", "den", "bank") else .16; geo = N("NewGeometry"); dot = N("VectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["True Normal"], dot.inputs[1])
     edge = math_("MULTIPLY", math_("SUBTRACT", 1., dot.outputs["Value"]), 9.); worn = math_("MULTIPLY", edge, math_("MULTIPLY", math_("SUBTRACT", noise(.9, 5.), .40), 4.2, True), True); base = (r, g, b)
     if kind == "wood":
         grain = noise(1.1, 6., (.16, 1.7, 1.7), 1.6); fine = noise(9., 2., (.08, 1, 1)); c = mix(math_("MULTIPLY", math_("SUBTRACT", grain, .34), 2.6, True), tuple(v * .30 for v in base), tuple(v * 1.45 for v in base)); c = mix(math_("MULTIPLY", math_("SUBTRACT", fine, .52), 2.2, True), c, tuple(v * .35 for v in base)); c = mix(math_("MULTIPLY", worn, .55), c, tuple(min(v * 2.6 + .05, 1) for v in base))
@@ -533,7 +559,7 @@ def paint(name):
 
 def main():
     sc = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; bpy.data.images.new("guns", SIZE, SIZE); [paint(n) for n in NAMES]; done = []
-    for f in dict(guns=(pistol, magnum, shotgun, smg, scope, popper, zapper, duffel), props=(lid, cart, towels, trunk, trunk_lid, eyes, coin), street=(vender, bags, boxes, crates, newsbox, couch, table, planter, board, barrier), den=(bench, chest, tires, engine, settee, sofa, low, desk, seat, cab_a, cab_b, rail, fridge, kitchen, stand, post, pegs))[SET]:
+    for f in dict(guns=(pistol, magnum, shotgun, smg, scope, popper, zapper, duffel), props=(lid, cart, towels, trunk, trunk_lid, eyes, coin), street=(vender, bags, boxes, crates, newsbox, couch, table, planter, board, barrier), bank=(bankfront,), den=(bench, chest, tires, engine, settee, sofa, low, desk, seat, cab_a, cab_b, rail, fridge, kitchen, stand, post, pegs))[SET]:
         random.seed(3); parts.clear(); f(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); made = []
         for o, _ in parts: me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); q = bpy.data.objects.new("q", me); sc.collection.objects.link(q); q.matrix_world = o.matrix_world.copy(); made.append(q)
         for o in list(sc.collection.objects):

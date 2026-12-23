@@ -54,11 +54,21 @@ func _play0() -> void:
 	await _goal("silver")
 	await _wait(0.3)
 	await _put(game.hud.mark + Vector3(-1.5, 0.1, 0.5))
-	await _goal("fire escape")
-	await _put(Vector3(20, 0.2, 40))
-	await _goal("garage")
+	await _goal("Fire escape")
 	_ok(game.people.all(func(x: Person) -> bool: return x.face_name != "???"), "the man in silver is gone")
-	await _put(Vector3(20, 0.2, 13))
+	await _put(Vector3(7.4, 0.3, -9.0))
+	await _goal("Jade's car")
+	var ride: Car = game.traffic.cars[-1]
+	await _put(ride.door(1.0) + Vector3(0, 0.2, 0))
+	await _hold("act", 0.8)
+	await _wait(0.4)
+	_ok(p.car == ride and game.heat == 2 and not game.story.jade.visible, "Jade slides over, and here they come (heat %d)" % game.heat)
+	await _goal("Lose the cops")
+	ride.global_position = Story.KERB
+	ride.velocity = Vector3.ZERO
+	game._calm()
+	await _wait(1.0)
+	_ok(p.car == null and game.story.jade.visible, "home, and she is out before he is")
 
 
 func _play1() -> void:

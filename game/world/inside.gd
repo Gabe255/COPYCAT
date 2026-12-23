@@ -5,9 +5,10 @@ class_name Inside extends House
 
 const AT := Vector3(-600, 40, 0)
 const FILL := 8.0                  # seconds of clerk to one full bag
-const TILL := {"corner": 260, "gems": 420, "arcade": 180, "wash": 120}
-const SAFE := {"corner": 640, "gems": 0}
+const TILL := {"corner": 260, "gems": 420, "arcade": 180, "wash": 120, "bank": 900}
+const SAFE := {"corner": 640, "gems": 0, "bank": 0}
 
+var closed := false                # he came in the back way, and nobody is supposed to be here
 var place: Array = []              # id, kind, name, where the door is outside, which way it faces
 var marks := {}
 var stock: Array[Dictionary] = []  # what can be taken in here
@@ -152,7 +153,13 @@ func _open_up() -> void:
 	rooms = [[_rect(marks.behind), "Behind the counter", ["clerk", "boss", "guard"]], [_rect(marks.office), "Back room", ["clerk", "boss", "guard"]]]
 	if marks.has("vault"):
 		rooms.append([_rect(marks.vault), "The vault", ["boss"]])
-	rooms.append([all, place[2], []])
+	rooms.append([all, place[2], ["guard", "boss", "clerk"] if closed else []])
+	dark = INF if closed else 0.0
+	if closed:
+		game.player.cam.environment.tonemap_exposure *= 0.62
+		_things()
+		_ways_out()
+		return
 	var look := PI / 2.0 if marks.ask[0] > marks.clerk[0] else 0.0
 	clerk = hire(cast[0][0], cast[0][1], cast[0][2], [[spot(marks.clerk), look, 1.0]])
 	clerk.round = []
@@ -170,6 +177,10 @@ func _open_up() -> void:
 		q.position = q.round[0][0]
 		add_child(q)
 	_things()
+	_ways_out()
+
+
+func _ways_out() -> void:
 	use("LEAVE", place[2], spot([marks.door[0], 0.1], 0.9), 2.0, 0.2, game.doors.leave)
 	use("SLIP OUT", "the back", spot([marks.back[0] - 0.6, marks.back[1]], 0.9), 1.6, 0.3, game.doors.leave.bind(true))
 	use("EMPTY", "the till", spot(marks.till, marks.till[2]) if marks.has("till") else Vector3.INF, 1.35, 1.5, _till, func() -> bool: return fill <= 0.0 and not game.doors.gone(place[0], "till"), true)
@@ -200,6 +211,9 @@ func _rect(r: Array) -> Rect2:
 ## The fade is over and he can move.
 func arrive() -> void:
 	var look := game.player.thief.look()
+	if closed:
+		game.talk("after_hours", true)
+		return
 	if not game.heist.on:
 		game.talk({"corner": "shop_in"}.get(place[1], place[1]), true)
 	if game.doors.grudge.get(place[0], {}).has(look):
@@ -276,7 +290,7 @@ func ring(late := 0.0) -> void:
 	game.doors.remember(place[0], robber)
 	game.doors.mark_gone(place[0], "shut")
 	game.talk("shop_alarm")
-	if place[1] == "gems":
+	if place[1] in ["gems", "bank"]:
 		Sound.alarm(true)
 
 
@@ -289,12 +303,14 @@ func _physics_process(dt: float) -> void:
 	if not dial.is_empty():
 		_listen(dt)
 	if coming > 0.0:
-		RenderingServer.global_shader_parameter_set("alarm", 0.55 if place[1] == "gems" else 0.0)
+		RenderingServer.global_shader_parameter_set("alarm", 0.55 if place[1] in ["gems", "bank"] else 0.0)
 		coming -= dt
 		if coming <= 0.0:
 			_storm()
 	elif _stormed:
 		RenderingServer.global_shader_parameter_set("alarm", 0.35)
+	elif closed and not rung and game.heat > 0:                    # somebody saw him, and that somebody has a radio
+		ring()
 
 
 ## Keep it on him and the bag fills. Look away, or miss the moment he gets brave, and he finds the button.

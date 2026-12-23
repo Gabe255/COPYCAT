@@ -16,13 +16,18 @@ const VIOLET := Color(0.66, 0.40, 1.0)
 const CYAN := Color(0.22, 0.88, 1.0)
 const GOLD := Color(1.0, 0.76, 0.30)
 const RED := Color(1.0, 0.27, 0.30)
-const MAP := Rect2(22, 22, 208, 188)
+var MAP := Rect2(22, 22, 208, 188)       # up here for thumbs, down in the corner for everybody else
 const PER_M := 2.3
 const PAUSE := Vector2(262, 48)
 static var plan := {}      # the town from above
 
 var game: Game
 var _map := Control.new()
+var black := 0.0                  # the picture, faded out
+var caption := ""
+var logo := false
+var _logo_t := 0.0
+var _name: Array = []
 var _split := ColorRect.new()
 var _faces := {}
 var _guns := {}
@@ -45,6 +50,7 @@ var _held_for := 0.0
 var tip := Vector3.INF             # something a stranger told him about
 var _route := PackedVector3Array() # the way there on foot, for the map
 var _route_in := 0.0
+var _wide_map := 1.0
 var _flash := 0.0
 var _credits := -1.0
 var flight := -1.0                 # seconds into a plane ride
@@ -164,7 +170,7 @@ func _hold_down(what: Variant, on: bool) -> void:
 
 
 func _skipping(dt: float) -> void:
-	var may := game.scene and _credits < 0.0 and flight < 0.0 or game.film > 0.0 and not game.title
+	var may := game.scene and _credits < 0.0 and flight < 0.0
 	if not may:
 		_held_for = 0.0
 		skip_all = skip_all and game.scene
@@ -172,9 +178,6 @@ func _skipping(dt: float) -> void:
 	_held_for = _held_for + dt if _holding and not skip_all else 0.0
 	if _held_for > 0.8:
 		_held_for = 0.0
-		if game.film > 0.0:
-			game.film = 0.01
-			return
 		skip_all = true
 		hush()
 		_queue.clear()
@@ -294,7 +297,7 @@ func _process(dt: float) -> void:
 	_slow = maxf(_slow - dt, 0.0)
 	Engine.time_scale = 0.2 if game.player.gun.wheel else 0.35 if _slow > 0.0 else 1.0
 	_talk_for = maxf(_talk_for - dt, 0.0)
-	if _talk_for <= 0.0 and game.film <= 0.0 and _queue:
+	if _talk_for <= 0.0 and not game.title and _queue:
 		var next: Array = _queue.pop_front()
 		_start(next[0], next[1])
 	_secs += dt
@@ -302,6 +305,11 @@ func _process(dt: float) -> void:
 	Avatar.loud = int(shape[mini(int(_secs * 30.0), shape.length() - 1)]) / 9.0 if shape else -1.0
 	Sound.duck(_talk_for > 0.45 and _voices.get(now) != null, dt)
 	_card_t += dt
+	_logo_t += dt
+	if _name:
+		_name[3] += dt
+		if _name[3] > 3.6:
+			_name = []
 	if _title:
 		_title[2] += dt
 		if _title[2] > 3.4:
@@ -317,8 +325,8 @@ func _process(dt: float) -> void:
 	(_split.material as ShaderMaterial).set_shader_parameter("pull", pull)
 	var touch := game.player.touch
 	touch.labels.act = t.target.get("verb", "")
-	if game.doors.now and game.doors.now.ask:
-		touch.labels.act = game.doors.now.ask
+	if game.ask():
+		touch.labels.act = game.ask()
 	touch.labels.fire = "SMASH" if game.doors.now is Gems and game.doors.now.near_glass >= 0 else "PUNCH" if game.player.gun.now == "" and not game.player.gun.aiming else "FIRE"
 	touch.labels.jump = game.player.ahead if game.player.ahead else "JUMP"
 	touch.labels.sneak = "SLIDE" if game.player._run_on else "SNEAK"
@@ -329,6 +337,8 @@ func _process(dt: float) -> void:
 	_map.visible = touch.visible
 	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on, "aim": game.player.gun.aiming}
 	touch.driving = game.player.car != null
+	MAP.position.y = 22.0 if touch.active else size.y - MAP.size.y - 62.0
+	_map.position = MAP.position
 	touch.spots = {"swap": [_plate_at(), 40.0], "pause": [PAUSE, 26.0], "map": [MAP.get_center(), 80.0]}
 	touch.progress = t.hold
 	touch.faces.clear()
@@ -340,7 +350,7 @@ func _process(dt: float) -> void:
 
 
 func _face_at(i: int) -> Vector2:
-	return Vector2(54, 300 + 66 * i)
+	return Vector2(54, (300 if game.player.touch.active else 62) + 66 * i)
 
 
 func _plate_at() -> Vector2:
@@ -399,6 +409,9 @@ func _draw() -> void:
 		draw_rect(Rect2(0, size.y - 64, w, 65), Color.BLACK)
 		if _credits >= 0.0:
 			_draw_credits(w)
+		_draw_logo(w)
+		if _name:
+			_draw_name()
 		_draw_title(w)
 		_draw_talk(w)
 		if _credits < 0.0:
@@ -407,8 +420,7 @@ func _draw() -> void:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
 		return
 	if game.film > 0.0:
-		_draw_opening(w, 4.8 - game.film)
-		_draw_skip(w)
+		draw_rect(Rect2(Vector2.ZERO, size), Color.BLACK)
 		return
 	if _card and _card.first and _card_t < 1.7:                         # the picture goes wide, like film
 		var bar := 62.0 * smoothstep(0.0, 0.18, _card_t) * smoothstep(1.7, 1.4, _card_t)
@@ -458,7 +470,7 @@ func _draw() -> void:
 		if game.heat > 0:
 			_text(Vector2(w * 0.5 - 330, 136), goal, 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 660)
 		else:
-			_text(Vector2(MAP.position.x + MAP.size.x + 20 + (0 if game.player.touch.pad else 40), 56), goal, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 700.0)
+			_text(Vector2(MAP.position.x + MAP.size.x + 60 if game.player.touch.active else 190.0 if game.player.touch.pad else 300.0, 56), goal, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 700.0)
 	# heat: how many eyes are open
 	if game.heat > 0:
 		for i in 5:
@@ -483,6 +495,9 @@ func _draw() -> void:
 			_text(at + Vector2(-200, 50), n[3], 25, Color(1, 1, 1, a * smoothstep(0.12, 0.3, n[2])), HORIZONTAL_ALIGNMENT_CENTER, 400)
 	if game.doors.now:
 		_draw_inside(game.doors.now, w)
+	_draw_street(w)
+	if game.picks.pins:
+		_draw_picks(game.picks, Vector2(w * 0.5, size.y * 0.44))
 	if t.held:
 		_draw_struggle(t, w)
 	if game.player.gun.wheel:
@@ -566,6 +581,115 @@ func _draw_inside(r: Inside, w: float) -> void:
 		r.paint(self, w)
 	elif not r.dial.is_empty():
 		_draw_dial(r.dial, Vector2(c.x, size.y * 0.46))
+
+
+## A lock, cut open so he can see what his fingers feel.
+func _draw_picks(k: Picks, c: Vector2) -> void:
+	c += Vector2(randf_range(-7, 7), randf_range(-3, 3)) * k.bad
+	var wide := 96.0 * k.pins + 70.0
+	var r := Rect2(c - Vector2(wide * 0.5, 120), Vector2(wide, 240))
+	_plate(r.grow(16.0), INK)
+	draw_rect(r, Color(0.62, 0.47, 0.20).lerp(RED, k.bad * 0.6))
+	draw_rect(Rect2(r.position + Vector2(0, 176), Vector2(wide, 40)), Color(0.10, 0.08, 0.10))        # where the key goes
+	var tall := 140.0
+	for i in k.pins:
+		var x := r.position.x + 35.0 + 96.0 * (i + 0.5)
+		var top := r.position.y + 14.0
+		draw_rect(Rect2(x - 23, top, 46, tall + 24), Color(0.16, 0.13, 0.12))
+		var up := k.goal if i == k.done else 0.5
+		if i == k.done:
+			draw_rect(Rect2(x - 23, top + (1.0 - k.goal - Picks.NEAR) * tall, 46, Picks.NEAR * 2.0 * tall + 24.0), Color(CYAN, 0.55 + 0.25 * sin(_clock * 9.0)))
+			up = k.at
+		elif i > k.done:
+			up = 0.0
+		var y := top + (1.0 - up) * tall
+		for j in 6:                                                 # its spring
+			draw_line(Vector2(x - 14, top + (y - top) * j / 6.0), Vector2(x + 14, top + (y - top) * (j + 0.6) / 6.0), Color(0.75, 0.76, 0.82, 0.7), 2.5, true)
+		draw_rect(Rect2(x - 17, y, 34, 24), GOLD if i >= k.done else CYAN)
+		if i == k.done:                                             # the pick, under the one he is feeling
+			draw_polyline(PackedVector2Array([Vector2(r.position.x - 60, r.position.y + 204), Vector2(x - 26, r.position.y + 200), Vector2(x, y + 28)]), Color(0.86, 0.88, 0.94), 7.0, true)
+	_text(Vector2(c.x - 220, r.end.y + 52), "Tap when the pin is in the light" if game.player.touch.active else "%s when the pin is in the light" % Player.called("act", game.player.touch.pad), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 440)
+
+
+## The shot, and the three cups.
+func _draw_street(w: float) -> void:
+	var st := game.street
+	if st.on == "hoops":
+		_plate(Rect2(w * 0.5 - 130, 26, 260, 58))
+		for i in 2:
+			_text(Vector2(w * 0.5 - 118 + 122 * i, 65), "%s %d" % [["You", st.rival.face_name][i], st.score[i]], 28, [CYAN, GOLD][i], HORIZONTAL_ALIGNMENT_CENTER, 114)
+	if st.meter:
+		var r := Rect2(w * 0.5 + 130, size.y * 0.5 - 130, 40, 260)
+		_plate(r.grow(9.0), INK)
+		draw_rect(r, Color(0.16, 0.13, 0.20))
+		draw_rect(Rect2(r.position.x, r.end.y - (st.meter.goal + st.meter.near) * r.size.y, r.size.x, st.meter.near * 2.0 * r.size.y), Color(CYAN, 0.6 + 0.25 * sin(_clock * 9.0)))
+		var c := Vector2(r.get_center().x, r.end.y - st.meter.at * r.size.y)
+		draw_circle(c, 21.0, INK)
+		draw_circle(c, 18.0, Color(0.95, 0.46, 0.14))
+		draw_arc(c + Vector2(-20, 0), 16.0, -0.9, 0.9, 10, INK, 2.5, true)
+		draw_arc(c + Vector2(20, 0), 16.0, PI - 0.9, PI + 0.9, 10, INK, 2.5, true)
+		_text(Vector2(w * 0.5 - 220, size.y * 0.5 + 196), "Tap when the ball is in the light" if game.player.touch.active else "%s when the ball is in the light" % Player.called("act", game.player.touch.pad), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 440)
+	if st.cups:
+		var d: Dictionary = st.cups
+		var o := Vector2(w * 0.5, size.y * 0.46)
+		_plate(Rect2(o - Vector2(250, 120), Vector2(500, 230)), INK)
+		draw_rect(Rect2(o - Vector2(238, -30), Vector2(476, 68)), Color(0.10, 0.36, 0.24))
+		var order := [0, 1, 2]
+		order.sort_custom(func(a: int, b: int) -> bool: return d.y[a] < d.y[b])
+		if d.lift > 0.02:
+			draw_circle(o + Vector2((d.x[d.pea] - 1.0) * 150.0, 58), 13.0, Color(0.45, 0.95, 0.40))
+		for i: int in order:                                          # the ones at the back first
+			var c := o + Vector2((d.x[i] - 1.0) * 150.0, 34.0 + d.y[i] * 26.0 - d.lift * 64.0)
+			var k: float = 1.0 + d.y[i] * 0.10
+			var hot: bool = d.say == "pick" and d.look == i
+			if hot:
+				draw_circle(c, 74.0, Color(CYAN, 0.35 + 0.15 * sin(_clock * 12.0)))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-36, -54) * k, c + Vector2(36, -54) * k, c + Vector2(50, 38) * k, c + Vector2(-50, 38) * k]), Color(0.86, 0.20, 0.16) if not hot else Color(1.0, 0.34, 0.26))
+			draw_colored_polygon(PackedVector2Array([c + Vector2(-36, -54) * k, c + Vector2(-14, -54) * k, c + Vector2(-20, 38) * k, c + Vector2(-50, 38) * k]), Color(1, 1, 1, 0.16))
+			draw_rect(Rect2(c + Vector2(-53, 28) * k, Vector2(106, 12) * k), Color(0.98, 0.80, 0.34))
+		var key := "Tap" if game.player.touch.active else Player.called("act", game.player.touch.pad)
+		_text(o + Vector2(-240, 148), {"pick": "%s when the light is on the one with the pea" % key, "again": "$%d.  %s: double it.  Walk away: keep it." % [d.pot, key]}.get(d.say, "$%d on the table" % d.pot), 26, GOLD if d.say == "again" else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 480)
+
+
+## A little round sign: what is there, without having to read it.
+static func badge(on: CanvasItem, c: Vector2, r: float, what: String, open := true) -> void:
+	var tone: Color = {"corner": Color(0.93, 0.52, 0.18), "gems": Color(0.24, 0.72, 0.95), "bank": Color(0.90, 0.70, 0.22), "arcade": Color(0.93, 0.30, 0.62), "wash": Color(0.30, 0.62, 0.86), "hoop": Color(0.90, 0.42, 0.14), "cups": Color(0.80, 0.22, 0.20), "race": Color(0.30, 0.30, 0.36), "job": Color(0.36, 0.80, 0.45)}.get(what, VIOLET)
+	on.draw_circle(c, r + 1.8, INK)
+	on.draw_circle(c, r, tone if open else tone.darkened(0.55))
+	var k := r / 9.0
+	var ink := Color.WHITE if open else Color(1, 1, 1, 0.55)
+	var tri := func(a: Vector2, b: Vector2, d: Vector2) -> void: on.draw_colored_polygon(PackedVector2Array([c + a * k, c + b * k, c + d * k]), ink)
+	match what:
+		"corner":
+			on.draw_rect(Rect2(c + Vector2(-4, -1.5) * k, Vector2(8, 6.5) * k), ink)
+			on.draw_arc(c + Vector2(0, -1.5) * k, 2.6 * k, PI, TAU, 10, ink, 1.4 * k, true)
+		"gems":
+			tri.call(Vector2(-5, -1), Vector2(5, -1), Vector2(0, 5.5))
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(-5, -1.8) * k, c + Vector2(-2.8, -4.6) * k, c + Vector2(2.8, -4.6) * k, c + Vector2(5, -1.8) * k]), ink)
+		"bank":
+			tri.call(Vector2(-5.6, -1.6), Vector2(0, -5.6), Vector2(5.6, -1.6))
+			for x: float in [-3.8, 0.0, 3.8]:
+				on.draw_rect(Rect2(c + Vector2(x - 0.8, -0.8) * k, Vector2(1.6, 4.0) * k), ink)
+			on.draw_rect(Rect2(c + Vector2(-5.2, 3.6) * k, Vector2(10.4, 1.5) * k), ink)
+		"arcade":
+			on.draw_rect(Rect2(c + Vector2(-4.6, 2.2) * k, Vector2(9.2, 2.8) * k), ink)
+			on.draw_line(c + Vector2(0, 2.4) * k, c + Vector2(1.2, -2.4) * k, ink, 1.6 * k)
+			on.draw_circle(c + Vector2(1.3, -3.4) * k, 2.2 * k, ink)
+		"wash":
+			on.draw_arc(c, 4.8 * k, 0.0, TAU, 20, ink, 1.6 * k, true)
+			on.draw_arc(c, 2.6 * k, 0.0, PI, 10, ink, 2.0 * k, true)
+		"hoop":
+			on.draw_arc(c, 5.4 * k, 0.0, TAU, 20, ink, 1.3 * k, true)
+			on.draw_line(c - Vector2(0, 5.4) * k, c + Vector2(0, 5.4) * k, ink, 1.2 * k)
+			on.draw_line(c - Vector2(5.4, 0) * k, c + Vector2(5.4, 0) * k, ink, 1.2 * k)
+		"cups":
+			on.draw_colored_polygon(PackedVector2Array([c + Vector2(-2.6, -4.6) * k, c + Vector2(2.6, -4.6) * k, c + Vector2(4.4, 4.4) * k, c + Vector2(-4.4, 4.4) * k]), ink)
+		"race":
+			for i in 9:
+				if i % 2 == 0:
+					on.draw_rect(Rect2(c + Vector2(-4.5 + 3.0 * (i % 3), -4.5 + 3.0 * (i / 3)) * k, Vector2(3, 3) * k), ink)
+		"job":
+			on.draw_string(FONT, c + Vector2(-9, 6.4) * k, "$", HORIZONTAL_ALIGNMENT_CENTER, 18 * k, roundi(18 * k), ink)
 
 
 func _draw_dial(d: Dictionary, c: Vector2) -> void:
@@ -709,22 +833,51 @@ func _draw_place(w: float) -> void:
 	_painted(Vector2(w * 0.5, 44), room if fine else room + ": not with that face", 24, Color(0.10, 0.60, 0.56) if fine else RED, -0.02)
 
 
-## Black bars, the party, and on the cut the name of the film.
-func _draw_opening(w: float, t: float) -> void:
-	var bar := 84.0 * smoothstep(4.8, 4.3, t)
-	draw_rect(Rect2(0, 0, w, bar), Color.BLACK)
-	draw_rect(Rect2(0, size.y - bar, w, bar + 1.0), Color.BLACK)
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, smoothstep(0.5, 0.0, t)))
-	if t < 2.3:
-		_text(Vector2(0, size.y - 34), "Westbrook. Friday, 11:48 PM. Somebody else's roof.", 30, Color(1, 1, 1, smoothstep(0.4, 0.8, t)), HORIZONTAL_ALIGNMENT_CENTER, w)
+## What the first minute says without anybody saying it: where and when, then, at the right moment, the name of the thing.
+func _draw_logo(w: float) -> void:
+	if black > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, black))
+	if caption:
+		_text(Vector2(56, size.y - 96), caption, 34, Color(1, 1, 1, smoothstep(0.0, 0.5, _logo_t) * smoothstep(3.6, 3.0, _logo_t)), HORIZONTAL_ALIGNMENT_LEFT, w - 112.0)
+	if not logo:
 		return
-	var there := smoothstep(4.8, 4.4, t)
-	var big := 1.0 + 0.7 * (1.0 - _slap(t - 2.3, 0.28)) + (t - 2.3) * 0.014
-	draw_set_transform(Vector2(w * 0.5, size.y * 0.42), -0.045, Vector2(big, big))
-	draw_texture_rect(WIDE, Rect2(-400, -92, 860, 180), false, Color(0.50, 0.24, 0.92, there))
-	draw_string(MARKER, Vector2(-400, 42), "COPYCAT", HORIZONTAL_ALIGNMENT_CENTER, 790, 122, Color(1, 1, 1, there))
+	var a := smoothstep(5.2, 4.6, _logo_t)
+	var big := 1.0 + 1.4 * (1.0 - _slap(_logo_t, 0.22)) + _logo_t * 0.018
+	draw_set_transform(Vector2(w * 0.5, size.y * 0.44), -0.045, Vector2(big, big))
+	draw_texture_rect(WIDE, Rect2(-530, -124, 1120, 240), false, Color(0.50, 0.24, 0.92, a))
+	draw_string_outline(MARKER, Vector2(-520, 58), "COPYCAT", HORIZONTAL_ALIGNMENT_CENTER, 1040, 168, 14, Color(0.05, 0.02, 0.09, a))
+	draw_string(MARKER, Vector2(-520, 58), "COPYCAT", HORIZONTAL_ALIGNMENT_CENTER, 1040, 168, Color(1, 1, 1, a))
 	draw_set_transform(Vector2.ZERO)
-	_text(Vector2(0, size.y - 34), "Everybody has a face. Only one is yours.", 32, Color(1, 1, 1, there * smoothstep(2.7, 3.0, t)), HORIZONTAL_ALIGNMENT_CENTER, w)
+	_text(Vector2(0, size.y * 0.44 + 176), "Everybody has a face. Only one is yours.", 36, Color(1, 1, 1, a * smoothstep(1.3, 1.9, _logo_t)), HORIZONTAL_ALIGNMENT_CENTER, w)
+
+
+## Who this is, painted low on the left so their face stays clear.
+func introduce(who: String, what: String, tone: Color) -> void:
+	_name = [who, what, tone, 0.0]
+
+
+func _draw_name() -> void:
+	var t: float = _name[3]
+	var a := smoothstep(3.6, 3.2, t)
+	var slide := (1.0 - _slap(t, 0.25)) * -520.0
+	draw_set_transform(Vector2(70 + slide, size.y - 190.0), -0.035)
+	draw_texture_rect(WIDE, Rect2(-60, -66, 470, 112), false, Color(_name[2], a))
+	draw_string_outline(MARKER, Vector2(20, 22), _name[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 74, 10, Color(0.05, 0.02, 0.09, a))
+	draw_string(MARKER, Vector2(20, 22), _name[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 74, Color(1, 1, 1, a))
+	draw_set_transform(Vector2.ZERO)
+	_text(Vector2(92 + slide, size.y - 112.0), _name[1], 28, Color(1, 1, 1, a))
+
+
+func say_where(words: String) -> void:
+	caption = words
+	logo = false
+	_logo_t = 0.0
+
+
+func show_logo(on: bool) -> void:
+	caption = ""
+	logo = on
+	_logo_t = 0.0
 
 
 func _draw_card(w: float) -> void:
@@ -994,10 +1147,14 @@ func _draw_map() -> void:
 	_map.draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.20, 0.18, 0.26, 0.94))
 	var room := game.doors.now
 	var per_m := PER_M * (4.0 if room else 1.0)
+	if not room:                                    # the faster he goes, the further he needs to see
+		_wide_map = lerpf(_wide_map, 0.62 if p.car and absf(p.car.speed()) > 6.0 else 1.0, 0.06)
+		per_m *= _wide_map
+		me += Vector2(p.body.velocity.x, p.body.velocity.z).limit_length(20.0) * 0.8 if p.car else Vector2.ZERO
 	if room:                                        # a room is small enough to see all of it
 		me = me.lerp(Vector2(room.centre.x, room.centre.z), 0.6)
 	_map.draw_set_transform_matrix(Transform2D(p.yaw, Vector2(per_m, per_m), 0.0, mid) * Transform2D(0.0, -me))
-	var near := Rect2(me - Vector2(66, 66), Vector2(132, 132))
+	var near := Rect2(me - Vector2(105, 105), Vector2(210, 210))
 	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.42, 0.34, 0.30)], ["park", Color(0.18, 0.30, 0.24)], ["roads", Color(0.50, 0.48, 0.58)], ["blocks", Color(0.09, 0.08, 0.13)]]:
 		for r: Array in plan.get(part[0], []):
 			var box := Rect2(r[0], r[1], r[2], r[3])
@@ -1054,25 +1211,31 @@ func _draw_map() -> void:
 		var spot := (Vector2(p.global_position.x, p.global_position.z) - me).rotated(p.yaw) * per_m + mid
 		_map.draw_colored_polygon(PackedVector2Array([spot + nose, spot + nose.rotated(2.5) * 0.8, spot - nose * 0.25, spot + nose.rotated(-2.5) * 0.8]), Color.WHITE)
 		return
-	var home := (Vector2(City.at("drop").x, City.at("drop").z) - me).rotated(p.yaw) * PER_M + mid             # the garage stays on the edge when it is far
-	home = home.clamp(Vector2(13, 13), MAP.size - Vector2(13, 13))
+	var spot := func(v: Vector3) -> Vector2: return (Vector2(v.x, v.z) - me).rotated(p.yaw) * per_m + mid
+	var inside := Rect2(Vector2.ZERO, MAP.size).grow(-10)
+	for pl: Array in game.street.places():                 # shops, work, games
+		var c: Vector2 = spot.call(pl[0])
+		if inside.has_point(c):
+			badge(_map, c, 8.0, pl[1], pl[3])
+	var up_there := Vector2(0, -400).rotated(p.yaw) + mid      # north
+	up_there = mid + (up_there - mid) * minf((mid.x - 9.0) / maxf(absf(up_there.x - mid.x), 0.1), (mid.y - 10.0) / maxf(absf(up_there.y - mid.y), 0.1))
+	_map.draw_string_outline(FONT, up_there + Vector2(-8, 6), "N", HORIZONTAL_ALIGNMENT_CENTER, 16, 15, 5, INK)
+	_map.draw_string(FONT, up_there + Vector2(-8, 6), "N", HORIZONTAL_ALIGNMENT_CENTER, 16, 15, Color(1, 1, 1, 0.8))
+	var home: Vector2 = spot.call(City.at("drop")).clamp(Vector2(13, 13), MAP.size - Vector2(13, 13))             # the garage stays on the edge when it is far
 	_map.draw_circle(home, 9.0, Color(0.14, 0.72, 0.68))
 	_map.draw_string(FONT, home + Vector2(-9, 6), "D", HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Color.WHITE)
-	for i in game.gigs.givers.size():                      # somebody with work
-		if game.gigs.open(i):
-			var g := game.gigs.givers[i].global_position
-			var spot := (Vector2(g.x, g.z) - me).rotated(p.yaw) * PER_M + mid
-			if Rect2(Vector2.ZERO, MAP.size).grow(-8).has_point(spot):
-				_map.draw_circle(spot, 9.0, INK)
-				_map.draw_circle(spot, 7.5, Color(0.36, 0.80, 0.45))
-				_map.draw_string(FONT, spot + Vector2(-8, 6), "$", HORIZONTAL_ALIGNMENT_CENTER, 16, 16, Color.WHITE)
+	if game.garage._alive() and game.garage.car != p.car:
+		var c: Vector2 = spot.call(game.garage.car.global_position)
+		if inside.has_point(c):
+			_map.draw_rect(Rect2(c - Vector2(7, 4), Vector2(14, 8)), CYAN)
 	if tip != Vector3.INF:
-		var there := ((Vector2(tip.x, tip.z) - me).rotated(p.yaw) * PER_M + mid).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
+		var there: Vector2 = spot.call(tip).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
 		_map.draw_circle(there, 7.5, INK)
 		_map.draw_circle(there, 5.5, GOLD)
 	if mark != Vector3.INF:
-		var to := ((Vector2(mark.x, mark.z) - me).rotated(p.yaw) * PER_M + mid).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
+		var to: Vector2 = spot.call(mark).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
 		_map.draw_colored_polygon(PackedVector2Array([to + Vector2(0, -10), to + Vector2(8, 0), to + Vector2(0, 10), to + Vector2(-8, 0)]), Color.WHITE)
 		_map.draw_colored_polygon(PackedVector2Array([to + Vector2(0, -7), to + Vector2(5.5, 0), to + Vector2(0, 7), to + Vector2(-5.5, 0)]), tone_of_mark)
+	mid = spot.call(p.global_position)
 	var nose := Vector2(0, -9).rotated(p.yaw - p.body.rotation.y + PI)
 	_map.draw_colored_polygon(PackedVector2Array([mid + nose, mid + nose.rotated(2.5) * 0.8, mid - nose * 0.25, mid + nose.rotated(-2.5) * 0.8]), Color.WHITE)

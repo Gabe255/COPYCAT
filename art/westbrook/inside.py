@@ -1,4 +1,4 @@
-"""Rooms you can walk into: blender -b -P inside.py -- out_folder number [samples]. 0 corner shop, 1 jeweller, 2 flat, 3 where the brothers grew up, 4 a back yard, sixteen years ago, 5 the arcade, 6 the laundromat.
+"""Rooms you can walk into: blender -b -P inside.py -- out_folder number [samples]. 0 corner shop, 1 jeweller, 2 flat, 3 where the brothers grew up, 4 a back yard, sixteen years ago, 5 the arcade, 6 the laundromat, 7 the bank.
 Writes <name>.glb (the room and everything in it that moves), <name>_light.png, <name>_env.png and <name>.json (what is solid, lamps, places)."""
 import sys, os, math, json, random, struct
 import numpy as np
@@ -641,7 +641,97 @@ def wash():
     marks.update(deep=D, wide=W, door=[0, .75], clerk=[3.6, 7.2], ask=[3.0, 5.5], till=[2.75, 6.35, 1.05], back=[x0 + .75, 7.0], boss=[-2.9, 7.4], office=[2.1, 6.7, 3.0, 2.1], behind=[2.1, 6.6, 3.0, 2.2], browse=[[-3.6, 2.6], [-3.6, 4.6], [.5, 7.2], [.4, 3.2], [3.7, 2.7], [-1.9, 6.0]], washer=[x0 + 1.0, 3.5], dryers=[[-1.55 + i * 1.6, D - .95] for i in range(4)], snacks=[-4.4, 1.35], tv=[3.7, 3.6])
 
 
-ROOMS = [("corner", corner), ("gems", gems), ("flat", flat), ("home", home), ("yard", yard), ("arcade", arcade), ("wash", wash)]
+def column(x, y, h, c):
+    """Stone, with a gold collar at both ends."""
+    B = dict(metal=.8, rough=.2); hard(x, y, 0, .74, .74, h); box(x, y, 0, .80, .80, .22, c, .02, rough=.2); lathe([(.35, .22), (.35, .30), (.31, .34), (.295, h - .62), (.33, h - .56), (.33, h - .48)], 28, c, (x, y, 0), rough=.15); ring(x, y, .33, .315, .022, GOLD, n=28, **B); ring(x, y, h - .58, .315, .026, GOLD, n=28, **B)
+    lathe([(.33, h - .48), (.44, h - .30), (.44, h - .26)], 28, GOLD, (x, y, 0), **B); box(x, y, h - .26, .92, .92, .26, c, .02)
+
+
+def bank():
+    """Meridian Trust: marble in front, patience behind the glass, and the reason he came at the very back."""
+    W, D, H = ROOM[:] = 15., 14.6, 4.6; x0, x1 = -W / 2, W / 2; y0 = 10.6; c1, wood, stone, green = (.87, .83, .74), (.46, .25, .17), (.92, .89, .82), (.10, .30, .25); B = dict(metal=.8, rough=.2); navy = (.13, .16, .30)
+    tiles(x0, x1, 0, D, .95, stone, (.24, .36, .33), .05, .003); box(0, D / 2, H, W + .4, D + .4, .1, (.93, .90, .83), 0)
+    [box(0, y, H - .26, W, .30, .26, wood, .02) for y in (2.6, 5.4, 8.2)]; [box(x, 4.1, H - .20, .26, 8.2, .20, wood, .02) for x in (-4.9, 0, 4.9)]
+    wall(0, D + .1, 0, W + .4, .2, H, c1); wall(x1 + .1, D / 2, 0, .2, D, H, c1); wall(x0 - .1, D / 2, 0, .2, D, H, c1); front(0, wood, GOLD, [(1, .7, .4), (1, .45, .6), (.5, .8, 1)], 1.6)
+    for s in (-1, 1): box(s * (W / 2 - .02), 4.1, 0, .05, 8.2, 1.05, wood, 0); box(s * (W / 2 - .03), 4.1, 1.05, .08, 8.2, .06, GOLD, .008, **B); box(s * (W / 2 - .03), 4.1, 3.55, .08, 8.2, .08, GOLD, .008, **B)
+    for x, y in ((-4.9, 2.6), (4.9, 2.6), (-4.9, 5.4), (4.9, 5.4)): column(x, y, H - .02, stone)
+    # tall windows on the city side of the room, and the two who started all this between them
+    for y in (1.3, 4.0, 6.8):
+        box(x1 - .05, y, 1.45, .10, 1.25, 1.9, GOLD, .012, **B); box(x1 - .10, y, 1.52, .03, 1.10, 1.76, (.24, .22, .48), 0, emit=.6, rough=.05); [ball(x1 - .11, y + R.uniform(-.45, .45), R.uniform(1.7, 3.1), R.uniform(.04, .10), R.choice([(1, .7, .4), (1, .45, .6), (.5, .8, 1)]), .2, emit=.9) for _ in range(7)]; box(x1 - .12, y, 1.52, .03, .05, 1.76, GOLD, 0, **B); box(x1 - .12, y, 2.5, .03, 1.1, .05, GOLD, 0, **B)
+    for y, c, k in ((1.5, (.20, .28, .42), (.95, .95, .95)), (4.0, (.42, .18, .20), (.30, .20, .15))):
+        box(x0 + .05, y, 1.50, .10, 1.1, 1.45, GOLD, .015, **B); box(x0 + .11, y, 1.58, .02, .96, 1.29, (.20, .17, .14), 0); ball(x0 + .13, y, 2.32, .17, (.70, .50, .38), n=16); box(x0 + .12, y, 1.60, .05, .62, .52, c, .02); ball(x0 + .12, y, 2.45, .16, k, .6); box(x0 + .15, y, 1.75, .02, .12, .30, (.95, .93, .88), 0)
+    words("FOUNDER", x0 + .07, 1.5, 1.32, .11, GOLD, math.pi / 2, "Bebas", .3); words("ALSO FOUNDER", x0 + .07, 4.0, 1.32, .11, GOLD, math.pi / 2, "Bebas", .3)
+    # a carpet, a table to sign things on, and ropes to stand between
+    box(0, 3.9, .004, 1.9, 7.2, .012, (.13, .32, .27), .004); [box(s * .90, 3.9, .008, .06, 7.1, .012, GOLD, 0) for s in (-1, 1)]; cyl(0, 2.6, .004, 1.25, .014, (.62, .48, .22), n=48); cyl(0, 2.6, .008, 1.12, .016, green, n=48); words("M", 0, 2.6, .026, 1.3, GOLD, 0, "Bungee", .15, .004, True)
+    hard(0, 4.35, 0, 1.9, .75, 1.05); box(0, 4.35, .98, 1.95, .80, .06, (.16, .15, .18), .015, rough=.06); [box(s * .75, 4.35, 0, .16, .60, .98, wood, .02) for s in (-1, 1)]; box(0, 4.35, .1, 1.4, .08, .8, wood, .01)
+    for s in (-1, 1): cyl(s * .55, 4.35, 1.04, .09, .02, GOLD, n=20, **B); cyl(s * .55, 4.35, 1.06, .012, .22, GOLD, n=10, **B); box(s * .55, 4.35, 1.28, .30, .13, .08, (.12, .55, .36), .03, emit=.7); light(s * .55, 4.35, 1.25, (1, .88, .62), 5, .2, .3)
+    [box(-.2 + i * .13, 4.30, 1.04, .10, .16, .02 + .01 * i, (.96, .95, .90), .003) for i in range(4)]
+    for s in (-1, 1):
+        for i in range(4):
+            x, y = s * 1.55, 5.35 + i * .62; cyl(x, y, 0, .13, .025, GOLD, n=20, **B); cyl(x, y, .02, .022, .90, GOLD, n=12, **B); ball(x, y, .95, .042, GOLD, **B)
+            if i < 3: [box(x, y + .31 + (k - 3) * .078, .80 - .11 * (1 - ((k - 3) / 3.5) ** 2), .035, .085, .035, (.62, .10, .16), .014) for k in range(7)]
+        hard(s * 1.55, 6.28, 0, .12, 1.95, .9)
+    # machines for people in a hurry, one desk for people with a problem
+    for i, y in enumerate((5.55, 6.55)):
+        x = x0 + .36; hard(x, y, 0, .7, .8, 1.9); box(x, y, 0, .66, .78, 1.88, navy, .03); box(x + .335, y, 1.02, .02, .52, .40, (.35, .85, 1), 0, emit=1.6); box(x + .36, y, .86, .12, .56, .05, (.72, .74, .78), .01); [box(x + .37, y - .12 + (k % 3) * .10, .912, .06, .07, .012, (.92, .92, .92), .003) for k in range(3)]; box(x + .34, y, .66, .02, .40, .06, (.05, .05, .07), 0); words("24", x + .345, y, 1.66, .20, (1, .85, .35), math.pi / 2, "Bungee", 2.)
+    hard(5.9, 6.35, 0, .9, 1.7, .8); box(5.9, 6.35, .74, .95, 1.75, .06, wood, .015); [box(5.9, 6.35 + s * .75, 0, .85, .14, .74, wood, .015) for s in (-1, 1)]; box(5.75, 6.55, .80, .05, .46, .32, (.14, .15, .2), .01); box(5.72, 6.55, .84, .01, .40, .24, (.5, .85, 1), 0, emit=.8); words("LOANS", 5.44, 6.0, .92, .13, GOLD, -math.pi / 2, "Bungee", .5); box(5.46, 6.0, .80, .03, .5, .22, wood, .004)
+    for x, y, c in ((4.75, 6.6, green), (6.75, 6.35, (.40, .12, .16))): hard(x, y, 0, .5, .5, .5); cyl(x, y, 0, .20, .42, (.15, .14, .17), .05, n=16); box(x, y, .42, .50, .50, .09, c, .04); box(x + (.23 if x > 6 else -.23), y, .48, .08, .48, .52, c, .035)
+    for y in (3.35, 4.05, 4.75): box(x1 - .42, y, .40, .52, .60, .10, green, .04); box(x1 - .20, y, .48, .09, .58, .46, green, .035); [cyl(x1 - .42 + a * .2, y + b * .22, 0, .016, .40, GOLD, n=8, **B) for a in (-1, 1) for b in (-1, 1)]
+    hard(x1 - .42, 4.05, 0, .56, 2.05, .5); [plant(x, y, 0, 1.7, (.14, .32, .28)) for x, y in ((-6.9, .55), (6.9, .55), (-6.9, 7.6))]; [hard(x, y, 0, .5, .5, .8) for x, y in ((-6.9, .55), (6.9, .55), (-6.9, 7.6))]
+    # the counter: marble, brass and glass, five windows, two of them ever open
+    a0, a1, yc = -3.8, 6.2, 8.2; m = (a0 + a1) / 2; w = a1 - a0; hard(m, yc, 0, w, .8, 1.10); box(m, yc, 0, w, .66, 1.04, wood, .02); box(m, yc, 1.04, w + .1, .86, .06, stone, .015, rough=.05); box(m, yc - .34, .98, w, .02, .05, GOLD, .004, **B); box(m, yc - .34, .04, w, .02, .07, GOLD, .004, **B)
+    [box(a0 + (i + .5) * w / 10, yc - .335, .18, w / 10 - .14, .03, .72, tuple(v * 1.35 for v in wood), .012) for i in range(10)]
+    for i in range(6): box(a0 + i * w / 5, yc - .05, 1.10, .07, .10, 1.25, GOLD, .01, **B)
+    box(m, yc - .05, 2.35, w + .1, .20, .34, wood, .02); box(m, yc - .16, 2.33, w, .02, .04, GOLD, .004, **B)
+    for i in range(5):
+        x = a0 + (i + .5) * w / 5; box(x, yc - .05, 1.34, w / 5 - .1, .012, 1.0, (.80, .95, .95), 0, clear=.97, rough=.02); cyl(x, yc - .165, 2.41, .115, .02, (.98, .95, .86), tilt=(math.pi / 2, 0, 0), n=24, emit=.8 if i in (1, 3) else .15); words(str(i + 1), x, yc - .185, 2.42, .15, (.15, .12, .1), 0, "Bungee", 0, .004)
+        if i in (1, 3): light(x, yc + .5, 2.9, (1, .88, .66), 16, .6)
+        else: box(x, yc - .04, 1.36, .52, .02, .16, (.12, .12, .15), .004); words("CLOSED", x, yc - .055, 1.44, .10, (1, .5, .4), 0, "Bebas", .8, .003)
+        if i in (0, 2, 4): box(x + .2, yc + .16, 1.10, .42, .05, .32, (.14, .15, .2), .01, tilt=(.15, 0, 0)); box(x + .2, yc + .20, 1.13, .36, .01, .24, (.5, .85, 1), 0, emit=.7, tilt=(.15, 0, 0))
+    register(a0 + 1.5 * w / 5 + .55, yc + .1, 1.10); words("MERIDIAN TRUST", m, y0 - .10, 3.72, .50, GOLD, 0, "Bungee", 1.1, .03); words("YOUR MONEY IS SAFE. PROBABLY.", m, y0 - .09, 3.28, .17, (.80, .74, .60), 0, "Bebas", .5)
+    # behind it: the manager on the left, and the door everybody looks at
+    ox = -3.9; oy = 9.4; wall(0, y0, 2.62, W, .30, H - 2.62, c1); [wall((a + b) / 2, y0, 0, b - a, .30, 2.62, c1) for a, b in ((ox, 1.1), (3.3, x1))]
+    [wall((a + b) / 2, 8.2, 0, b - a, .14, H, c1) for a, b in ((x0, -6.1), (-5.1, ox))]; wall(-5.6, 8.2, 2.35, 1.0, .14, H - 2.35, c1); doorway(-5.6, 8.2, 1.0, 2.3, wood); words("MANAGER", -5.6, 8.07, 2.55, .16, GOLD, 0, "Bebas", .5)
+    [wall(ox, (a + b) / 2, 0, .14, b - a, H, c1) for a, b in ((8.2, oy - .5), (oy + .5, D))]; wall(ox, oy, 2.35, .14, 1.0, H - 2.35, c1); doorway(ox, oy, 1.0, 2.3, wood, "y"); box(ox, y0 - .0, 0, .02, .01, .01, wood, 0)
+    vx = 2.2; S = dict(metal=.7, rough=.22); G = (.55, .58, .64); hard(vx, y0, 0, 2.2, .3, 2.62)
+    for k in range(20):                                                       # the wall is square, the way in is round
+        a = (k + .5) / 20 * math.tau; X, Z = math.sin(a) * 1.34, 1.31 + math.cos(a) * 1.34; box(vx + X, y0 - .02, Z - .16, .50, .36, .32, (.44, .47, .52), .02, tilt=(0, a, 0), **S) if Z > .1 else None
+    ring(vx, y0 - .20, 1.31, 1.20, .05, GOLD, (math.pi / 2, 0, 0), n=48, **B)
+    with part("safe_door", (vx - 1.2, y0 - .16, 0)):
+        t = (math.pi / 2, 0, 0); cyl(vx, y0 - .16, 1.31 - .16, 1.16, .32, G, 1.10, t, 56, **S); cyl(vx, y0 - .35, 1.31 - .05, .86, .10, (.63, .66, .72), tilt=t, n=48, **S); ring(vx, y0 - .41, 1.31, .84, .022, GOLD, t, n=48, **B); cyl(vx, y0 - .46, 1.31 - .06, .16, .14, (.30, .32, .38), tilt=t, n=24, **S); ring(vx, y0 - .55, 1.31, .40, .030, GOLD, t, n=36, **B)
+        [cyl(vx + math.sin(a) * .20, y0 - .55, 1.31 + math.cos(a) * .20 - .20, .018, .40, GOLD, tilt=(0, a, 0), n=10, **B) for a in (0, math.tau / 5, 2 * math.tau / 5, 3 * math.tau / 5, 4 * math.tau / 5)]; [cyl(vx + math.sin(k * math.tau / 16) * .98, y0 - .345, 1.31 + math.cos(k * math.tau / 16) * .98 - .03, .045, .06, STEEL, tilt=t, n=14, metal=.8, rough=.15) for k in range(16)]
+        box(vx - 1.22, y0 - .28, .80, .16, .20, .26, G, .02, **S); box(vx - 1.22, y0 - .28, 1.60, .16, .20, .26, G, .02, **S)
+    # in there: shelves of it, a wall of little doors, and gold on the floor like it was nothing
+    vm = (ox + x1) / 2; box(vm, (y0 + D) / 2 + .1, .003, x1 - ox - .2, D - y0 - .3, .01, (.36, .38, .44), 0, rough=.15); [box(q, D - .03, 0, .10, .05, H, (.46, .49, .55), .01, **S) for q in (-3.6, -1.0, 1.7, 4.4, 7.2)]
+    for x in (-1.4, 1.5):
+        hard(x, D - .32, 0, 2.6, .55, 1.95); [box(x, D - .32, z, 2.6, .52, .04, STEEL, .006, metal=.6, rough=.3) for z in (.12, .72, 1.32, 1.92)]; [box(x + s * 1.28, D - .32, 0, .05, .52, 1.95, STEEL, .006, metal=.6, rough=.3) for s in (-1, 1)]
+        [cash(x - .85 + i * .57, D - .34, z + .04) for i in range(4) for z in (.12, 1.32) if R.random() > .2]
+    take("Vault Cash", 950, 1.7, -1.9, D - .38, .76, cash); take("More Vault Cash", 950, 1.7, -.9, D - .38, .76, cash); take("So Much Cash", 950, 1.7, 1.0, D - .38, .76, cash); take("Bearer Bonds", 1200, 1.4, 2.0, D - .38, .76, lambda x, y, z: [box(x + R.uniform(-.01, .01), y, z + i * .022, .36, .26, .02, (.93, .88, .74) if i % 2 else (.55, .72, .60), .003) for i in range(8)])
+    hard(3.7, 12.7, 0, 1.0, .8, .55); box(3.7, 12.7, 0, 1.0, .8, .10, (.55, .40, .26), .01); [box(3.38 + (i % 4) * .215, 12.50 + (i // 4 % 3) * .20, .10 + (i // 12) * .085, .19, .17, .075, GOLD, .014, metal=.95, rough=.16) for i in range(48)]; take("Gold Bars", 1500, 2.2, 3.7, 12.7, .445, bars)
+    k = 0; hard(x1 - .22, 12.6, 0, .44, 3.0, 2.3); box(x1 - .20, 12.6, 0, .40, 3.0, 2.3, (.42, .40, .36), .01, **S); marks["boxes"] = []
+    for r in range(7):
+        for q in range(9):
+            y, z = 11.32 + q * .32, .10 + r * .31; mine = (r, q) in ((4, 2), (3, 5), (4, 7))
+            if mine:
+                n = len(marks["boxes"]); marks["boxes"].append([x1 - .42, y, z + .14]); box(x1 - .405, y, z, .01, .28, .27, (.04, .04, .05), 0)
+                with part(f"box{n}", (x1 - .42, y - .14, z)): box(x1 - .42, y, z, .03, .285, .275, GOLD, .008, **B); cyl(x1 - .44, y + .07, z + .13, .022, .02, (.2, .2, .22), tilt=(0, math.pi / 2, 0), n=12)
+            else: box(x1 - .41, y, z, .02, .285, .275, (.60, .56, .48) if (r + q) % 2 else (.56, .52, .45), .008, **S); cyl(x1 - .425, y + .07, z + .13, .016, .012, (.2, .2, .22), tilt=(0, math.pi / 2, 0), n=8)
+    y = marks["boxes"][0]; take("Old Coins", 700, .8, y[0] - .06, y[1], y[2] - .10, lambda x, y, z: [cyl(x + (i % 2) * .03, y - .08 + (i // 2 % 5) * .04, z + (i // 10) * .012, .022, .010, GOLD, n=12, **B) for i in range(28)]); y = marks["boxes"][1]; take("Half a Sandwich", 5, .5, y[0] - .05, y[1], y[2] - .10, lambda x, y, z: (box(x, y, z, .10, .18, .03, (.86, .66, .38), .01), box(x, y, z + .03, .11, .19, .02, (.45, .72, .30), .006), box(x, y, z + .05, .10, .18, .03, (.86, .66, .38), .01)))
+    y = marks["boxes"][2]; take("Somebody's Diamonds", 1100, .8, y[0] - .06, y[1], y[2] - .10, lambda x, y, z: (box(x, y, z, .10, .22, .02, (.14, .10, .24), .004), [gem(x + (i % 2 - .5) * .05, y - .08 + (i // 2) * .04, z + .02, .018, (.85, .95, 1)) for i in range(10)]))
+    # the manager's room: a big desk for a small man
+    dx, dy = -5.7, 12.0; hard(dx, dy, 0, 1.9, .85, .78); box(dx, dy, .72, 1.95, .90, .07, wood, .02, rough=.2); [box(dx + s * .72, dy, 0, .42, .78, .72, wood, .02) for s in (-1, 1)]; box(dx + .3, dy + .1, .79, .46, .05, .32, (.14, .15, .2), .01); box(dx + .3, dy + .135, .82, .40, .01, .25, (.5, .85, 1), 0, emit=.7); cyl(dx - .6, dy, .79, .08, .02, GOLD, n=18, **B); box(dx - .6, dy, .98, .28, .12, .07, (.12, .55, .36), .03, emit=.7); cyl(dx - .6, dy, .80, .012, .2, GOLD, n=8, **B)
+    box(dx, dy + .85, .42, .62, .56, .12, (.22, .12, .10), .05); box(dx, dy + 1.12, .52, .62, .12, .82, (.22, .12, .10), .05); cyl(dx, dy + .85, 0, .26, .42, (.15, .14, .17), .05, n=16); box(-5.7, 10.6, .004, 2.4, 3.2, .012, (.46, .14, .18), .004); box(dx, D - .04, 1.5, 1.5, .06, 1.0, GOLD, .015, **B); box(dx, D - .075, 1.57, 1.36, .02, .86, (.30, .50, .62), 0); [box(dx - .5 + i * .25, D - .09, 1.6, .16, .01, .2 + .09 * ((i * 3) % 5), (.92, .72, .36), 0) for i in range(5)]
+    hard(x0 + .24, 10.4, 0, .46, 2.2, 2.2); box(x0 + .24, 10.4, 0, .44, 2.2, 2.2, wood, .015); [box(x0 + .47, 9.45 + i * .19, .15 + .42 * k, .04, .15, .32, BRIGHT[(i * 3 + k) % 8], .006) for i in range(11) for k in range(4) if R.random() > .15]; plant(-4.3, 14.1, 0, 1.4); hard(-4.3, 14.1, 0, .4, .4, .6)
+    take("Manager's Watch", 260, .7, dx - .15, dy - .15, .79, lambda x, y, z: watches(x, y, z, (.15, .25, .5))); door(x0 + .02, 13.85, .95, 2.15, (.30, .36, .34), "y", sign="EXIT")
+    # light: one very expensive lamp, brass bowls down both sides, cold in the vault
+    cz = H - 1.15; [ring(0, 4.0, cz + i * .22, .85 - i * .26, .022, GOLD, n=44, **B) for i in range(3)]; cyl(0, 4.0, cz, .014, 1.1, GOLD, **B); [ball(math.sin(k * math.tau / 14) * .85, 4.0 + math.cos(k * math.tau / 14) * .85, cz + .07, .042, (1, .88, .66), emit=5.) for k in range(14)]; [gem(math.sin(k * math.tau / 28) * .85, 4.0 + math.cos(k * math.tau / 28) * .85, cz - .13, .026, (.9, .95, 1)) for k in range(28)]; light(0, 4.0, cz - .1, (1, .87, .66), 300, 1.4)
+    for x in (-6.2, -2.5, 2.5, 6.2):
+        for y in (1.4, 6.9): lathe([(0, 0), (.20, .03), (.26, .12), (.24, .12), (0, .04)], 24, (1, .90, .70), (x, y, H - .62), emit=2.2); cyl(x, y, H - .52, .012, .5, GOLD, n=8, **B); light(x, y, H - .72, (1, .87, .66), 84, .5)
+    [lamp_panel(x, 12.6, H, 1.6, .4, (.82, .92, 1), 95) for x in (-1.6, 2.2, 5.8)]; lamp_panel(1.2, 9.5, H, 5.0, .3, (1, .92, .78), 120); ball(-5.7, 11.3, H - .08, .18, (1, .92, .75), .4, emit=2.5); light(-5.7, 11.3, H - .3, (1, .86, .66), 110, .7); box(3.0, D - .1, H - .35, .2, .2, .12, (.12, .12, .15), .02)
+    marks.update(deep=D, wide=W, door=[0, .75], clerk=[-.85, 9.0], ask=[-.85, 7.0], clerk2=[3.25, 9.0], till=[-.25, 8.3, 1.15], back=[x0 + .75, 13.85], safe=[vx, y0 - .9], bolt=[vx, 1.31, -y0], swing=2.5, boss=[-5.7, 11.0], guard=[-2.4, 1.2], guards=[[3.2, 1.6], [2.9, 5.0], [-3.2, 5.2]], office=[x0, 8.2, 3.6, D - 8.2], vault=[ox, y0, x1 - ox, D - y0], behind=[ox, 8.2, x1 - ox, y0 - 8.2], browse=[[-2.6, 3.4], [2.6, 3.6], [-3.0, 6.6], [3.2, 7.0], [0, 7.2], [-6.2, 6.1]])
+
+
+ROOMS = [("corner", corner), ("gems", gems), ("flat", flat), ("home", home), ("yard", yard), ("arcade", arcade), ("wash", wash), ("bank", bank)]
 
 
 # ------------------------------------------------------------------ light, colour and writing it all down
@@ -663,7 +753,7 @@ def pack_charts():
 
 def soft(a):
     """Eyes get used to the dark: the shadows come up, the bright places stay."""
-    return a * np.maximum(a.mean(-1, keepdims=True), 1e-4) ** ((.88, .74, .64, .80, .92, .70, .90)[WHICH] - 1)
+    return a * np.maximum(a.mean(-1, keepdims=True), 1e-4) ** ((.88, .74, .64, .80, .92, .70, .90, .80)[WHICH] - 1)
 
 
 def main():
@@ -703,7 +793,7 @@ def main():
     for q in np.array([(1, 0, 0), (-1, 0, 0), (0, 0, 1), (0, 0, -1), (0, -1, 0), (0, 1, 0)], float): u = np.cross(q, (0, 0, 1) if abs(q[2]) < .5 else (1, 0, 0)); e = np.cross(q, u); tri.append([q * .03 + .02 * (u * math.cos(t) + e * math.sin(t)) for t in (0, 2.0944, 4.18879)])
     co = (c0[:, None, None] + np.array(tri)[None]).reshape(-1, 3); k = len(co); pm = bpy.data.meshes.new("probes"); pm.from_pydata(co.tolist(), [], np.arange(k).reshape(-1, 3).tolist()); pm.materials.append(bpy.data.materials.new("white")); lit = pm.color_attributes.new("light", "FLOAT_COLOR", "CORNER"); pm.color_attributes.active_color = lit; po = bpy.data.objects.new("probes", pm); sc.collection.objects.link(po); po.visible_shadow = po.visible_diffuse = False
     bake(po, "VERTEX_COLORS"); v = np.empty(k * 4, "f4"); pm.color_attributes["light"].data.foreach_get("color", v); bpy.data.objects.remove(po); v = v.reshape(ny, nx, 6, 3, 4)[..., :3].mean(3); dark = v.max((2, 3)) < .02
-    v[dark] = v[~dark].mean(0); v = np.sqrt(np.clip(soft(v) * (1, 1.25, 1.8, 1.3, 1., 1.6, 1.)[WHICH] / 6, 0, 1)).transpose(0, 2, 1, 3).reshape(ny, nx * 6, 3); v = np.concatenate([v[::-1], v[::-1]])          # Blender keeps the bottom row first; both floors are the same
+    v[dark] = v[~dark].mean(0); v = np.sqrt(np.clip(soft(v) * (1, 1.25, 1.8, 1.3, 1., 1.6, 1., 1.25)[WHICH] / 6, 0, 1)).transpose(0, 2, 1, 3).reshape(ny, nx * 6, 3); v = np.concatenate([v[::-1], v[::-1]])          # Blender keeps the bottom row first; both floors are the same
     q = bpy.data.images.new("p", nx * 6, ny * 2, alpha=True); q.colorspace_settings.name = "Non-Color"; q.alpha_mode = "CHANNEL_PACKED"; q.pixels.foreach_set(np.dstack([v, np.full(v.shape[:2], .8333)]).astype("f4").ravel()); q.filepath_raw = f"{OUT}/{name}_probes.png"; q.file_format = "PNG"; q.save(); print("PEOPLE", nx, ny, "mean", round(float((v ** 2 * 6).mean()), 2), flush=True)
     # what the room looks like from its middle, for whatever is shiny
     cd = bpy.data.cameras.new("c"); cd.type = "PANO"; cd.panorama_type = "EQUIRECTANGULAR"; c = bpy.data.objects.new("c", cd); sc.collection.objects.link(c); c.location = (marks.get("middle", [0])[0], marks["deep"] * .45, 1.6); c.rotation_euler = (math.pi / 2, 0, 0); sc.camera = c; sc.render.resolution_x, sc.render.resolution_y = 512, 256; sc.render.resolution_percentage = 100; sc.view_settings.view_transform = "Standard"; cy.samples = 48; sc.render.filepath = f"{OUT}/{name}_env.png"; bpy.ops.render.render(write_still=True); cy.samples = SAMPLES

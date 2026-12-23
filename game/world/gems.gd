@@ -2,7 +2,7 @@ class_name Gems extends Inside
 ## The jeweler: five cases, one vault, one guard who takes his job personally.
 ## A case opens slowly with patience, at once with the right face, and instantly with a fist and an alarm.
 
-var shut := [true, true, true, true, true]
+var shut: Array[bool] = []
 var near_glass := -1
 var _bolt: CollisionShape3D            # the vault door, for as long as it is one
 
@@ -10,15 +10,17 @@ var _bolt: CollisionShape3D            # the vault door, for as long as it is on
 func _open_up() -> void:
 	super()
 	roles["people/officer_1"] = "guard"
+	shut.resize(marks.get("glass", []).size())
+	shut.fill(true)
 	var stops: Array = marks.browse
 	var g := hire("people/officer", 1, "Security", [[spot(marks.guard), PI, 9.0], [spot(stops[0]), 0.5, 5.0], [spot(marks.guard), PI, 10.0], [spot(stops[1]), -0.6, 5.0]])
 	g.guard = true
-	if game.heist.done > 0:                                  # they have learned something
+	if game.heist.done > 0 and place[1] == "gems":                                  # they have learned something
 		roles["people/officer_2"] = "guard"
 		hire("people/officer", 2, "New guy", [[spot(stops[2]), 1.4, 7.0], [spot([-1.6, 5.4]), 0.0, 9.0], [spot(stops[3]), -1.4, 6.0]]).guard = true
 	if game.heist.on and game.heist.way == "switch":
 		use("SWAP", "in the fake", spot(marks.glass[4], marks.glass[4][2] - 0.1), 1.75, 2.2, _swap, func() -> bool: return shut[4], true)
-	for i in 5:
+	for i in shut.size():
 		var name: String = marks.take[i][0]
 		var l: Array = stock.filter(func(s: Dictionary) -> bool: return s.name == name)
 		if l.is_empty():
@@ -30,8 +32,8 @@ func _open_up() -> void:
 		use("UNLOCK", "the case", at, 1.75, 0.7, _open.bind(i), func() -> bool: return shut[i] and _trusted())
 		use("EASE OPEN", "the case", at, 1.75, 3.4, _open.bind(i), func() -> bool: return shut[i] and not _trusted(), true)
 	# the vault door is a wall until it is not
-	_bolt = _walls.filter(func(w: CollisionShape3D) -> bool: return w.position.distance_to(Vector3(2.3, 1.15, -7.7)) < 0.05)[0]
-	use("OPEN", "the vault", spot([marks.safe[0], 7.6], 1.0), 1.5, 0.6, _safe, func() -> bool: return dial.is_empty() and not _safe_open, true)
+	_bolt = _walls.filter(func(w: CollisionShape3D) -> bool: return Vector2(w.position.x, w.position.z).distance_to(Vector2(marks.get("bolt", [2.3, 0.0, -7.7])[0], marks.get("bolt", [2.3, 0.0, -7.7])[2])) < 0.05 and w.position.y < 1.6)[0]
+	use("OPEN", "the vault", spot([marks.safe[0], marks.safe[1] + 0.65], 1.0), 1.5, 0.6, _safe, func() -> bool: return dial.is_empty() and not _safe_open, true)
 	if game.doors.gone(place[0], "safe"):
 		_swing()
 
@@ -95,7 +97,7 @@ func reachable() -> int:
 	var p := game.player
 	if p.sneaking or p.body.down or game.out_of_play() or p.gun.aiming or p.gun.now != "":
 		return -1
-	for i in 5:
+	for i in shut.size():
 		var to := spot(marks.glass[i]) - p.global_position
 		to.y = 0.0
 		if shut[i] and to.length() < 1.7 and p.body.global_basis.z.dot(to.normalized()) > (0.8 if p.thief.in_reach() else 0.35):
@@ -117,7 +119,7 @@ func _safe() -> void:
 		_safe_opens()
 	else:
 		game.talk("shop_safe", true)
-		dial = {"n": 0, "of": 5, "a": 0.0, "v": 2.4, "goal": randf_range(1.6, 4.6), "bad": 0.0, "wait": 0.35}
+		dial = {"n": 0, "of": 5 if place[1] == "gems" else 6, "a": 0.0, "v": 2.4, "goal": randf_range(1.6, 4.6), "bad": 0.0, "wait": 0.35}
 
 
 func _safe_opens() -> void:
@@ -131,4 +133,4 @@ func _safe_opens() -> void:
 func _swing() -> void:
 	_safe_open = true
 	_bolt.disabled = true
-	_slide(piece("safe_door"), "rotation:y", 1.9, 1.1)
+	_slide(piece("safe_door"), "rotation:y", marks.get("swing", 1.9), 1.1 if place[1] == "gems" else 2.4)

@@ -21,6 +21,7 @@ static var _chop: AudioStreamPlayer
 static var chop := 999.0          # how far off the helicopter is
 static var rain := 0.0            # how hard it is coming down
 static var quiet := 0.0           # 1 while he is somewhere he should not be: the tiptoe music
+static var still := false         # no music at all: something is about to be said
 static var beat := 0.0            # beats since the night began; everything that dances reads this
 static var _roof := 1.0
 static var _low := 0.0             # 1 while there are words to be heard
@@ -60,6 +61,7 @@ static func ready(on: Node) -> void:
 	_alarm = _loop("alarm", -60.0)
 	_alarm.stop()
 	beat = 0.0
+	still = false
 
 
 static func _loop(named: String, db: float) -> AudioStreamPlayer:
@@ -103,8 +105,11 @@ static func mix(on: bool, roof: float, car: Car, siren: float, train: float, dt:
 	_roof = lerpf(_roof, roof, 0.05)
 	_party.volume_db = lerpf(-46.0, -7.0, sqrt(_roof)) - (7.0 if on else 0.0)
 	_crowd.volume_db = lerpf(-60.0, -15.0, sqrt(_roof))
+	if still:
+		_party.volume_db = -60.0
+		_crowd.volume_db = -60.0
 	var wheel := car != null and not on
-	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-60.0 if wheel or quiet > 0.5 else -26.0 if on else -13.0, -50.0, _roof), 0.04)
+	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-60.0 if still or wheel or quiet > 0.5 else -26.0 if on else -13.0, -50.0, _roof), 0.04)
 	_drive.volume_db = lerpf(_drive.volume_db, -14.0 if wheel else -60.0, 0.06)
 	_heist.volume_db = lerpf(_heist.volume_db, -11.0 if quiet > 0.5 and not on and not car else -60.0, 0.05)
 	_siren.volume_db = lerpf(_siren.volume_db, -21.0 - siren * 0.20 if siren < 110.0 else -60.0, 0.1)

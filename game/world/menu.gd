@@ -10,6 +10,10 @@ const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hur
 
 var game: Game
 var page := ""
+var _holding := 0.0                # how long he has leaned on something he cannot take back
+var _down := false
+var _said := ""
+var _cursor := Vector2.INF         # on the big map, for a stick
 var rows: Array[Dictionary] = []   # {text, side, act, step, off, note}
 var at := 0
 var _came := ""                    # the page behind this one
@@ -62,6 +66,11 @@ func _row(text: String, act := Callable(), side := "", step := Callable(), note 
 	rows.append({"text": text, "side": side, "act": act, "step": step, "off": off, "note": note})
 
 
+## The last one has to be held down: nobody does that by accident.
+func _careful() -> void:
+	rows[-1].hold = true
+
+
 func _list() -> void:
 	rows.clear()
 	match page:
@@ -74,13 +83,15 @@ func _list() -> void:
 			_row("Settings", func() -> void: open("settings", "title"))
 		"sure":
 			_row("No, go back", _back)
-			_row("Yes, a new night", func() -> void: _play(true), "", Callable(), "The old one is gone for good.")
+			_row("Yes, a new night", func() -> void: _play(true), "", Callable(), "Hold it. The old one is gone for good.")
+			_careful()
 		"pause":
 			_row("Resume", close)
 			_row("Phone", func() -> void: open("phone", "pause"), "%d new" % game.life.inbox.filter(_new).size() if game.life.inbox.any(_new) else "")
 			_row("Map", func() -> void: open("map", "pause"))
 			_row("Settings", func() -> void: open("settings", "pause"))
 			_row("Save and quit", _quit)
+			_careful()
 		"settings":
 			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["smooth", "Keep it smooth"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
 				var v: Variant = Save.prefs[s[0]]
@@ -93,16 +104,18 @@ func _list() -> void:
 				for a: String in group:
 					_row(group[a], func() -> void: _asking = a; _list(), "press one..." if _asking == a else Player.called(a, pad), Callable(), "Choose a row, then press the button you want for it.")
 			_row("Put them all back", _as_new)
+			_careful()
 			_row("Back", _back)
 		"phone":
-			_row("Dance", func() -> void: close(); game.player.dance(), "Right here", Callable(), "People tip if you are any good. You are any good.")
 			for m in game.life.inbox.filter(_new):
 				_row(game.friends.who[m.sender].face_name + " texted", func() -> void: game.friends.accept(m); close(), "Say yes", Callable(), m.text)
 			for id: String in game.friends.who:
 				var here: bool = game.friends.who[id].visible
 				_row(game.friends.who[id].face_name, func() -> void: game.friends.find(id); close(), game.friends.whereabouts(id), Callable(), "Put them on your map." if here else "Phone's off.", not here)
+			_row("Dance", func() -> void: close(); game.player.dance(), "Right here", Callable(), "People tip if you are any good. You are any good.")
 			if game.gigs.on:
-				_row("This job", func() -> void: game.gigs.drop(); close(), "Drop it", Callable(), "They'll find somebody else. They always do.")
+				_row("This job", func() -> void: game.gigs.drop(); close(), "Drop it", Callable(), "Hold it. They'll find somebody else. They always do.")
+				_careful()
 			else:
 				for i in game.gigs.givers.size():
 					if game.gigs.open(i):
@@ -266,8 +279,11 @@ func _hear(e: InputEvent) -> void:
 	_list()
 
 
-func _pick() -> void:
-	if at < rows.size() and not rows[at].off and rows[at].act.is_valid():
+func _pick(sure := false) -> void:
+	if at < rows.size() and rows[at].get("hold", false) and not sure:
+		_holding = 0.001
+		_down = true
+	elif at < rows.size() and not rows[at].off and rows[at].act.is_valid():
 		Sound.play("tick", -10.0)
 		rows[at].act.call()
 	else:
@@ -285,6 +301,8 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			open("map")
 		return
+	if e is InputEventScreenTouch and not e.pressed or e is InputEventMouseButton and not e.pressed or e.is_action_released("ui_accept"):
+		_down = false
 	if Time.get_ticks_msec() < _ready_at or e is InputEventJoypadMotion:
 		return
 	if _asking and not (e is InputEventMouse or e is InputEventScreenTouch):
@@ -302,7 +320,12 @@ func _input(e: InputEvent) -> void:
 				at = i
 		return
 	if page == "map":
-		if tap != Vector2.INF or e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept") or e.is_action_pressed("map") or e.is_action_pressed("pause"):
+		if tap == Vector2.INF and e.is_action_pressed("ui_accept") and _cursor != Vector2.INF:
+			tap = _cursor
+		if tap != Vector2.INF and tap.x < size.x - 300.0:                  # a place to go
+			get_viewport().set_input_as_handled()
+			_point(tap)
+		elif tap != Vector2.INF or e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept") or e.is_action_pressed("map") or e.is_action_pressed("pause"):
 			get_viewport().set_input_as_handled()
 			_back()
 		return
@@ -360,6 +383,17 @@ func _process(dt: float) -> void:
 		game.hud.visible = not visible
 	if visible:
 		_stick(dt / maxf(Engine.time_scale, 0.01))
+		if _holding > 0.0:
+			_holding = _holding + dt / maxf(Engine.time_scale, 0.01) if _down and at < rows.size() and rows[at].get("hold", false) else 0.0
+			if _holding > 0.75:
+				_holding = 0.0
+				_pick(true)
+		if page == "map":
+			var v := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+			if v.length() > 0.25:
+				_cursor = ((_cursor if _cursor != Vector2.INF else size * 0.5) + v * 620.0 * dt / maxf(Engine.time_scale, 0.01)).clamp(Vector2(30, 30), size - Vector2(310, 30))
+		else:
+			_cursor = Vector2.INF
 		queue_redraw()
 
 
@@ -409,6 +443,8 @@ func _draw() -> void:
 			draw_set_transform(Vector2(330 + slide, y), -0.02)
 			draw_texture_rect(Hud.BRUSH, Rect2(-310, -step * 0.56, 640, step * 1.12), false, tone)
 			draw_set_transform(Vector2.ZERO)
+		if on and _holding > 0.0:
+			draw_rect(Rect2(60, y + step * 0.36, 540.0 * minf(_holding / 0.75, 1.0), 6), Color.WHITE)
 		var ink := Color(1, 1, 1, 0.38) if r.off and not on else Color.WHITE
 		h._text_on(self, Vector2(64 + slide + (14 if on else 0), y + px * 0.34), r.text, px, ink, Hud.MARKER)
 		if r.side:
@@ -438,6 +474,24 @@ func _draw_controls(w: float, inn: float) -> void:
 		game.hud._text_on(self, Vector2(box.position.x + 24, y), all[i][0], 25, Color(1, 1, 1, 0.85 * inn))
 		var px := 25
 		game.hud._text_on(self, Vector2(box.end.x - 24 - Hud.MARKER.get_string_size(all[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, y), all[i][1], px, Color(Hud.GOLD, inn), Hud.MARKER)
+
+
+## Where that is on the ground, or the sign he meant.
+func _point(tap: Vector2) -> void:
+	var world: Rect2 = City.at("map")
+	var s := minf((size.x - 330.0) / world.size.x, (size.y - 60.0) / world.size.y)
+	var at_ := (tap - Vector2(30, 30)) / s + world.position
+	var to := Vector3(at_.x, 0.15, at_.y)
+	_said = ""
+	for pl: Array in game.street.places():
+		if Vector2(pl[0].x, pl[0].z).distance_to(at_) < 26.0 / s and (_said == "" or pl[0].distance_to(Vector3(at_.x, 0.15, at_.y)) < to.distance_to(Vector3(at_.x, 0.15, at_.y))):
+			to = pl[0]
+			_said = pl[2]
+	if game.hud.tip != Vector3.INF and game.hud.tip.distance_to(to) < 30.0 / s:    # the same place again: never mind
+		to = Vector3.INF
+		_said = ""
+	game.hud.tip = to
+	Sound.play("tick", -10.0, 1.2)
 
 
 func _draw_map(w: float) -> void:
@@ -472,8 +526,17 @@ func _draw_map(w: float) -> void:
 	for q in game.people:
 		if q.law():
 			draw_circle(spot.call(q.global_position), 4.5, Hud.RED if q.mood == Person.CHASE else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25))
-	for n: Array in City.at("names") + [[City.at("start"), "Race"]] + ([[City.at("airport"), "Airport cab"]] if game.story.step > 6 else []):
+	for n: Array in City.at("names") + ([[City.at("airport"), "Airport cab"]] if game.story.step > 6 else []):
 		game.hud._text_on(self, spot.call(n[0]) + Vector2(-80, 6), n[1], 21, Color.WHITE, Hud.HAND, 160)
+	for pl: Array in game.street.places():
+		Hud.badge(self, spot.call(pl[0]), 11.0, pl[1], pl[3])
+	if game.hud.tip != Vector3.INF:
+		var c: Vector2 = spot.call(game.hud.tip)
+		draw_circle(c + Vector2(0, -20), 11.0, Hud.INK)
+		draw_colored_polygon(PackedVector2Array([c, c + Vector2(-10, -15), c + Vector2(10, -15)]), Hud.INK)
+		draw_circle(c + Vector2(0, -20), 8.0, Hud.GOLD)
+		if _said:
+			game.hud._text_on(self, c + Vector2(-110, -40), _said, 24, Hud.GOLD, Hud.HAND, 220)
 	if game.hud.mark != Vector3.INF:
 		var c: Vector2 = spot.call(game.hud.mark)
 		var big := 13.0 + 3.0 * sin(_t * 5.0)
@@ -489,5 +552,17 @@ func _draw_map(w: float) -> void:
 		["Dre wants a %s" % Car.KINDS[game.side.wanted()].name if game.side.wanted() else "Dre's list: done", Color(1.0, 0.65, 0.35)]]
 	for i in say.size():
 		game.hud._text_on(self, Vector2(x, 140 + i * 40), say[i][0], 28, say[i][1])
+	var key := [["corner", "Corner shop"], ["gems", "Jeweler"], ["bank", "Bank"], ["arcade", "Arcade"], ["wash", "Laundry"], ["job", "Somebody with work"], ["hoop", "Hoops"], ["cups", "Three cups"], ["race", "Race"]]
+	var got := game.street.places().map(func(pl: Array) -> String: return pl[1])
+	var y := 440.0
+	for k: Array in key:
+		if k[0] in got:
+			Hud.badge(self, Vector2(x + 12, y - 7), 11.0, k[0])
+			game.hud._text_on(self, Vector2(x + 34, y), k[1], 21)
+			y += 28.0
+	game.hud._text_on(self, Vector2(x, size.y - 24), "Tap a place to go there" if game.player.touch.active else "Pick a place to go there", 22, Hud.GOLD)
+	if _cursor != Vector2.INF:
+		draw_arc(_cursor, 15.0, 0.0, TAU, 28, Hud.INK, 7.0, true)
+		draw_arc(_cursor, 15.0, 0.0, TAU, 28, Color.WHITE, 3.0, true)
 	if game.hud.goal:
 		draw_multiline_string(Hud.HAND, Vector2(x, 340), game.hud.goal, HORIZONTAL_ALIGNMENT_LEFT, 250, 27, -1, Color.WHITE)

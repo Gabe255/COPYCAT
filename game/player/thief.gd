@@ -35,7 +35,7 @@ func look() -> String:
 
 
 func stealing() -> bool:
-	return hold > 0.12 and (target.get("kind", "") in ["loot", "pocket"] or target.get("verb", "") == "PULL" or target.get("crime", false)) or game.shadows.dragging != null
+	return hold > 0.12 and (target.get("kind", "") in ["loot", "pocket"] or target.get("verb", "") == "PULL" or target.get("crime", false)) or game.shadows.dragging != null or game.picks.pins > 0
 
 
 func worth() -> int:
@@ -74,6 +74,15 @@ func swing(foe: Person) -> void:
 
 ## The blow arrives. One from behind on somebody who never saw him is all it takes.
 func _hit() -> void:
+	if _foe == null:                                                   # nobody there, but a car door with a window in it
+		for c in game.traffic.cars:
+			if c.locked and c.door(1.0).distance_to(player.global_position) < 1.5 or c.locked and c.door(-1.0).distance_to(player.global_position) < 1.5:
+				var seen := game.witness(16.0)
+				c.smash()
+				player.shake(0.07)
+				if seen:
+					game.accuse(look(), player.global_position, 1)
+				return
 	if not is_instance_valid(_foe) or _foe.down > 0.0 or _foe.global_position.distance_to(player.global_position) > 2.0:
 		return
 	var way := player.global_position.direction_to(_foe.global_position) * Vector3(1, 0, 1)
@@ -150,7 +159,7 @@ func _physics_process(dt: float) -> void:
 	var kind: String = target.get("kind", "")
 	_find()
 	_shadows()
-	if game.doors.now and game.doors.now.ask:                            # the button means something else for a second
+	if game.ask():                                                       # the button means something else for a second
 		target = {}
 	if target.get("node") != before:
 		hold = 0.0
@@ -176,7 +185,7 @@ func _physics_process(dt: float) -> void:
 		_reach = 0.0
 	if was > 0.0 and hold == 0.0:
 		Input.action_release("act")            # one press, one thing taken
-	player.slow = hold > 0.0 or held != null or game.doors.now != null and not game.doors.now.dial.is_empty()
+	player.slow = hold > 0.0 or held != null or game.picks.pins > 0 or game.street.still or game.doors.now != null and not game.doors.now.dial.is_empty()
 	if not busy and Input.is_action_just_pressed("copy"):
 		if touching:
 			copy(touching)
@@ -277,7 +286,7 @@ func _find() -> void:
 			var d := Vector2(maxf(absf(off.x) - 1.2, 0.0), maxf(absf(off.z) - 0.9, 0.0)).length()
 			if d < best and absf(off.y) < 1.6 and (target.is_empty() or d < 0.8):
 				best = d
-				target = {"kind": "car", "verb": "TAKE IT" if c.driver else "DRIVE", "name": Car.KINDS[c.kind].name, "worth": 0, "node": c, "secs": 0.35 if c.driver else 0.55}
+				target = {"kind": "car", "verb": "TAKE IT" if c.driver else "SLIM JIM" if c.locked else "DRIVE", "name": Car.KINDS[c.kind].name, "worth": 0, "node": c, "secs": 0.35 if c.driver else 0.55}
 
 
 func _do(what: Dictionary) -> void:
@@ -310,7 +319,12 @@ func _do(what: Dictionary) -> void:
 			_hush(what.node)
 			game.shadows.stash(what.node, game.shadows.den)
 		"car":
-			game.drive_off(what.node)
+			var c: Car = what.node
+			if c.locked:
+				game.talk("slim", true)
+				game.picks.begin(what.name, 2, func() -> void: c.locked = false; game.drive_off(c))
+			else:
+				game.drive_off(c)
 		"out":
 			player.get_out()
 		"use":
