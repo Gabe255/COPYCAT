@@ -52,6 +52,7 @@ var _honk := 0.0
 var _back := 0.0
 var _clear := 99.0
 var _dent := 0.0
+var _hardest := 0.0
 
 
 func _ready() -> void:
@@ -134,7 +135,18 @@ func shove(by: Vector3) -> void:
 			leg = Vector2i(-1, -1)
 		mode = LOOSE
 	velocity += by
-	hurt(by.length() * 0.8)
+	if _bang(by.length()):
+		hurt(by.length() * 0.8)
+
+
+## Two cars touching for ten frames is one bang, not ten. It stays the same one until they come apart, or something hits harder.
+func _bang(hard: float) -> bool:
+	var fresh := _dent <= 0.0
+	if fresh:
+		_hardest = hard
+	if hard <= _hardest:
+		_dent = 0.35
+	return fresh
 
 
 func hurt(by: float) -> void:
@@ -270,9 +282,8 @@ func _bump() -> void:
 
 
 func crash(hard: float, at: Vector3) -> void:
-	if _dent > 0.0:                                       # one bang at a time
+	if not _bang(hard):
 		return
-	_dent = 0.35
 	hurt(maxf(hard - 3.0, 0.0) * (1.1 if mode == MINE else 0.8))
 	_lean.x += hard * 0.004
 	Fx.sparks(game, at, Color(1.0, 0.7, 0.3), int(8 + hard))
