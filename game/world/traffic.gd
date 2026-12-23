@@ -17,6 +17,9 @@ var _hold := {}                    # crossing -> who is in it
 var _way := AStar3D.new()
 var _next_cop := 0.0
 var chopper := Chopper.new()
+var clock := 0.0                   # what the traffic lights go by
+var _lamps: MultiMesh
+var _shown := Vector2i(-1, -1)
 
 
 func _ready() -> void:
@@ -30,12 +33,56 @@ func _ready() -> void:
 	for p: Array in City.at("parked"):
 		var c := make(p[3], Vector3(p[0], 0.0, p[1]), p[2])
 		c.global_position.y = p[4] if p.size() > 4 else 0.0
+	if City.now == "westbrook":
+		_signals()
 	var n := 0
 	for a: int in ROADS:
 		for b: int in ROADS[a]:
 			n += 1
 			if n % 2 == 0:
 				join(make(["sedan", "taxi", "sedan", "van", "sedan", "sports", "taxi"][n / 2 % 7], Vector3.ZERO, 0.0), a, b, 6.0 + (n * 13) % 30)
+
+
+## The lights over the middle crossing. x is for the main street, y for the avenue: 0 go, 1 nearly, 2 stop.
+func light() -> Vector2i:
+	var t := fposmod(clock, 22.0)
+	return Vector2i(0 if t < 8.0 else 1 if t < 10.0 else 2, 2 if t < 11.0 else 0 if t < 19.0 else 1 if t < 21.0 else 2)
+
+
+## Working lenses in front of the painted ones.
+func _signals() -> void:
+	var disc := CylinderMesh.new()
+	disc.top_radius = 0.125
+	disc.bottom_radius = 0.125
+	disc.height = 0.02
+	disc.rings = 1
+	disc.radial_segments = 14
+	var glow := StandardMaterial3D.new()
+	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow.vertex_color_use_as_albedo = true
+	disc.material = glow
+	_lamps = MultiMesh.new()
+	_lamps.transform_format = MultiMesh.TRANSFORM_3D
+	_lamps.use_colors = true
+	_lamps.mesh = disc
+	_lamps.instance_count = 24
+	for i in 24:
+		var x := 4.7 * (1.0 if i < 12 else -1.0)
+		var z := 2.3 * (1.0 if i / 6 % 2 else -1.0)
+		var face := 1.0 if i / 3 % 2 else -1.0
+		_lamps.set_instance_transform(i, Transform3D(Basis(Vector3.BACK, PI / 2.0), Vector3(x + face * 0.195, 4.37 + 0.31 * (i % 3), z)))
+	var m := MultiMeshInstance3D.new()
+	m.multimesh = _lamps
+	add_child(m)
+
+
+func _blink(dt: float) -> void:
+	clock += dt
+	if _lamps and _shown != light():
+		_shown = light()
+		for i in 24:
+			var on := i % 3 == _shown.x
+			_lamps.set_instance_color(i, [Color(0.25, 1.0, 0.55), Color(1.0, 0.72, 0.15), Color(1.0, 0.18, 0.14)][i % 3] * (1.0 if on else 0.13))
 
 
 func make(kind: String, at: Vector3, yaw: float) -> Car:
@@ -120,6 +167,8 @@ func keep_lane(c: Car, dt: float) -> void:
 		var left := long - c.along
 		want = minf(want, sqrt(25.0 + 2.0 * 5.0 * maxf(left, 0.0)))
 		var owner: Variant = _hold.get(b)
+		if b == 4 and _lamps and left > 0.4 and [light().x, light().y][0 if absf(cross[b].x - cross[a].x) > 1.0 else 1] == 2:
+			want = minf(want, sqrt(10.0 * maxf(left - 1.0, 0.0)))
 		if left < 7.0:
 			if is_instance_valid(owner) and owner != c and (owner as Car).global_position.distance_to(cross[b]) < MOUTH + 2.0 and (owner as Car).mode == Car.TRAFFIC:
 				want = minf(want, maxf(left - 0.5, 0.0) * 1.4)
@@ -288,6 +337,7 @@ func patrol_cars() -> Array[Car]:
 
 
 func _physics_process(dt: float) -> void:
+	_blink(dt)
 	_next_cop -= dt
 	if game.heat > 0 and Engine.get_physics_frames() % 10 == 0 and game.known() and eyes():
 		game.in_sight()

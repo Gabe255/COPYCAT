@@ -51,6 +51,8 @@ func go_in(d: Array) -> void:
 		return
 	moving = true
 	Sound.play("door", -8.0)
+	if d[1] != "flat":
+		Sound.play("bell", -14.0)
 	await _veil(1.0)
 	_was = game.house
 	_out = game.people.map(func(q: Person) -> Array: return [q, q.visible, q.process_mode])
@@ -59,7 +61,7 @@ func go_in(d: Array) -> void:
 		o[0].visible = false
 		o[0].process_mode = Node.PROCESS_MODE_DISABLED
 	_sleep(true)
-	now = {"corner": Inside, "gems": Gems, "flat": Flat}[d[1]].new()
+	now = {"corner": Inside, "gems": Gems, "flat": Flat, "arcade": Hangout, "wash": Hangout}[d[1]].new()
 	now.game = game
 	now.place = d
 	game.house = now

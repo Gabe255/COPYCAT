@@ -33,6 +33,8 @@ const LANDS := {6: "miami", 9: "losangeles"}                  # jobs that start 
 
 signal _never
 
+const REST := 150.0                # his own time after a job, before the phone buzzes again. Doing something else brings it closer
+var rest := 0.0
 var game: Game
 var step := 99                    # 99: nothing to tell, the city is his
 var on := false                   # in the middle of a job
@@ -132,10 +134,16 @@ func _run() -> void:
 		if step > 1:
 			Sound.play("win")
 			game.hud.title("Job done", "+$%d" % job[4] if job[4] else job[0], Color(0.80, 0.55, 0.12))
+		rest = REST if step > 1 else 0.0
 		Save.store(game)
 		await _wait(3.2)
 	step = 99
 	game.side.open()
+
+
+## Something that was not a job for the crew: the next one comes a little sooner.
+func breathe(secs := 60.0) -> void:
+	rest = maxf(rest - secs, 0.0)
 
 
 func _offer(job: Array) -> void:
@@ -149,10 +157,17 @@ func _offer(job: Array) -> void:
 		await _tick()
 	while game.player.car or game.heat > 0 or game.out_of_play() or game.player.global_position.distance_to(at) > 2.6 or game.side.busy():
 		if not game.side.busy():
-			game.hud.goal = "%s has a job, whenever you're ready" % who
-			game.hud.tone_of_mark = TONES[job[2]]
-			game.hud.mark = at
+			var was := rest
+			breathe(0.0 if game.out_of_play() else get_physics_process_delta_time())
+			if was > 0.0 and rest <= 0.0:
+				Sound.play("buzz", -8.0)
+				game.note(who, "face", "Got something. Whenever you're ready")
+			game.hud.goal = "%s has a job, whenever you're ready" % who if rest <= 0.0 else "Your own time. $ on the map is work" if rest > REST - 14.0 else ""
+			if game.friends._going == "":                          # or he is on his way to somebody
+				game.hud.tone_of_mark = TONES[job[2]]
+				game.hud.mark = at if rest <= 0.0 else Vector3.INF
 		await _tick()
+	rest = 0.0
 	game.hud.mark = Vector3.INF
 	game.hud.goal = ""
 

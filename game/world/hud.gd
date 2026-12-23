@@ -323,7 +323,7 @@ func _process(dt: float) -> void:
 	touch.labels.jump = game.player.ahead if game.player.ahead else "JUMP"
 	touch.labels.sneak = "SLIDE" if game.player._run_on else "SNEAK"
 	touch.other = t.now > 0
-	touch.labels.throw = "COIN" if game.shadows.can_toss() else ""
+	touch.labels.throw = "SMOKE" if game.shadows.can_puff() else "COIN" if game.shadows.can_toss() else ""
 	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
 	touch.visible = game.film <= 0.0 and not game.title and not game.scene
 	_map.visible = touch.visible
@@ -467,6 +467,8 @@ func _draw() -> void:
 		draw_rect(Rect2(w * 0.5 - 92, 68, 184 * (1.0 - cooling), 5), RED.lerp(CYAN, cooling))
 		var hidden := not game.known()
 		_text(Vector2(w * 0.5 - 150, 101), "Blending in" if game.player.blended() else ("They don't know this car" if game.player.car else "They don't know this face") if hidden else ("Stay out of sight" if game.searched() else "Outside the search. Keep going") if game.cool > 1.0 else "They know this car!" if game.player.car else "They see you!", 25, CYAN if hidden or game.player.blended() else Color.WHITE if game.cool > 1.0 else RED, HORIZONTAL_ALIGNMENT_CENTER, 300)
+	_echoes()
+	_signs()
 	_people()
 	_draw_mark()
 	_draw_place(w)
@@ -559,7 +561,9 @@ func _draw_inside(r: Inside, w: float) -> void:
 		draw_rect(Rect2(c.x - 130, size.y * 0.36 + 56, 260 * r.reach / 1.5, 8), Color.WHITE)
 		if not game.player.touch.active:
 			_tag(Vector2(c.x - 48, size.y * 0.36 + 100), Player.called("act", game.player.touch.pad), "Shout", RED, 0.0)
-	if not r.dial.is_empty():
+	if r is Hangout and r.dial:
+		r.paint(self, w)
+	elif not r.dial.is_empty():
 		_draw_dial(r.dial, Vector2(c.x, size.y * 0.46))
 
 
@@ -867,6 +871,55 @@ func _on_screen(at: Vector3) -> Vector2:
 	return Vector2.INF if cam.is_position_behind(at) else cam.unproject_position(at)
 
 
+## What can be walked into, and who has work: over the door, and over their head.
+func _signs() -> void:
+	var me := game.player.global_position
+	if game.doors.now or game.story.on and game.scene:
+		return
+	for d: Array in City.at("doors"):
+		var far := me.distance_to(d[3])
+		if d[1] == "flat" or far > 17.0 or far < 2.4:
+			continue
+		var at := _on_screen(d[3] + Vector3(sin(d[4]) * 0.3, 2.45, cos(d[4]) * 0.3))
+		if at != Vector2.INF:
+			var open: bool = game.day.open(d[1]) and not game.doors.gone(d[0], "shut")
+			var fade := clampf((17.0 - far) / 4.0, 0.0, 1.0)
+			var line: String = d[2].substr(0, 1).to_upper() + d[2].substr(1)
+			var wide := _wide(line, 22) + 44.0
+			_plate(Rect2(at.x - wide * 0.5, at.y - 20, wide, 34), Color(INK, INK.a * fade))
+			draw_circle(at + Vector2(-wide * 0.5 + 16, -3), 5.0, Color(Color(0.40, 0.95, 0.55) if open else RED, fade))
+			_text(Vector2(at.x - wide * 0.5 + 29, at.y + 5), line, 22, Color(1, 1, 1, fade))
+	for i in game.gigs.givers.size():
+		var q := game.gigs.givers[i]
+		if q.says == "" and game.gigs.open(i) and me.distance_to(q.global_position) < 34.0:
+			var at := _on_screen(q.global_position + Vector3(0, 2.28, 0))
+			if at != Vector2.INF:
+				at.y -= 5.0 * absf(sin(_clock * 2.6))
+				draw_circle(at, 17.0, INK)
+				draw_circle(at, 14.0, Color(0.36, 0.80, 0.45))
+				draw_string(FONT, at + Vector2(-14, 9), "$", HORIZONTAL_ALIGNMENT_CENTER, 28, 26, Color.WHITE)
+
+
+## The Echo Lens: everybody near, as warm shapes behind the walls.
+func _echoes() -> void:
+	if not game.own.has("lens") or not game.player.sneaking:
+		return
+	for q in game.people:
+		var far := q.global_position.distance_to(game.player.global_position)
+		if far > 28.0 or not q.visible or absf(q.global_position.y - game.player.global_position.y) > 6.0:
+			continue
+		var top := _on_screen(q.global_position + Vector3(0, 1.72, 0))
+		var low := _on_screen(q.global_position)
+		if top == Vector2.INF or low == Vector2.INF:
+			continue
+		var h := low.y - top.y
+		var tone := Color(RED if q.law() else CYAN, 0.42 * clampf((28.0 - far) / 8.0, 0.0, 1.0))
+		draw_circle(top + Vector2(0, h * 0.07), h * 0.075, tone)
+		draw_line(top + Vector2(0, h * 0.30), low - Vector2(0, h * 0.42), tone, h * 0.24, true)
+		for s: float in [-1.0, 1.0]:
+			draw_line(low + Vector2(s * h * 0.05, -h * 0.42), low + Vector2(s * h * 0.08, 0), tone, h * 0.08, true)
+
+
 func _people() -> void:
 	var me := game.player.global_position
 	for q in game.people:
@@ -1004,6 +1057,14 @@ func _draw_map() -> void:
 	home = home.clamp(Vector2(13, 13), MAP.size - Vector2(13, 13))
 	_map.draw_circle(home, 9.0, Color(0.14, 0.72, 0.68))
 	_map.draw_string(FONT, home + Vector2(-9, 6), "D", HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Color.WHITE)
+	for i in game.gigs.givers.size():                      # somebody with work
+		if game.gigs.open(i):
+			var g := game.gigs.givers[i].global_position
+			var spot := (Vector2(g.x, g.z) - me).rotated(p.yaw) * PER_M + mid
+			if Rect2(Vector2.ZERO, MAP.size).grow(-8).has_point(spot):
+				_map.draw_circle(spot, 9.0, INK)
+				_map.draw_circle(spot, 7.5, Color(0.36, 0.80, 0.45))
+				_map.draw_string(FONT, spot + Vector2(-8, 6), "$", HORIZONTAL_ALIGNMENT_CENTER, 16, 16, Color.WHITE)
 	if tip != Vector3.INF:
 		var there := ((Vector2(tip.x, tip.z) - me).rotated(p.yaw) * PER_M + mid).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
 		_map.draw_circle(there, 7.5, INK)

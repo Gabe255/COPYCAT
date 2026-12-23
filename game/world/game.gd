@@ -50,6 +50,7 @@ var garage := Garage.new()
 var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoon}[City.now].new()
 var story := Story.new()
 var side := Side.new()
+var gigs := Gigs.new()
 var menu := Menu.new()
 var uses: Array[Dictionary] = []   # things his hands can do besides stealing: {verb, name, node, near, secs, do, when}
 var _watch := 0.0
@@ -99,6 +100,8 @@ func _ready() -> void:
 	add_child(side)
 	doors.game = self
 	add_child(doors)
+	gigs.game = self
+	add_child(gigs)
 	heist.game = self
 	add_child(heist)
 	banter.game = self

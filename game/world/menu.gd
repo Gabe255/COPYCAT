@@ -1,10 +1,12 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons"}
-const SHOP := ["shop", "guns", "ammo", "car"]
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "toys": "Dre's toys", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons"}
+const SHOP := ["shop", "guns", "ammo", "car", "toys"]
+const PUFF := 60
 const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
-	["soles", "Soft Soles", 400, "Sneak right behind them. I tested it on Kai."], ["long", "Long Shift", 800, "Hold somebody's face nearly twice as long."]]
+	["soles", "Soft Soles", 400, "Sneak right behind them. I tested it on Kai."], ["long", "Long Shift", 800, "Hold somebody's face nearly twice as long."],
+	["pulse", "Pulse Sneakers", 600, "Faster on the ground. Higher off it."], ["lens", "Echo Lens", 700, "Sneak, and see everybody through the walls."]]
 
 var game: Game
 var page := ""
@@ -98,6 +100,14 @@ func _list() -> void:
 			for id: String in game.friends.who:
 				var here: bool = game.friends.who[id].visible
 				_row(game.friends.who[id].face_name, func() -> void: game.friends.find(id); close(), game.friends.whereabouts(id), Callable(), "Put them on your map." if here else "Phone's off.", not here)
+			if game.gigs.on:
+				_row("This job", func() -> void: game.gigs.drop(); close(), "Drop it", Callable(), "They'll find somebody else. They always do.")
+			else:
+				for i in game.gigs.givers.size():
+					if game.gigs.open(i):
+						_row("Work: " + Gigs.NAMES[game.gigs.kind(i)], func() -> void: game.hud.tip = game.gigs.givers[i].global_position + Vector3(0, 0.2, 0); close(), game.gigs.givers[i].face_name, Callable(), "Puts them on your map.")
+			if game.story.rest > 0.0 and not game.story.on:
+				_row("Ready for the next one", func() -> void: game.story.breathe(999.0); close(), "Tell them", Callable(), "The crew has a job. It can wait, or not.")
 			var g := game.garage
 			if g.mine():
 				_row("My car", func() -> void: g.bring(); close(), "$%d" % g.fee() if g.fee() else "Bring it", Callable(), "Dre will have to tow it. And fix it. Again." if g.fee() == Garage.TOW else "Somebody leaves it at the nearest kerb.", game.money < g.fee() or game.player.car == g.car and g.car != null or game.story.on)
@@ -123,9 +133,13 @@ func _list() -> void:
 			_row("Guns", func() -> void: open("guns", "shop"), "", Callable(), "Rubber rounds. Everybody gets up again. House rule.")
 			_row("Rounds", func() -> void: open("ammo", "shop"), "", Callable(), "For whatever you already carry.")
 			_row("Your car", func() -> void: open("car", "shop"), "", Callable(), "One that is actually yours. More or less.")
+			_row("Gadgets", func() -> void: open("toys", "shop"), "", Callable(), "Things that make you harder to catch.")
+			_row("That's all", close)
+		"toys":
+			_sell(["smoke", "Smoke x2", PUFF, "You have %d. When they're after you, throw one down and vanish." % int(game.own.get("smoke", 0))], false)
 			for s: Array in GEAR:
 				_sell(s, game.own.has(s[0]))
-			_row("That's all", close)
+			_row("Back", _back)
 		"guns":
 			for k: String in Gun.KINDS:
 				if Gun.KINDS[k].cost:
@@ -221,7 +235,7 @@ func _buy(s: Array) -> void:
 	elif Gun.KINDS.has(id):
 		game.player.gun.give(id, Gun.KINDS[id].box)
 	else:
-		game.own[id] = true
+		game.own[id] = true if id != "smoke" else int(game.own.get("smoke", 0)) + 2
 	Sound.play("cash", -8.0)
 	Save.store(game)
 	_list()

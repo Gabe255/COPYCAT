@@ -69,7 +69,7 @@ func swing(foe: Person) -> void:
 	if foe:                                                            # and a step into it
 		var to := (foe.global_position - player.global_position) * Vector3(1, 0, 1)
 		player.velocity += to.normalized() * clampf((to.length() - 0.95) * 6.0, 0.0, 7.0)
-	Sound.play("take", -14.0, 0.55 if combo < 3 else 0.42)
+	Sound.play("whoosh", -9.0, 1.0 if combo < 3 else 0.75)
 
 
 ## The blow arrives. One from behind on somebody who never saw him is all it takes.
@@ -96,7 +96,7 @@ func grabbed(by: Person) -> void:
 	_pushes = player.touch.taps
 	player.gun.wheel = false
 	player.shake(0.10)
-	Sound.play("take", -6.0, 0.5)
+	Sound.play("whoosh", -5.0, 0.7)
 
 
 func _struggle(dt: float) -> void:
@@ -240,10 +240,12 @@ func _find() -> void:
 		if l.there and off.length() < best:
 			best = off.length()
 			target = {"kind": "loot", "verb": "TAKE", "name": l.name, "worth": l.worth, "node": l.node, "secs": l.secs, "it": l}
+	var close := INF if target.is_empty() else 0.0
 	for u in game.uses:                                                 # switches, doors, people with something to say
 		var d := at.distance_to(u.node.global_position)
-		if target.is_empty() and d < u.near and (not u.has("when") or u.when.call()):
+		if d < close and d < u.near and (not u.has("when") or u.when.call()):
 			target = {"kind": "use", "verb": u.verb, "name": u.name, "worth": 0, "node": u.node, "secs": u.secs, "do": u.do, "crime": u.get("crime", false)}
+			close = d
 	if target.is_empty() and not bag.is_empty() and at.distance_to(game.drop.global_position) < 2.3:
 		target = {"kind": "drop", "verb": "CASH IN", "name": "at Dre's", "worth": worth(), "node": game.drop, "secs": 0.7}
 	if player.car:

@@ -184,6 +184,9 @@ func _icon(a: String, c: Vector2, r: float) -> bool:
 		"drift":
 			draw_arc(c, r * 0.80, 0.0, TAU, 32, w, r * 0.17, true)
 			draw_string(FONT, c + Vector2(-r, r * 0.40), "P", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(r * 1.15), w)
+		"throw" when labels.throw == "SMOKE":
+			for k: Array in [[-0.36, 0.14, 0.40], [0.34, 0.16, 0.38], [0.0, -0.20, 0.50]]:
+				draw_circle(c + Vector2(k[0], k[1]) * r, k[2] * r, Color(0.78, 0.70, 0.95))
 		"throw":
 			draw_circle(c, r * 0.80, Color(1.0, 0.80, 0.35))
 			draw_arc(c, r * 0.56, 0.0, TAU, 32, Color(0.50, 0.32, 0.05), r * 0.12, true)

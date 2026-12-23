@@ -156,6 +156,8 @@ func sees(p: Player, reach := 0.0) -> bool:
 	if not game.shadows.den.is_empty():
 		return game.shadows.burned and mood == CHASE and global_position.distance_to(p.global_position) < 14.0
 	var to := p.global_position - global_position
+	if to.length() > 1.3 and (game.shadows.smoky(p.global_position) or game.shadows.smoky(global_position)):
+		return false
 	var far := maxf(eyesight(p), reach)
 	if to.length() > far or absf(to.y) > 5.0:
 		return false

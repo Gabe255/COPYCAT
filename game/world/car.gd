@@ -272,8 +272,9 @@ func crash(hard: float, at: Vector3) -> void:
 
 func honk() -> void:
 	if _honk <= 0.0 and global_position.distance_to(game.player.global_position) < 40.0:
-		_honk = 2.4
-		Sound.play("horn", -13.0 - global_position.distance_to(game.player.global_position) * 0.25, {"van": 0.8, "taxi": 1.1, "sports": 1.2}.get(kind, 1.0))
+		var mine := self == game.player.car
+		_honk = 0.45 if mine else 2.4
+		Sound.play("horn" if mine or kind in ["taxi", "van"] else "horn2", -13.0 - global_position.distance_to(game.player.global_position) * 0.25, {"van": 0.8, "taxi": 1.1, "sports": 1.2}.get(kind, 1.0))
 
 
 func _process(dt: float) -> void:

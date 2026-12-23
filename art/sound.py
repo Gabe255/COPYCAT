@@ -130,6 +130,19 @@ def panic():                           # a street full of people drawing breath 
     return flt(x, (700, 3200), "band") + .5 * flt(x, (900, 1500), "band")
 
 
+def blips():                           # a room full of machines that all want your quarter
+    x = np.zeros(int(SR * 10.4)); r = np.random.default_rng(3)
+    for m, gap, kind in ((72, .11, 1), (60, .17, 0), (79, .13, 1), (67, .21, 0)):
+        at = r.uniform(0, 1)
+        while at < 9.6:
+            for n in m + r.choice([0, 3, 5, 7, 10, 12], r.integers(4, 11)):
+                t = T(gap * .9); f = 440 * 2 ** ((n - 69) / 12); y = np.sign(np.sin(2 * np.pi * f * t)) * .5 if kind else 2 * np.abs(2 * ((f * t) % 1) - 1) - 1; i = int(at * SR); at += gap
+                if i + len(t) < len(x): x[i:i + len(t)] += y * np.exp(-t * 9) * .3
+            at += r.uniform(.5, 2.2)
+        if kind: i = int(r.uniform(1, 8) * SR); t = T(.6); x[i:i + len(t)] += np.sign(np.sin(2 * np.pi * (900 - 1100 * t) * t)) * np.exp(-t * 4) * .16
+    return looped(flt(x, 2600), .3)
+
+
 def drive():                           # windows down, nowhere to be
     p = []; lead = {0: 76, 1.5: 79, 2.5: 81, 3: 79}; lick = {0: 83, .75: 84, 1.5: 81, 2.75: 79}
     for b, (root, ch) in enumerate(CHORDS):
@@ -204,9 +217,11 @@ def snore():
 
 
 def buzz(): t = T(.75); return np.sign(np.sin(2 * np.pi * 172 * t)) * flt(noise(.75), 900) * .3 * ((t % .4) < .22) + np.sin(2 * np.pi * 172 * t) * .5 * ((t % .4) < .22)   # a phone on a table
-LOUD = dict(buzz=buzz, squeak=squeak, creak=creak, meow=meow, snore=snore, sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, chopper=chopper, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
+LOUD = dict(buzz=buzz, squeak=squeak, creak=creak, meow=meow, snore=snore, sunset=sunset, coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, chopper=chopper, blips=blips, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
 SOUNDS = LOUD | dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
+REAL = "engine skid siren horn crash shot boom door cash step thud zap crowd".split()      # recorded.py makes these now
 for name, f in SOUNDS.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue
+    if len(sys.argv) == 2 and name in REAL: continue
     x = f(); x = x / np.abs(x).max() * .85
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "-", "-c:a", "libvorbis", "-q:a", "3", f"{sys.argv[1]}/{name}.ogg"], input=x.astype("f4").tobytes(), check=True); print(name, round(len(x) / SR, 2), "s")

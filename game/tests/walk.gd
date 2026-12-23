@@ -16,6 +16,9 @@ func _ready() -> void:
 	Game.alive = false
 	var game: Node3D = load("res://world/game.tscn").instantiate()
 	add_child(game)
+	for c in game.traffic.cars.duplicate():                     # nobody waiting at the lights where he crosses: this is about the map
+		if c.mode == Car.TRAFFIC:
+			game.traffic.remove(c)
 	var p: Player = game.player
 	for i in 40:
 		await get_tree().physics_frame

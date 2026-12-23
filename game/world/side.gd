@@ -22,7 +22,7 @@ var _all := {}                     # the same, for every city
 
 
 func busy() -> bool:
-	return gate >= 0 or game.heist.on
+	return gate >= 0 or game.heist.on or game.gigs.on != ""
 
 
 func keep() -> Dictionary:
@@ -149,6 +149,7 @@ func _sell(c: Car) -> void:
 	game.traffic.remove(c)
 	game.money += worth
 	Sound.play("cash")
+	game.story.breathe()
 	if on_list:
 		listed += 1
 		game.talk("wished", false, true)
@@ -202,6 +203,7 @@ func _end(won: bool, why := "") -> void:
 	game.money += prize
 	Sound.play("win")
 	game.note("%.1f seconds" % time, "gold", "+$%d" % prize)
+	game.story.breathe()
 	game.talk("won", false, true)
 	Save.store(game)
 

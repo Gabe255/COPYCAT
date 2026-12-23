@@ -44,7 +44,7 @@ func _ready() -> void:
 			await _film("r")
 	_ok(rolled and p.global_position.y < 0.6, "rolls out of a long fall")
 	# feet first
-	p.global_position = AT + Vector3(0, 0, 7.0)
+	p.global_position = AT + Vector3(0, 0, 3.0)
 	p.reset_physics_interpolation()
 	await _wait(0.8)
 	Input.action_press("sneak")
@@ -58,7 +58,7 @@ func _ready() -> void:
 			await _film("g")
 	Input.action_release("forward")
 	Input.action_release("run")
-	_ok(slid, "slides along the ground")
+	_ok(slid, "slides along the ground (at %s, speed %.1f, run %s)" % [p.global_position - AT, p.velocity.length(), p._run_on])
 	print("RESULT ", "PASS" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit(fails)
 

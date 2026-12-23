@@ -5,7 +5,7 @@ class_name Inside extends House
 
 const AT := Vector3(-600, 40, 0)
 const FILL := 8.0                  # seconds of clerk to one full bag
-const TILL := {"corner": 260, "gems": 420}
+const TILL := {"corner": 260, "gems": 420, "arcade": 180, "wash": 120}
 const SAFE := {"corner": 640, "gems": 0}
 
 var place: Array = []              # id, kind, name, where the door is outside, which way it faces
@@ -139,6 +139,8 @@ static func cast(place: Array) -> Array:
 		var d: Array = deck[(seed_of + i) % deck.size()]
 		var n: int = (seed_of / 7 + i * 3) % d[1].size()
 		both.append([d[0], n, d[1][n]])
+	if place[1] == "wash" and both[0][0] == City.at("deck")[0][0]:          # Miss Pearl works there, and it is hers
+		both.reverse()
 	return both
 
 
@@ -171,7 +173,8 @@ func _open_up() -> void:
 	use("LEAVE", place[2], spot([marks.door[0], 0.1], 0.9), 2.0, 0.2, game.doors.leave)
 	use("SLIP OUT", "the back", spot([marks.back[0] - 0.6, marks.back[1]], 0.9), 1.6, 0.3, game.doors.leave.bind(true))
 	use("EMPTY", "the till", spot(marks.till, marks.till[2]) if marks.has("till") else Vector3.INF, 1.35, 1.5, _till, func() -> bool: return fill <= 0.0 and not game.doors.gone(place[0], "till"), true)
-	use("OPEN", "the safe", spot(marks.safe, 0.7), 1.3, 0.5, _safe, func() -> bool: return dial.is_empty() and not _safe_open and SAFE[place[1]] > 0 and not game.doors.gone(place[0], "safe"), true)
+	if marks.has("safe"):
+		use("OPEN", "the safe", spot(marks.safe, 0.7), 1.3, 0.5, _safe, func() -> bool: return dial.is_empty() and not _safe_open and SAFE[place[1]] > 0 and not game.doors.gone(place[0], "safe"), true)
 
 
 
@@ -337,7 +340,7 @@ func _stick_up(dt: float) -> void:
 				game.doors.mark_gone(place[0], "till")
 				_cash("Till money", TILL[place[1]] + randi_range(-4, 12) * 5)
 				clerk.say("That's all of it! I swear on my mother's deli!", 3.0)
-		elif not knows and not _safe_open:
+		elif not knows and not _safe_open and marks.has("safe"):
 			_out_for += dt                                # still pointing it at him: he remembers something else
 			if _out_for > 2.2:
 				knows = true

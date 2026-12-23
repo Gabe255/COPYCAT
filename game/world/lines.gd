@@ -18,6 +18,11 @@ const ALL := {
 	"sharp": ["elena", "Nice face. It isn't *yours,* though.", Hud.SMIRK],
 	"coin": ["kai", "Toss a *coin.* Nobody can resist a free quarter.", Hud.SMIRK],
 	# robbing places
+	"arcade": ["kai", "That's Lex's high score up there. She *visits* it. Like a grave.", Hud.SMIRK],
+	"champ": ["kai", "You beat *Lex?* [laugh] Okay. Nobody tells her. *Nobody.*", Hud.LAUGH],
+	"wash": ["kai", "Miss Pearl can get *anything* out. Ketchup. Wine. A robbery.", Hud.SMIRK],
+	"wallet_no": ["kai", "They *felt* you. Come up from behind next time. Slow.", Hud.THINK],
+	"gig_drive": ["jade", "Go, go, *go!* Shake the lights first. Then drop them off.", Hud.SHOCK],
 	"shop_in": ["kai", "One clerk, one camera, one till. You can be *sweet,* or you can be *scary.*", Hud.SMIRK],
 	"shop_gun": ["kai", "Keep it on him till the bag is *full!* Look away and he'll try something!", Hud.SHOCK],
 	"shop_alarm": ["kai", "*Silent alarm!* You've got half a minute. There's a door in the back!", Hud.SHOCK],

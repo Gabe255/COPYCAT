@@ -423,7 +423,7 @@ func _physics_process(dt: float) -> void:
 			_tuck = 0.72
 			_tuck_way = Vector3(velocity.x, 0, velocity.z).normalized()
 			body.play("glide", 0.72)
-			Sound.play("take", -14.0, 0.5)
+			Sound.play("whoosh", -9.0, 0.6)
 		else:
 			sneaking = not sneaking
 		_run_on = false
@@ -442,6 +442,8 @@ func _physics_process(dt: float) -> void:
 	if gun.aiming:
 		_run_on = false
 	var top := 1.5 if towing else (lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length())) if gun.light() and not Input.is_action_pressed("aim") else 2.5) if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
+	if game.own.has("pulse") and not gun.aiming and not towing:
+		top *= 1.12
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)).normalized() * minf(want.length() / 0.55, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var grip := (13.0 if want.length() > 0.1 else 17.0) if is_on_floor() else 5.0         # metres per second, per second: he has weight
@@ -475,7 +477,7 @@ func _physics_process(dt: float) -> void:
 		return
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * dt, flat.z)
 	if _early > 0.0 and _coyote > 0.0 and not towing:
-		velocity.y = JUMP
+		velocity.y = JUMP * (1.14 if game.own.has("pulse") else 1.0)
 		_early = 0.0
 		_coyote = 0.0
 	_fall = minf(_fall, velocity.y) if not is_on_floor() else 0.0
@@ -613,7 +615,7 @@ func _go_over(way: Dictionary) -> void:
 	body.vault = 0.0
 	if way.how != "vault":
 		body.play(way.how, way.secs)
-	Sound.play("take" if way.how == "slide" else "step", -12.0, 0.7)
+	Sound.play("whoosh", -10.0, 0.8)
 
 
 func _climb(dt: float) -> void:
@@ -649,7 +651,7 @@ func _tumble(dir: Vector3) -> void:
 	_tuck = 0.62
 	_tuck_way = dir.normalized()
 	body.play("roll", 0.62)
-	Sound.play("take", -12.0, 0.6)
+	Sound.play("fall", -9.0, 1.2)
 
 
 func _step_up(flat: Vector3, dt: float) -> void:

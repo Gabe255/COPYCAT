@@ -340,6 +340,7 @@ func _home() -> void:
 
 
 func _offered() -> void:
+	game.story.breathe(999.0)                                     # no waiting for the phone
 	await _goal("has a job")
 	await _put(Story.JOBS[game.story.step][3])
 

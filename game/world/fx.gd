@@ -137,6 +137,29 @@ static func torn(on: Node3D, at: Vector3) -> void:
 	pop(at + Vector3(0, 1.2, 0), Color(0.55, 0.35, 1.0), 1.6, 6.0, 0.7)
 
 
+## Enough to stand in the middle of.
+static func cloud(on: Node3D, at: Vector3) -> void:
+	var p := smoke(on, at + Vector3(0, 0.5, 0))
+	p.emitting = false
+	p.one_shot = true
+	p.amount = 34
+	p.lifetime = 8.0
+	p.explosiveness = 0.92
+	p.mesh.size = Vector2(1.9, 1.9)
+	p.spread = 85.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 1.5
+	p.initial_velocity_max = 6.5
+	p.damping_min = 3.5
+	p.damping_max = 5.0
+	p.color_ramp.offsets = PackedFloat32Array([0.0, 0.7, 1.0])
+	p.color_ramp.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	p.color = Color(0.52, 0.44, 0.66, 0.62)
+	p.finished.connect(p.queue_free)
+	p.emitting = true
+	pop(at + Vector3(0, 0.8, 0), Color(0.65, 0.45, 1.0), 2.0, 8.0, 0.5)
+
+
 static func smoke(on: Node3D, at: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = 18

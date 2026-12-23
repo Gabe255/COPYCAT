@@ -13,6 +13,7 @@ var dragging: Person
 var path := PackedVector3Array()   # where the coin would go
 var _dens: Array[Dictionary] = []
 var _coins: Array[Dictionary] = []
+var smoke: Array = []              # [where, seconds left]
 var _wait := 0.0
 var _push := 0.0
 var _seen_for := 0.0
@@ -167,6 +168,26 @@ func step(speed: float) -> void:
 	noise(p.global_position, (8.0 if speed > 5.0 else 4.2 if speed > 2.4 else 2.0) * (0.5 if game.own.has("soles") else 1.0), "step")
 
 
+## A little ball of Dre's, and nobody can see into it or out of it.
+func can_puff() -> bool:
+	return game.heat > 0 and int(game.own.get("smoke", 0)) > 0 and not p.car and not game.out_of_play() and den.is_empty()
+
+
+func puff() -> void:
+	game.own["smoke"] = int(game.own["smoke"]) - 1
+	smoke.append([p.global_position, 8.0])
+	Fx.cloud(game, p.global_position)
+	Sound.play("whoosh", -2.0, 0.55)
+	p.body.play("touch", 0.5)
+	for q in game.people:
+		if q.law() and q.mood == Person.CHASE and q.global_position.distance_to(p.global_position) < 30.0:
+			q.baffled()
+
+
+func smoky(at: Vector3) -> bool:
+	return smoke.any(func(s: Array) -> bool: return s[0].distance_to(at) < 3.6)
+
+
 ## Hands free for a coin?
 func can_toss() -> bool:
 	return p.sneaking and den.is_empty() and dragging == null and not p.car and not game.out_of_play() and not p.gun.aiming and not p.slow and not p.body.down
@@ -188,6 +209,12 @@ func _fly(at: Vector3, v: Vector3, dt: float) -> Dictionary:
 
 func _physics_process(dt: float) -> void:
 	_wait -= dt
+	for s: Array in smoke:
+		s[1] -= dt
+	smoke = smoke.filter(func(s: Array) -> bool: return s[1] > 0.0)
+	if can_puff() and Input.is_action_just_pressed("throw"):
+		puff()
+		_wait = 0.6
 	var was := path.size() > 1
 	path.clear()
 	if can_toss() and _wait <= 0.0 and Input.is_action_pressed("throw"):
@@ -221,7 +248,7 @@ func _physics_process(dt: float) -> void:
 			if f.hit:
 				c.v = c.v.bounce(f.hit.normal) * 0.42
 				c.hops += 1
-				Sound.play("tick", -5.0 - 5.0 * c.hops, 2.1 + 0.2 * c.hops)
+				Sound.play("coin", -4.0 - 6.0 * c.hops, 1.0 + 0.1 * c.hops)
 				if c.hops == 1:
 					Fx.sparks(game, f.at, Color(1.0, 0.85, 0.45), 4, f.hit.normal)
 					noise(f.at, RINGS, "coin")
