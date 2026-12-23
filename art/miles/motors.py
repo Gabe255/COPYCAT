@@ -1,4 +1,4 @@
-"""Everything that is not nailed down: cars, guns, the big wheel, the train, the Midnight Cat. Sculpted like the characters, one mesh per thing.
+"""Everything that is not nailed down: cars, the big wheel, the train, the Midnight Cat. Sculpted like the characters, one mesh per thing.
 Vertex colour is the paint; alpha 0 marks bodywork the game may repaint. Cars point along +x, wheels are separate. Usage: motors.py <output folder>"""
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -80,25 +80,6 @@ def make(kind):
               (lambda p: np.minimum(rbox([p[0], np.abs(p[1]), p[2]], (nose + 7, 26, 54), (3, 3, 18), 2), rbox(p, (nose + 7, 0, 66), (3, 40, 2.6), 2)), DARK, b, 1.6, 260)]
     if kind == "taxi": P += [(lambda p: rbox(p, (-22, 0, 152), (9, 25, 8), 4), (255, 226, 150, 120), b, 1.6, 200)]
     return P
-
-
-def pistol():
-    """Copper & Co. six-shot, no maker anybody has heard of. Grip at the origin, barrel along +x."""
-    b = (30, 4, -14, 14); body = lambda p: np.minimum(rbox(p, (8, 0, 5.5), (13, 1.5, 2.1), .8), np.minimum(rbox(p, (6, 0, 2.2), (10, 1.3, 1.6), .7), np.maximum(length(p[1], p[2] - 6) - .9, np.abs(p[0] - 20) - 3)))
-    grip = lambda p: rbox([p[0] - .28 * p[2], p[1], p[2]], (-1.8, 0, -3.4), (2.4, 1.45, 5.0), 1.1); guard = lambda p: np.maximum(np.maximum(length(p[0] - 5.2, p[2] + .6) - 3.1, 2.3 - length(p[0] - 5.2, p[2] + .6)), np.abs(p[1]) - .6)
-    return [(body, (74, 74, 92), b, .42, 500), (grip, (120, 62, 40), b, .42, 260), (guard, (74, 74, 92), b, .38, 160), (lambda p: rbox(p, (19.6, 0, 8.0), (.8, .3, .5), .2), GOLD, b, .3, 40)]
-
-
-def shotgun():
-    b = (62, 5, -14, 14); y = lambda p: p[1]
-    return [(lambda p: np.minimum(np.maximum(length(p[1], p[2] - 6.6) - 1.15, np.abs(p[0] - 32) - 28), np.maximum(length(p[1], p[2] - 4.0) - 1.0, np.abs(p[0] - 28) - 20)), (70, 70, 88), b, .5, 500), (lambda p: rbox(p, (2, 0, 4.6), (9, 1.8, 3.0), 1), (58, 58, 74), b, .5, 260),
-            (lambda p: rbox(p, (30, 0, 3.7), (8, 2.2, 2.2), 1.2), (132, 72, 44), b, .5, 200), (lambda p: smin(rbox([p[0], p[1], p[2] - .30 * (p[0] + 8)], (-20, 0, 2.6), (12, 1.7, 3.4), 1.4), rbox([p[0] - .5 * p[2], p[1], p[2]], (-6, 0, -.5), (2.4, 1.5, 4), 1.2), 2), (132, 72, 44), b, .55, 420)]
-
-
-def zapper():
-    """Dre's own: a stubby stun pistol that hums cyan."""
-    b = (24, 5, -14, 14)
-    return [(lambda p: rbox(p, (7, 0, 4.8), (10, 2.1, 3.0), 1.3), (240, 190, 60), b, .45, 400), (lambda p: rbox([p[0] - .25 * p[2], p[1], p[2]], (-1.4, 0, -3.6), (2.6, 1.6, 5.0), 1.2), DARK, b, .45, 240), (lambda p: np.minimum(rbox([p[0], np.abs(p[1]), p[2]], (18, 1.3, 5.0), (2.0, .5, .5), .3), rbox(p, (7, 0, 8.3), (6, 1.1, .8), .5)), (90, 250, 255, 170), b, .35, 240)]
 
 
 def cat():
@@ -191,7 +172,7 @@ def carve(piece, others):
     c[~lit, :3] *= (.5 + .5 * shade[~lit])[:, None]; return v / 100, t, n, c
 
 
-THINGS = {**{k: (lambda k=k: make(k)) for k in ("sedan", "sports", "van", "police", "taxi")}, "pistol": pistol, "shotgun": shotgun, "zapper": zapper, "cat": cat}
+THINGS = {**{k: (lambda k=k: make(k)) for k in ("sedan", "sports", "van", "police", "taxi")}, "cat": cat}
 GOLD = (240, 184, 84)
 
 

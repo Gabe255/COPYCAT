@@ -65,6 +65,12 @@ var left := false
 var vault := 0.0                 # how far over a wall he is, 0 to 1
 var gun: MeshInstance3D
 var _gun_kind := ""
+var one := false                  # holding it out in one hand
+var loading := 0.0                # how far through a reload
+var loot := 0.0                   # how full the bag in his left hand is
+var bag: MeshInstance3D
+var _one := 0.0
+var _slung := 0.0                 # the bag goes on his back when the gun needs both hands
 var _aim := 0.0
 var _down := 0.0
 var _turn := 0.0
@@ -115,6 +121,7 @@ func wear(new_who: String, new_skin: String) -> void:
 	_head_was = Vector3.INF
 	fresh = true
 	gun = null
+	bag = null
 	scale = Vector3.ONE * {"jade/jade": 0.92, "crew/lex": 0.92, "crew/elena": 0.95, "people/lady": 0.93, "people/sun": 0.93}.get(who, 1.0)
 	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
@@ -139,7 +146,50 @@ func hold(kind: String) -> void:
 
 
 func muzzle() -> Vector3:
-	return gun.global_transform * Vector3({"pistol": 0.24, "shotgun": 0.61, "zapper": 0.19}[_gun_kind], 0.065, 0.0) if gun else global_position + Vector3(0, 1.4, 0)
+	return gun.global_transform * Vector3(Gun.KINDS[_gun_kind].get("long", 0.35 if _gun_kind == "magnum" else 0.24), 0.065, 0.0) if gun else global_position + Vector3(0, 1.4, 0)
+
+
+## Aiming, the arms are put where the gun needs them: butt in the shoulder, off hand under the barrel.
+func _grip() -> void:
+	if _aim < 0.02:
+		return
+	var k: Dictionary = Gun.KINDS[_gun_kind]
+	var fore: Vector2 = k.get("fore", Vector2(0.015, -0.035))
+	var ahead := (Basis(Vector3.UP, _turn) * Vector3(0.0, sin(aim_pitch + 0.10 * kick), cos(aim_pitch + 0.10 * kick))).normalized()
+	var across := ahead.cross(Vector3.UP).normalized()
+	var up := across.cross(ahead)
+	var home := skel.get_bone_global_pose(_bone.ArmR).origin
+	var eye := skel.get_bone_global_pose(_bone.Head).origin
+	var busy := sin(PI * loading)                        # bringing it in to load
+	var alone := home + ahead * (0.36 if k.has("butt") else 0.47 - 0.07 * kick) + up * (0.03 + 0.05 * kick)
+	alone = alone.lerp(home + ahead * 0.27 - up * 0.06 - across * 0.10, busy)
+	var hand: Vector3 = home + ahead * (k.butt - 0.02 - 0.05 * kick) + up * 0.05 - across * 0.03 if k.has("butt") else home.lerp(eye, 0.45) + ahead * (0.50 - 0.05 * kick) + up * 0.02
+	hand = (hand - ahead * 0.07 * busy).lerp(alone, _one)
+	_reach("R", hand, home - Vector3.UP * 0.6 + across * 0.35, _aim)
+	var left_home := skel.get_bone_global_pose(_bone.ArmL).origin
+	var hold_at := (hand + ahead * (fore.x + 0.03) + up * fore.y - across * 0.02).lerp(left_home - Vector3.UP * 0.42 + ahead * 0.16, busy)
+	_reach("L", hold_at, left_home - Vector3.UP * 0.8 - across * 0.15, _aim * (1.0 - _one))
+
+
+## Shoulder and elbow bend so the wrist lands on a spot; the elbow leans towards the pole.
+func _reach(n: String, to: Vector3, pole: Vector3, much: float) -> void:
+	var a := skel.get_bone_global_pose(_bone["Arm" + n])
+	var b := skel.get_bone_global_pose(_bone["ForeArm" + n])
+	var c := skel.get_bone_global_pose(_bone["Hand" + n]).origin
+	var one := a.origin.distance_to(b.origin)
+	var two := b.origin.distance_to(c)
+	var way := a.origin.direction_to(to)
+	var far := clampf(a.origin.distance_to(to), absf(one - two) + 0.01, one + two - 0.004)
+	var side := (pole - a.origin).slide(way).normalized()
+	var x := (one * one - two * two + far * far) / (2.0 * far)
+	var elbow := a.origin + way * x + side * sqrt(maxf(one * one - x * x, 0.0))
+	var up := Quaternion(a.origin.direction_to(b.origin), a.origin.direction_to(elbow))
+	var low := Quaternion((up * (c - b.origin)).normalized(), elbow.direction_to(a.origin + way * far))
+	var root := skel.get_bone_global_pose(skel.get_bone_parent(_bone["Arm" + n])).basis.get_rotation_quaternion()
+	var q := up * a.basis.get_rotation_quaternion()
+	var r := low * up * b.basis.get_rotation_quaternion()
+	skel.set_bone_pose_rotation(_bone["Arm" + n], skel.get_bone_pose_rotation(_bone["Arm" + n]).slerp(root.inverse() * q, much))
+	skel.set_bone_pose_rotation(_bone["ForeArm" + n], skel.get_bone_pose_rotation(_bone["ForeArm" + n]).slerp(q.inverse() * r, much))
 
 
 func steady() -> bool:                # the gun is up and pointing where he looks
@@ -262,6 +312,15 @@ func _process(dt: float) -> void:
 	kick = move_toward(kick, 0.0, dt * 6.0)
 	punch = move_toward(punch, 0.0, dt * 2.7)
 	_aim = move_toward(_aim, 1.0 if aiming and gun else 0.0, dt * (7.0 if aiming else 3.5))
+	_one = lerpf(_one, 1.0 if one else 0.0, 1.0 - exp(-11.0 * dt))
+	_slung = lerpf(_slung, 1.0 if act != STAND or aiming and gun and not one else 0.0, 1.0 - exp(-8.0 * dt))
+	if (loot > 0.0) != (bag != null):
+		if bag:
+			bag.queue_free()
+			bag = null
+		else:
+			bag = Motor.piece("duffel")
+			add_child(bag)
 	_down = move_toward(_down, 1.0 if down else 0.0, dt * (2.4 if down else 0.8))
 	_turn = lerpf(_turn, twist, 1.0 - exp(-16.0 * dt))
 	_dance = lerpf(_dance, 0.0 if act == STAND else 1.0, 1.0 - exp(-6.0 * dt))
@@ -430,12 +489,19 @@ func pose(amp: float) -> void:
 		out = lerpf(out, lerpf(-0.34, 0.0, rise * 0.5 + 0.5), _air)
 		var across_body := -side * rest.w * idle * (1.0 - _dance) * (1.0 - maxf(maxf(guard, over), lie)) * (1.0 - sin(reach * PI))
 		if _aim > 0.0:                                 # the right hand holds it, the left one steadies it
-			var long := _gun_kind == "shotgun"
+			var long: bool = Gun.KINDS[_gun_kind].has("long") if _gun_kind else false
 			var arm := Vector3(0.95 if long else 1.50 + 0.16 * kick, 1.30 + 0.25 * kick if long else 0.16 + 0.20 * kick, 0.42) if side < 0.0 else Vector3(1.22 if long else 1.36, 0.42 if long else 0.52, 0.47)
-			flex = lerpf(flex, arm.x + aim_pitch * 0.75, _aim)
-			bend = lerpf(bend, arm.y, _aim)
-			out = lerpf(out, arm.z, _aim)
-			across_body = (0.20 if side < 0.0 else -0.62) * _aim
+			var busy := _aim * (1.0 if side < 0.0 else 1.0 - _one)
+			flex = lerpf(flex, arm.x + aim_pitch * 0.75, busy)
+			bend = lerpf(bend, arm.y, busy)
+			out = lerpf(out, arm.z, busy)
+			across_body = lerpf(across_body, 0.20 if side < 0.0 else -0.62, busy)
+		if bag and side > 0.0:                         # a full bag keeps that arm quiet
+			var tote := (1.0 - _slung) * (1.0 - over)
+			flex = lerpf(flex, flex * 0.30, tote)
+			bend = lerpf(bend, 0.16, tote)
+			out = lerpf(out, 0.30, tote)
+			across_body *= 1.0 - tote
 		if over > 0.0:
 			flex = lerpf(flex, 0.75 if lead else lerpf(1.35, -0.75, vault), over)
 			bend = lerpf(bend, 0.9 if lead else 0.10, over)
@@ -470,17 +536,33 @@ func pose(amp: float) -> void:
 	skel.set_bone_pose_position(_bone.Hips, _rest.Hips + Vector3((0.020 * cos(wave - 1.4) * go * (1.0 - _pace * 0.4) + 0.022 * shift), sink, 0.0))
 	skel.position.y = lerpf(0.0, -0.80 - sink, lie)
 	_bend("Hips", lerpf(tilt * 0.45, -1.50 if on_back else 1.50, lie), yaw * (1.0 - lie), (roll + bank * 0.5) * (1.0 - lie))
-	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45 + jab * (-0.35 if left else 0.35), -roll * 0.9 + bank * 0.25)
-	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55 + jab * (-0.35 if left else 0.35), -roll * 0.75 + bank * 0.25)
+	var blade := -0.62 * _aim if _gun_kind and Gun.KINDS[_gun_kind].has("butt") else 0.0      # left shoulder forward behind a long one
+	blade = lerpf(blade, 0.50 * _aim, _one)           # the right one, when that arm is out there alone
+	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45 + blade * 0.5 + jab * (-0.35 if left else 0.35), -roll * 0.9 + bank * 0.25)
+	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55 + blade * 0.5 + jab * (-0.35 if left else 0.35), -roll * 0.75 + bank * 0.25)
 	var nod := dip * (0.16 if act in [DECKS, BOUNCE] else 0.07) * (1.0 if act < TALK else 0.0)
 	var gaze := 0.22 * sin(_t * 0.31) * sin(_t * 0.17) * idle
-	_bend("Neck", -_look.y * 0.35 - tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4 + _look.x * 0.40 + jab * (0.6 if left else -0.6), -bank * 0.35)
-	_bend("Head", nod - _look.y * 0.65 - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath - (aim_pitch * 0.35 * _aim) + (0.35 * lie if on_back else -0.2 * lie) + (0.35 * d if act == COWER else 0.0), -sway * 0.45 + gaze * 0.6 + _look.x * 0.60 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
+	_bend("Neck", -_look.y * 0.35 - tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4 + _look.x * 0.40 - blade * 0.5 + jab * (0.6 if left else -0.6), -bank * 0.35)
+	_bend("Head", nod - _look.y * 0.65 - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath - (aim_pitch * 0.35 * _aim) + (0.35 * lie if on_back else -0.2 * lie) + (0.35 * d if act == COWER else 0.0), -sway * 0.45 + gaze * 0.6 + _look.x * 0.60 - blade * 0.5 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
 	if gun:
+		_grip()
 		var wrist := skel.transform * skel.get_bone_global_pose(_bone.HandR).origin
 		var elbow := skel.transform * skel.get_bone_global_pose(_bone.ForeArmR).origin
 		var along := elbow.direction_to(wrist)
 		var ahead := Basis(Vector3.UP, _turn) * Vector3(0.0, sin(aim_pitch + 0.10 * kick), cos(aim_pitch + 0.10 * kick))
 		var point := along.slerp(ahead, smoothstep(0.0, 1.0, _aim)).normalized() if along.dot(ahead) > -0.98 else ahead
 		var across := point.cross(Vector3.UP if absf(point.y) < 0.9 else Basis(Vector3.UP, _turn) * Vector3(0, 0, 1)).normalized()
-		gun.transform = Transform3D(Basis(point, across.cross(point), across), wrist + along * 0.085)
+		var tip := 0.75 * sin(PI * loading) * _aim
+		if _one > 0.5 and Gun.KINDS[_gun_kind].has("butt"):
+			tip = TAU * smoothstep(0.25, 0.8, loading) * _aim            # one wrist, all the way round
+		gun.transform = Transform3D(Basis(point, across.cross(point), across) * Basis(Vector3.BACK, tip) * Basis(Vector3.RIGHT, -0.16 * _one * _aim), wrist + along * 0.085)
+	if bag:
+		var wrist := skel.transform * skel.get_bone_global_pose(_bone.HandL).origin
+		var along := (skel.transform * skel.get_bone_global_pose(_bone.ForeArmL).origin).direction_to(wrist)
+		var swing_by := 0.20 * sin(TAU * stride_phase) * minf(_pace + 0.3, 1.0) * _go - _push.y * 0.022
+		var in_hand := Transform3D(Basis(Vector3.RIGHT, swing_by) * Basis(Vector3.BACK, 0.06 + _push.x * 0.015) * Basis(Vector3.UP, -PI / 2.0), wrist + along * 0.075 + Vector3(0.02, 0.0, 0.0))
+		var chest := skel.transform * skel.get_bone_global_pose(_bone.Chest)
+		var lean := (chest.basis * skel.get_bone_global_rest(_bone.Chest).basis.inverse()).orthonormalized()
+		var strapped := Vector3(0.45, 0.89, 0.0)
+		var on_him := Transform3D(lean * Basis(strapped, Vector3.BACK, strapped.cross(Vector3.BACK)), chest.origin + lean * Vector3(0.0, 0.08, -0.05))
+		bag.transform = in_hand.interpolate_with(on_him, smoothstep(0.0, 1.0, _slung)).scaled_local(Vector3.ONE * lerpf(0.72, 1.0, loot))

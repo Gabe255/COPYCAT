@@ -2,9 +2,13 @@ class_name Gun extends Node
 ## What is in his hands. Rubber rounds and a stun gun: people go down, sleep it off and get up again. Dre's one rule.
 
 const KINDS := {
-	"pistol": {"name": "Six-Shot", "hit": 50.0, "gap": 0.24, "clip": 6, "load": 0.95, "pellets": 1, "loose": 0.006, "far": 60.0, "sound": "shot", "kick": 0.020, "colour": Color(1.0, 0.72, 0.34), "box": 24},
-	"shotgun": {"name": "Pump", "hit": 17.0, "gap": 0.80, "clip": 5, "load": 1.5, "pellets": 8, "loose": 0.050, "far": 30.0, "sound": "boom", "kick": 0.050, "colour": Color(1.0, 0.62, 0.28), "box": 10},
-	"zapper": {"name": "Zapper", "hit": 200.0, "gap": 0.5, "clip": 1, "load": 2.0, "pellets": 1, "loose": 0.0, "far": 12.0, "sound": "zap", "kick": 0.008, "colour": Color(0.25, 0.92, 1.0), "box": 0}}
+	"pistol": {"name": "Six-Shot", "hit": 50.0, "gap": 0.24, "clip": 6, "load": 0.95, "pellets": 1, "loose": 0.006, "far": 60.0, "sound": "shot", "kick": 0.020, "colour": Color(1.0, 0.72, 0.34), "box": 24, "ammo": 40, "cost": 0, "say": "Rubber. They bounce. Please don't test that indoors."},
+	"smg": {"name": "The Buzz", "hit": 24.0, "gap": 0.085, "clip": 28, "load": 1.25, "pellets": 1, "loose": 0.020, "far": 45.0, "sound": "shot", "pitch": 1.45, "kick": 0.006, "colour": Color(0.45, 1.0, 0.82), "box": 56, "ammo": 70, "cost": 1200, "say": "Hold it down. Try not to giggle.", "long": 0.31, "butt": 0.28, "fore": Vector2(0.13, -0.03)},
+	"magnum": {"name": "Big Sal", "hit": 120.0, "gap": 0.62, "clip": 5, "load": 1.6, "pellets": 1, "loose": 0.002, "far": 80.0, "sound": "boom", "pitch": 1.30, "kick": 0.058, "shove": 6.0, "shake": 0.13, "colour": Color(1.0, 0.55, 0.30), "box": 15, "ammo": 60, "cost": 1500, "say": "One hand is a suggestion. One shot is a promise."},
+	"shotgun": {"name": "Pump", "hit": 17.0, "gap": 0.80, "clip": 5, "load": 1.5, "pellets": 8, "loose": 0.050, "far": 30.0, "sound": "boom", "kick": 0.050, "shove": 4.5, "shake": 0.10, "colour": Color(1.0, 0.62, 0.28), "box": 10, "ammo": 60, "cost": 900, "say": "Knocks people into next Tuesday. They come back Wednesday.", "long": 0.62, "butt": 0.44, "fore": Vector2(0.21, -0.005)},
+	"scope": {"name": "The Longshot", "hit": 200.0, "gap": 1.15, "clip": 4, "load": 1.9, "pellets": 1, "loose": 0.0, "far": 170.0, "sound": "boom", "pitch": 1.55, "kick": 0.036, "zoom": 15.0, "colour": Color(0.65, 0.88, 1.0), "box": 12, "ammo": 80, "cost": 2200, "say": "Two streets away and it still ruins their evening.", "long": 0.73, "butt": 0.42, "fore": Vector2(0.18, -0.015)},
+	"popper": {"name": "Party Popper", "hit": 200.0, "gap": 0.6, "clip": 1, "load": 1.7, "pellets": 1, "loose": 0.0, "far": 45.0, "sound": "boom", "pitch": 0.80, "kick": 0.060, "blast": 4.6, "shake": 0.16, "colour": Color(1.0, 0.40, 0.70), "box": 5, "ammo": 150, "cost": 2800, "say": "Confetti. So much confetti. Everybody nearby lies down.", "long": 0.34, "butt": 0.25, "fore": Vector2(0.12, -0.01)},
+	"zapper": {"name": "Zapper", "hit": 200.0, "gap": 0.5, "clip": 1, "load": 2.0, "pellets": 1, "loose": 0.0, "far": 12.0, "sound": "zap", "kick": 0.008, "colour": Color(0.25, 0.92, 1.0), "box": 0, "ammo": 0, "cost": 650, "say": "Quiet. One shot, then it sulks for two seconds."}}
 
 var player: Player
 var game: Game
@@ -19,6 +23,11 @@ var _next := 0.0
 var _up := 0.0                     # seconds the gun stays up after the last shot
 var _idle := 0.0
 var _fist := false                 # this pull was a punch
+var wheel := false                 # all of them fanned out, time holding its breath
+var pick := Vector2.ZERO           # where on the wheel he is pointing
+var _held := -1.0
+var casual := false                # held out in one hand, not shooting: a quick tap on AIM, or half a pull of the trigger
+var _tap := 0.0
 
 
 func give(kind: String, rounds: int) -> void:
@@ -34,6 +43,7 @@ func draw(kind: String) -> void:
 		return
 	now = kind
 	loading = 0.0
+	casual = false
 	if kind:
 		_last = kind
 	player.body.hold(kind)
@@ -42,9 +52,19 @@ func draw(kind: String) -> void:
 	Sound.play("empty", -12.0, 0.8)
 
 
+## What the wheel offers: empty hands first, then everything he owns.
+func all() -> Array:
+	return [""] + KINDS.keys().filter(func(k: String) -> bool: return spare.has(k))
+
+
+func picked() -> String:
+	var a := all()
+	return now if pick.length() < 0.35 else a[posmod(roundi((pick.angle() + PI / 2.0) / TAU * a.size()), a.size())]
+
+
+## A tap puts the last one away or brings it back. Held, the wheel opens.
 func swap() -> void:
-	var all := [""] + KINDS.keys().filter(func(k: String) -> bool: return spare.has(k))
-	draw(all[(all.find(now) + 1) % all.size()])
+	draw(_last if now == "" and spare else "")
 
 
 func _physics_process(dt: float) -> void:
@@ -52,7 +72,20 @@ func _physics_process(dt: float) -> void:
 	_up -= dt
 	var free := not game.out_of_play() and not player.car and not player.slow and not player.body.down
 	if free and Input.is_action_just_pressed("swap"):
-		swap()
+		_held = 0.0
+		pick = Vector2.ZERO
+	if _held >= 0.0:
+		_held += dt / Engine.time_scale
+		wheel = free and _held > 0.2
+		if not free or not Input.is_action_pressed("swap"):
+			if free and _held <= 0.2:
+				swap()
+			elif free:
+				draw(picked())
+			wheel = false
+			_held = -1.0
+	if wheel:
+		return
 	if free and now == "" and _up <= 0.0 and Input.is_action_just_pressed("fire"):       # empty hands: he can still swing
 		var foe := player.thief.in_reach()
 		if foe or spare.is_empty():
@@ -60,7 +93,14 @@ func _physics_process(dt: float) -> void:
 			player.thief.swing(foe)
 	_fist = _fist and Input.is_action_pressed("fire")
 	var pull := free and not _fist and Input.is_action_pressed("fire")
-	aiming = free and (Input.is_action_pressed("aim") or pull or _up > 0.0)
+	_tap = _tap + dt if Input.is_action_pressed("aim") else _tap
+	if free and Input.is_action_just_pressed("aim"):
+		_tap = 0.0
+	if free and Input.is_action_just_released("aim"):
+		casual = _tap < 0.2 and not casual
+	var tease := Input.get_action_raw_strength("fire") > 0.12 and not Input.is_action_pressed("fire")
+	aiming = free and (Input.is_action_pressed("aim") or pull or tease or casual or _up > 0.0)
+	casual = casual and aiming
 	if spare.is_empty():                                       # nobody has given him one yet
 		aiming = false
 	if aiming and now == "":
@@ -70,6 +110,8 @@ func _physics_process(dt: float) -> void:
 		player.body.aiming = false
 		return
 	player.body.aiming = aiming
+	player.body.one = light() and (player.body.loot > 0.0 or not Input.is_action_pressed("aim") or Vector2(player.velocity.x, player.velocity.z).length() > 3.0)
+	player.body.loading = 1.0 - loading / load_for() if loading > 0.0 else 0.0
 	_idle = 0.0 if aiming or game.heat > 0 else _idle + dt
 	if _idle > 5.0:                                            # nobody waves it about for no reason
 		draw("")
@@ -84,7 +126,7 @@ func _physics_process(dt: float) -> void:
 			if now != "zapper":
 				spare[now] -= got
 	elif clip[now] < k.clip and (clip[now] == 0 or free and Input.is_action_just_pressed("reload")) and (spare[now] > 0 or now == "zapper"):
-		loading = k.load
+		loading = load_for()
 		if now != "zapper":
 			Sound.play("reload", -9.0)
 	if not aiming:
@@ -129,14 +171,24 @@ func _find_mark(dt: float) -> void:
 		mark.stick_up(player)
 
 
+## Something he can point with one hand. The pump only when the other one is full of money.
+func light() -> bool:
+	return now in ["pistol", "smg", "magnum", "zapper"] or now == "shotgun" and player.body.loot > 0.0
+
+
+func load_for() -> float:
+	return KINDS[now].load * (1.3 if player.body.loot > 0.0 and light() else 1.0)
+
+
 func _shoot(k: Dictionary) -> void:
+	var wild := 1.6 if player.body.one else 1.0              # one hand is quick, two are accurate
 	clip[now] -= 1
 	_next = k.gap
 	_up = 0.7
 	player.body.kick = 1.0
-	player.nudge(0.0, k.kick, 1.0)
-	player.shake(0.10 if now == "shotgun" else 0.045)
-	Sound.play(k.sound, -5.0, randf_range(0.95, 1.05))
+	player.nudge(0.0, k.kick * wild, 1.0)
+	player.shake(k.get("shake", 0.025 if now == "smg" else 0.045))
+	Sound.play(k.sound, -9.0 if now == "smg" else -5.0, randf_range(0.95, 1.05) * k.get("pitch", 1.0))
 	var cam := player.cam
 	var muzzle := player.body.muzzle()
 	var straight := -cam.global_basis.z
@@ -144,7 +196,7 @@ func _shoot(k: Dictionary) -> void:
 		straight = cam.global_position.direction_to(mark.chest())
 	var struck := {}
 	for i in k.pellets:
-		var way: Vector3 = (straight + (cam.global_basis.x * randfn(0.0, 1.0) + cam.global_basis.y * randfn(0.0, 1.0)) * k.loose).normalized()
+		var way: Vector3 = (straight + (cam.global_basis.x * randfn(0.0, 1.0) + cam.global_basis.y * randfn(0.0, 1.0)) * (k.loose + 0.006 * (wild - 1.0)) * wild).normalized()
 		var start: Vector3 = cam.global_position + way * cam.global_position.distance_to(player.global_position + Vector3(0, 1.4, 0)) * 0.9
 		var hit := _ray(start, start + way * k.far)
 		var end: Vector3 = hit.position if hit else start + way * k.far
@@ -154,6 +206,9 @@ func _shoot(k: Dictionary) -> void:
 			end = near.position
 		if i < 4:
 			Fx.shot(game, muzzle, end, k.colour)
+		if k.has("blast"):
+			_pop(end - way * 0.3, k, struck)
+			continue
 		if not hit:
 			continue
 		if hit.collider is Person:
@@ -165,8 +220,24 @@ func _shoot(k: Dictionary) -> void:
 		else:
 			Fx.sparks(game, end, Color(1.0, 0.8, 0.55), 5, hit.normal)
 	for q: Person in struck:
-		q.struck(struck[q], straight * (4.5 if now == "shotgun" else 2.4), player)
+		q.struck(struck[q], (muzzle.direction_to(q.global_position) * Vector3(1, 0, 1) if k.has("blast") else straight) * k.get("shove", 2.4), player)
 	game.bang(player.global_position, now != "zapper")
+
+
+## Confetti, and everybody near it lies down.
+func _pop(at: Vector3, k: Dictionary, struck: Dictionary) -> void:
+	Fx.confetti(game, at)
+	Sound.play("sticker", -2.0, 0.7)
+	for q in game.people:
+		if not q.crew and q.down <= 0.0 and q.chest().distance_to(at) < k.blast and not _ray_wall(at, q.chest()):
+			struck[q] = k.hit
+	for c in game.traffic.cars:
+		if c.global_position.distance_to(at) < k.blast and c != player.car:
+			c.hurt(35.0)
+
+
+func _ray_wall(a: Vector3, b: Vector3) -> bool:
+	return not player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()
 
 
 func _ray(a: Vector3, b: Vector3) -> Dictionary:

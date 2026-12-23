@@ -86,6 +86,34 @@ static func sparks(on: Node3D, at: Vector3, colour: Color, n: int, away := Vecto
 	p.emitting = true
 
 
+## Every colour at once, and it takes its time coming down.
+static func confetti(on: Node3D, at: Vector3) -> void:
+	var p := _burst(on, at, 150, 2.6, Vector2(0.055, 0.085))
+	var m := p.mesh.material as StandardMaterial3D
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_DISABLED
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	p.particle_flag_rotate_y = true
+	p.explosiveness = 1.0
+	p.particle_flag_align_y = true
+	p.direction = Vector3.UP
+	p.spread = 180.0
+	p.gravity = Vector3(0, -2.6, 0)
+	p.damping_min = 3.0
+	p.damping_max = 6.0
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 11.0
+	p.angular_velocity_max = 500.0
+	p.scale_amount_curve = null
+	p.color_initial_ramp = Gradient.new()
+	p.color_initial_ramp.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+	var tones: Array[Color] = [Color(1.0, 0.25, 0.50), Color(1.0, 0.80, 0.22), Color(0.22, 0.88, 1.0), Color(0.66, 0.40, 1.0), Color(0.40, 0.95, 0.55), Color(1, 1, 1)]
+	p.color_initial_ramp.offsets = PackedFloat32Array(range(6).map(func(i: int) -> float: return i / 6.0))
+	p.color_initial_ramp.colors = PackedColorArray(tones)
+	p.emitting = true
+	pop(at, Color(1.0, 0.45, 0.75), 4.0, 14.0, 0.5)
+
+
 ## A burst of torn light where he changes.
 static func torn(on: Node3D, at: Vector3) -> void:
 	var p := _burst(on, at + Vector3(0, 0.95, 0), 46, 0.8, Vector2(0.05, 0.16))

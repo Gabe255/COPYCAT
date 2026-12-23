@@ -362,14 +362,14 @@ func get_out(c: Car) -> void:
 	Sound.play("door", -8.0)
 
 
-func drop_rounds(at: Vector3) -> void:
-	var m := Motor.piece("crate")
-	m.scale = Vector3.ONE * 0.32
+func drop_rounds(at: Vector3, kind := "pistol") -> void:
+	var m := Motor.piece("crate" if kind == "pistol" or player.gun.spare.has(kind) else kind)
+	m.scale = Vector3.ONE * (0.32 if kind == "pistol" or player.gun.spare.has(kind) else 1.25)
 	add_child(m)
-	m.global_position = at + Vector3(0, 0.02, 0)
+	m.global_position = at + Vector3(0, 0.02 if m.scale.x < 1.0 else 0.35, 0)
 	Motor.light(m, at)
 	Motor.paint(m, "want", 1.0)
-	pickups.append({"node": m, "rounds": randi_range(4, 9), "left": 60.0})
+	pickups.append({"node": m, "kind": kind, "rounds": randi_range(4, 9) * (3 if kind == "smg" else 1), "left": 60.0})
 
 
 func trouble_at(at: Vector3) -> void:                                  # no face to look for, just a place
@@ -527,8 +527,9 @@ func _physics_process(dt: float) -> void:
 		p.left -= dt
 		p.node.rotation.y += dt * 1.6
 		if p.node.global_position.distance_to(player.global_position) < 1.3 and not player.car:
-			player.gun.give("pistol", p.rounds)
-			note("+%d rounds" % p.rounds, "low")
+			var fresh: bool = p.kind != "pistol" and not player.gun.spare.has(p.kind)
+			player.gun.give(p.kind, p.rounds)
+			note(Gun.KINDS[p.kind].name if fresh else "+%d rounds" % p.rounds, "gold" if fresh else "low", "finders keepers" if fresh else "")
 			Sound.play("reload", -8.0)
 			p.left = 0.0
 		if p.left <= 0.0:

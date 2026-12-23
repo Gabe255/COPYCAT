@@ -1,10 +1,10 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "sure": "kai_4"}
-const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "sure": "Start over?"}
-const STOCK := [["rounds", "Pistol rounds x24", 40, "Rubber. They bounce. Please don't test that indoors."], ["shells", "Pump shells x10", 60, "For the loud one."], ["shotgun", "The Pump", 900, "Knocks people into next Tuesday. They come back Wednesday."],
-	["zapper", "The Zapper", 650, "Quiet. One shot, then it sulks for two seconds."], ["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
+const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4"}
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?"}
+const SHOP := ["shop", "guns", "ammo"]
+const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
 	["soles", "Soft Soles", 400, "Sneak right behind them. I tested it on Kai."], ["long", "Long Shift", 800, "Hold somebody's face nearly twice as long."]]
 
 var game: Game
@@ -84,13 +84,21 @@ func _list() -> void:
 				_row(s[1], _turn.bind(s[0], 0), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
 			_row("Back", _back)
 		"shop":
-			for s: Array in STOCK:
-				var id: String = s[0]
-				var got: bool = game.own.has(id) or game.player.gun.spare.has(id)
-				if id == "shells" and not game.player.gun.spare.has("shotgun"):
-					continue
-				_row(s[1], _buy.bind(s), "Yours" if got else "$%d" % s[2], Callable(), s[3], got or game.money < s[2])
+			_row("Guns", func() -> void: open("guns", "shop"), "", Callable(), "Rubber rounds. Everybody gets up again. House rule.")
+			_row("Rounds", func() -> void: open("ammo", "shop"), "", Callable(), "For whatever you already carry.")
+			for s: Array in GEAR:
+				_sell(s, game.own.has(s[0]))
 			_row("That's all", close)
+		"guns":
+			for k: String in Gun.KINDS:
+				if Gun.KINDS[k].cost:
+					_sell([k, Gun.KINDS[k].name, Gun.KINDS[k].cost, Gun.KINDS[k].say], game.player.gun.spare.has(k))
+			_row("Back", _back)
+		"ammo":
+			for k: String in game.player.gun.spare:
+				if Gun.KINDS[k].ammo:
+					_sell(["+" + k, "%s x%d" % [Gun.KINDS[k].name, Gun.KINDS[k].box], Gun.KINDS[k].ammo, "You have %d." % game.player.gun.spare[k]], false)
+			_row("Back", _back)
 
 
 func _play(fresh: bool) -> void:
@@ -118,17 +126,19 @@ func _turn(by: int, what: String, tapped := 0) -> void:
 	_list()
 
 
+func _sell(s: Array, got: bool) -> void:
+	_row(s[1], _buy.bind(s), "Yours" if got else "$%d" % s[2], Callable(), s[3], got or game.money < s[2])
+
+
 func _buy(s: Array) -> void:
 	game.money -= s[2]
-	match s[0]:
-		"rounds":
-			game.player.gun.give("pistol", 24)
-		"shells":
-			game.player.gun.give("shotgun", 10)
-		"shotgun", "zapper":
-			game.player.gun.give(s[0], 10)
-		_:
-			game.own[s[0]] = true
+	var id: String = s[0]
+	if id.begins_with("+"):
+		game.player.gun.give(id.substr(1), Gun.KINDS[id.substr(1)].box)
+	elif Gun.KINDS.has(id):
+		game.player.gun.give(id, Gun.KINDS[id].box)
+	else:
+		game.own[id] = true
 	Sound.play("cash", -8.0)
 	Save.store(game)
 	_list()
@@ -216,7 +226,7 @@ func _draw() -> void:
 		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w * 0.62, 0), Vector2(w * 0.34, size.y), Vector2(0, size.y)]), PackedColorArray([Color(0.05, 0.02, 0.09, 0.92), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.92)]))
 	else:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.86 * inn))
-	var tone: Color = {"shop": Color(0.88, 0.42, 0.08), "settings": Color(0.10, 0.62, 0.58), "sure": Color(0.80, 0.14, 0.17)}.get(page, Color(0.44, 0.20, 0.78))
+	var tone: Color = {"shop": Color(0.88, 0.42, 0.08), "guns": Color(0.88, 0.42, 0.08), "ammo": Color(0.88, 0.42, 0.08), "settings": Color(0.10, 0.62, 0.58), "sure": Color(0.80, 0.14, 0.17)}.get(page, Color(0.44, 0.20, 0.78))
 	var top := 96.0
 	if page == "title":
 		draw_set_transform(Vector2(70 - 60.0 * (1.0 - inn), 150), -0.05)
@@ -228,17 +238,17 @@ func _draw() -> void:
 	else:
 		if _art.has(page):                                                    # whoever this page belongs to, big, off to the right
 			var a: Texture2D = _art[page]
-			var tall := size.y * (0.62 if page == "shop" else 0.74)
+			var tall := size.y * (0.62 if page in SHOP else 0.74)
 			var wide := tall * a.get_width() / a.get_height()
 			draw_set_transform(Vector2(w - wide * 0.5 - 50.0 + 80.0 * (1.0 - inn), size.y * 0.55), -0.30)
-			draw_texture_rect(Hud.WIDE, Rect2(-wide * (0.6 if page == "shop" else 0.85), -120, wide * 1.6, 260), false, Color(tone, 0.9 * inn))
+			draw_texture_rect(Hud.WIDE, Rect2(-wide * (0.6 if page in SHOP else 0.85), -120, wide * 1.6, 260), false, Color(tone, 0.9 * inn))
 			draw_set_transform(Vector2(w - wide * 0.5 - 50.0 + 80.0 * (1.0 - inn), size.y * 0.52), 0.05)
 			draw_texture_rect(a, Rect2(-wide * 0.5, -tall * 0.5, wide, tall), false, Color(1, 1, 1, inn))
 			draw_set_transform(Vector2.ZERO)
 		draw_set_transform(Vector2(56, 74), -0.04)
 		draw_string(Hud.MARKER, Vector2(0, 0), HEAD.get(page, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Color(1, 1, 1, inn))
 		draw_set_transform(Vector2.ZERO)
-		if page == "shop":
+		if page in SHOP:
 			h._text_on(self, Vector2(60, 116), "You have $%d" % game.money, 28, Hud.GOLD)
 			top = 140.0
 	_boxes.clear()
@@ -259,7 +269,7 @@ func _draw() -> void:
 		if r.side:
 			var side: String = "<  %s  >" % r.side if on and r.step.is_valid() else r.side
 			var wide := Hud.MARKER.get_string_size(side, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-			h._text_on(self, Vector2(620 + slide - wide, y + px * 0.34), side, px, Hud.GOLD if page == "shop" and not r.off else ink, Hud.MARKER)
+			h._text_on(self, Vector2(620 + slide - wide, y + px * 0.34), side, px, Hud.GOLD if page in SHOP and not r.off else ink, Hud.MARKER)
 	if at < rows.size() and rows[at].note:
 		h._text_on(self, Vector2(64, size.y - 30), rows[at].note, 27, Color(1, 1, 1, 0.9))
 

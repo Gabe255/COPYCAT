@@ -157,7 +157,7 @@ func _process(dt: float) -> void:
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	body.watch = body.head() + turn * Vector3(0, 0, -20.0) if not game.scene else Vector3.INF      # he looks where you look
 	_low = lerpf(_low, 0.42 if sneaking else 0.0, 1.0 - exp(-7.0 * dt))
-	_sights = lerpf(_sights, 1.0 if gun.aiming else 0.0, 1.0 - exp(-13.0 * dt))
+	_sights = lerpf(_sights, (0.65 if body.one else 1.0) if gun.aiming else 0.0, 1.0 - exp(-13.0 * dt))
 	var head := _follow + Vector3(0.0, 1.50 - 0.10 * _fast - _low, 0.0)
 	var pivot := head + Basis(Vector3.UP, yaw) * Vector3(lerpf(lerpf(0.46, 0.34, _fast), 0.78, _sights), 0.12 * _sights, 0.0)
 	var space := get_world_3d().direct_space_state
@@ -170,8 +170,13 @@ func _process(dt: float) -> void:
 	var beat := sin(body.stride_phase * TAU * 2.0) * _fast * 0.0035
 	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02) + _jolt()), pivot + back * _room)
 	_swing = lerpf(_swing, clampf(wrapf(_yaw_to - yaw, -PI, PI) * 6.0, -1.0, 1.0), 1.0 - exp(-5.0 * dt))
-	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), 50.0, _sights)
-	body.visible = (back * _room).length() > 0.75 or game.scene
+	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), Gun.KINDS[gun.now].get("zoom", 50.0) if gun.now else 50.0, _sights)
+	body.visible = (back * _room).length() > 0.75 and not scoped() or game.scene
+
+
+## Looking down the scope: everything else goes dark.
+func scoped() -> bool:
+	return gun.now != "" and Gun.KINDS[gun.now].has("zoom") and _sights > 0.7
 
 
 ## How much of this move the camera can make before touching something (0..1).
@@ -306,7 +311,10 @@ func _drive(dt: float) -> void:
 func _aim(by: Vector2) -> void:
 	if by == Vector2.ZERO:
 		return
-	by *= look_speed * Vector2(1.0, -1.0 if look_flip else 1.0)
+	if gun.wheel:                                 # the same thumb chooses from the wheel
+		gun.pick = (gun.pick + by * 9.0).limit_length(1.0)
+		return
+	by *= look_speed * Vector2(1.0, -1.0 if look_flip else 1.0) * (0.35 if scoped() else 1.0)
 	_idle_look = 0.0
 	_yaw_to = wrapf(_yaw_to - by.x, -PI, PI)
 	_pitch_to = clampf(_pitch_to - by.y, -1.15, 0.7)
@@ -353,7 +361,7 @@ func _physics_process(dt: float) -> void:
 	body.act = pose if game.scene else Avatar.GROOVE if _still > 0.7 else Avatar.STAND
 	if gun.aiming:
 		_run_on = false
-	var top := 2.5 if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
+	var top := (lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length())) if gun.light() and not Input.is_action_pressed("aim") else 2.5) if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)).normalized() * minf(want.length() / 0.55, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var grip := (13.0 if want.length() > 0.1 else 17.0) if is_on_floor() else 5.0         # metres per second, per second: he has weight

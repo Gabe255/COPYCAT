@@ -227,7 +227,7 @@ func _process(dt: float) -> void:
 		n[2] += dt
 	_snaps = _snaps.filter(func(n: Array) -> bool: return n[2] < 4.2)
 	_slow = maxf(_slow - dt, 0.0)
-	Engine.time_scale = 0.35 if _slow > 0.0 else 1.0
+	Engine.time_scale = 0.2 if game.player.gun.wheel else 0.35 if _slow > 0.0 else 1.0
 	_talk_for = maxf(_talk_for - dt, 0.0)
 	if _talk_for <= 0.0 and game.film <= 0.0 and _queue:
 		var next: Array = _queue.pop_front()
@@ -401,6 +401,8 @@ func _draw() -> void:
 		_painted(at, n[0], 38 if i == 0 else 26, Color(n[1], a), -0.045, 1.0 + 0.8 * (1.0 - _slap(n[2])), Color(0.09, 0.05, 0.13, a) if n[1] == GOLD else Color(1, 1, 1, a))
 		if n[3] and i == 0:
 			_text(at + Vector2(-200, 50), n[3], 25, Color(1, 1, 1, a * smoothstep(0.12, 0.3, n[2])), HORIZONTAL_ALIGNMENT_CENTER, 400)
+	if game.player.gun.wheel:
+		_draw_wheel()
 	_draw_card(w)
 	_draw_title(w)
 	_draw_snaps(w)
@@ -631,7 +633,9 @@ func _draw_gun(w: float) -> void:
 		_text(at + Vector2(-260, 62), "charging" if g.loading > 0.0 else "ready", 24, CYAN, HORIZONTAL_ALIGNMENT_RIGHT, 312)
 	else:
 		_text(at + Vector2(-260, 64), "%d / %d" % [g.clip[g.now], g.spare[g.now]], 30, RED if g.clip[g.now] == 0 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 312, MARKER)
-	if g.aiming:
+	if game.player.scoped():
+		_draw_scope(g)
+	elif g.aiming:
 		var c := size * 0.5
 		var tone := RED if g.mark else Color.WHITE
 		var wide: float = 9.0 + 260.0 * k.loose + 14.0 * game.player.body.kick
@@ -642,6 +646,51 @@ func _draw_gun(w: float) -> void:
 			draw_line(c + d * wide, c + d * (wide + 9.0), tone, 2.5)
 		if g.loading > 0.0:
 			draw_arc(c, 24.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - g.loading / k.load), 40, CYAN, 4.0, true)
+
+
+## Down the glass of the Longshot.
+func _draw_scope(g: Gun) -> void:
+	var c := size * 0.5
+	var r := size.y * 0.46
+	draw_arc(c, r + size.x * 0.5, 0.0, TAU, 96, Color(0.02, 0.01, 0.03), size.x, false)
+	for i in 6:
+		draw_arc(c, r - i * 5.0, 0.0, TAU, 96, Color(0.02, 0.01, 0.03, 0.5 - i * 0.08), 6.0, true)
+	var tone := RED if g.mark else Color(0.65, 0.92, 1.0, 0.9)
+	for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+		draw_line(c + d * 14.0, c + d * r * 0.94, tone, 1.6, true)
+		draw_line(c + d * r * 0.45, c + d * r * 0.94, tone, 4.0, true)
+		for i in 4:
+			var at: Vector2 = c + d * (40.0 + 32.0 * i)
+			draw_line(at - d.orthogonal() * 6.0, at + d.orthogonal() * 6.0, tone, 1.6, true)
+	draw_circle(c, 2.4, tone)
+	if g.loading > 0.0:
+		draw_arc(c, 24.0, -PI / 2.0, -PI / 2.0 + TAU * (1.0 - g.loading / Gun.KINDS[g.now].load), 40, CYAN, 4.0, true)
+
+
+## Everything he owns in a ring, and time nearly stopped while he makes up his mind.
+func _draw_wheel() -> void:
+	var g := game.player.gun
+	var all := g.all()
+	var c := size * 0.5
+	var pick := g.picked()
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.62))
+	for i in all.size():
+		var kind: String = all[i]
+		var a := i * TAU / all.size() - PI / 2.0
+		var half := PI / all.size() - 0.03
+		var on := kind == pick
+		draw_arc(c, 205.0, a - half, a + half, 24, Color(VIOLET, 0.92) if on else INK, 150.0 if on else 134.0)
+		draw_arc(c, 284.0 if on else 274.0, a - half, a + half, 24, CYAN if on else Color(1, 1, 1, 0.18), 5.0, true)
+		var at := c + Vector2.from_angle(a) * 206.0
+		if kind:
+			draw_texture_rect(_guns[kind], Rect2(at - Vector2(63, 48) * (1.12 if on else 0.95), Vector2(126, 84) * (1.12 if on else 0.95)), false, Color.WHITE if on else Color(0.8, 0.78, 0.88))
+			_text(at + Vector2(-70, 58), "%d" % (g.clip[kind] + g.spare[kind]) if kind != "zapper" else "quiet", 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 140, MARKER)
+		else:
+			_text(at + Vector2(-70, 10), "Hands", 28, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 140, MARKER)
+	draw_circle(c, 118.0, INK)
+	_text(c + Vector2(-110, 8), Gun.KINDS[pick].name if pick else "Empty", 32, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 220, MARKER)
+	if g.pick.length() > 0.05:
+		draw_line(c + g.pick.normalized() * 96.0, c + g.pick.normalized() * 116.0, CYAN, 7.0, true)
 
 
 func _eye(c: Vector2, open: bool) -> void:

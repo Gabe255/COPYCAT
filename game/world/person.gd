@@ -272,8 +272,9 @@ func struck(by: float, push: Vector3, p: Player = null) -> void:
 		mood = CALM
 		says = ""
 		if law():
+			var had := body._gun_kind if body._gun_kind else "pistol"
 			body.hold("")
-			game.drop_rounds(global_position + push.normalized() * 0.6)
+			game.drop_rounds(global_position + push.normalized() * 0.6, had)
 	elif law() and p:
 		_chase(p)
 		_dazed = 0.62                      # seeing stars: no grabbing, no shooting
@@ -400,8 +401,8 @@ func stand_down() -> void:
 ## Weapons out: stands his ground, takes aim, and is not a very good shot at somebody who keeps moving.
 func _shoot(p: Player, near: float, dt: float) -> bool:
 	var ready := game.heat >= 3 and _lost < 0.4 and near < 26.0 and near > 2.6 and fposmod(_tick / 60.0 + get_index() * 0.7, 4.4) < 2.7
-	if ready and body.gun == null:
-		body.hold("pistol")
+	if ready and body.gun == null:                        # the more they want him, the bigger the case they open
+		body.hold("shotgun" if game.heat >= 5 and get_index() % 3 == 0 else "smg" if game.heat >= 4 and get_index() % 2 else "pistol")
 	body.aiming = ready
 	if not ready:
 		_aimed = 0.0
@@ -411,10 +412,11 @@ func _shoot(p: Player, near: float, dt: float) -> bool:
 	body.aim_pitch = atan2(at.y - chest().y - 0.1, Vector2(at.x - global_position.x, at.z - global_position.z).length())
 	_aimed += dt
 	if _aimed > 0.75 and _aimed > _fire_in:
-		_fire_in = _aimed + randf_range(0.65, 1.15)
+		var auto := body._gun_kind == "smg"
+		_fire_in = _aimed + (randf_range(0.10, 0.16) if randf() < 0.75 else 0.9) * 1.0 if auto else _aimed + randf_range(0.65, 1.15)
 		body.kick = 1.0
-		Sound.play("shot", clampf(-8.0 - near * 0.25, -18.0, -8.0), randf_range(0.86, 0.95))
-		var good := clampf(0.62 - near * 0.012 - Vector2(p.velocity.x, p.velocity.z).length() * 0.055, 0.08, 0.6)
+		Sound.play("shot", clampf(-8.0 - near * 0.25, -18.0, -8.0), randf_range(0.86, 0.95) * Gun.KINDS[body._gun_kind].get("pitch", 1.0))
+		var good := (0.45 if auto else 1.0) * clampf(0.62 - near * 0.012 - Vector2(p.velocity.x, p.velocity.z).length() * 0.055, 0.08, 0.6)
 		var hit := randf() < good
 		var end := at if hit else at + Vector3(randf_range(-0.9, 0.9), randf_range(-0.3, 0.9), randf_range(-0.9, 0.9))
 		if not hit:
@@ -426,7 +428,7 @@ func _shoot(p: Player, near: float, dt: float) -> bool:
 			if randf() < 0.3:
 				p.hurt(7.0)
 		elif hit:
-			p.hurt(8.0 + 1.5 * game.heat, body.muzzle().direction_to(end) * 0.8)
+			p.hurt((8.0 + 1.5 * game.heat) * (0.45 if auto else 1.0), body.muzzle().direction_to(end) * 0.8)
 	if _aimed < 0.1:
 		_fire_in = randf_range(0.8, 1.2)
 	return true

@@ -76,7 +76,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag:
 		if e.index == _move_id:
 			stick = ((e.position - _home) / R).limit_length(1.0)
-		elif e.index == _look_id or _down.get(e.index, "") in ["fire", "aim"]:      # the shooting thumb can still look around
+		elif e.index == _look_id or _down.get(e.index, "") in ["fire", "aim", "swap"]:      # the shooting thumb can still look around
 			_look += e.relative
 	elif e is InputEventJoypadButton or e is InputEventKey or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
 		active = false

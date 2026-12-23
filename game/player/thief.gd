@@ -79,6 +79,7 @@ func behind(q: Person) -> bool:
 
 
 func _physics_process(dt: float) -> void:
+	player.body.loot = clampf(worth() / 3500.0, 0.2, 1.0) if worth() >= 300 else 0.0      # past pocket money he needs the bag
 	_again -= dt
 	if _lands > 0.0:
 		_lands -= dt
