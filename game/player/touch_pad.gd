@@ -32,6 +32,7 @@ var _move_id := -1
 var _look_id := -1
 var _home := Vector2.ZERO
 var _look := Vector2.ZERO
+var _look_at := Vector2.ZERO
 var diagnostic_events := {"duplicate_touch": 0, "orphan_stick": 0, "slow_samples": 0}
 var _diagnostic_clock := 0.0
 var _low_fps_streak := 0
@@ -83,14 +84,15 @@ func _input(e: InputEvent) -> void:
 			_down[event.index] = a
 			if not held:
 				Input.action_press(a)
-		elif event.position.x < size.x * 0.45:
-			if _move_id < 0:
-				_move_id = event.index
-				_home = event.position
-				stick = Vector2.ZERO
-				rush = false
+		elif event.position.x < size.x * 0.5 and _move_id < 0:
+			_move_id = event.index
+			_home = event.position
+			stick = Vector2.ZERO
+			rush = false
 		elif _look_id < 0:
+			# A second free finger can look even near the middle of the screen.
 			_look_id = event.index
+			_look_at = event.position
 	elif e is InputEventScreenDrag:
 		if not is_visible_in_tree() or get_tree().paused:
 			return
@@ -100,7 +102,9 @@ func _input(e: InputEvent) -> void:
 			stick = by.limit_length(1.0)
 			rush = not driving and by.length() > (1.15 if rush else 1.55)
 		elif event.index == _look_id:
-			_look += event.relative
+			# Absolute local positions stay independent of other moving fingers.
+			_look += event.position - _look_at
+			_look_at = event.position
 	elif _move_id < 0 and _look_id < 0 and _down.is_empty():
 		if e is InputEventJoypadButton and e.pressed or e is InputEventKey and e.pressed and not e.echo or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
 			active = false
@@ -114,6 +118,7 @@ func _release_finger(index: int) -> void:
 		rush = false
 	if index == _look_id:
 		_look_id = -1
+		_look_at = Vector2.ZERO
 	if _down.has(index):
 		var action: String = _down[index]
 		_down.erase(index)
@@ -130,6 +135,7 @@ func drop() -> void:
 	stick = Vector2.ZERO
 	rush = false
 	_look = Vector2.ZERO
+	_look_at = Vector2.ZERO
 
 
 func _notification(what: int) -> void:
