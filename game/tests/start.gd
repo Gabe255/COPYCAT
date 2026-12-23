@@ -8,7 +8,7 @@ var fails := 0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	seed(4)
-	for f: String in [Save.AT, Save.PREFS]:
+	for f: String in [Save.AT, Save.AT + ".bak", Save.PREFS]:
 		if FileAccess.file_exists(f):
 			DirAccess.rename_absolute(f, f + ".mine")               # put back at the end
 	Game.intro = true
@@ -62,6 +62,7 @@ func _ready() -> void:
 	game.side.found["3"] = true
 	game.story.step = 3
 	Save.store(game)
+	Save.store(game)                                              # the copy beside it is the save before this one
 	game.queue_free()
 	await _wait(0.3)
 	await _new()
@@ -76,8 +77,14 @@ func _ready() -> void:
 	await _new()
 	await _press("ui_accept")
 	await _wait(0.5)
-	_ok(game.story.step == 0 and game.money == 0, "a broken save starts over instead of crashing")
-	for f: String in [Save.AT, Save.PREFS]:
+	_ok(game.story.step == 3 and game.money == 777, "a broken save falls back to the copy kept beside it ($%d, job %d, copy: %s)" % [game.money, game.story.step, FileAccess.file_exists(Save.AT + ".bak")])
+	for f: String in [Save.AT, Save.AT + ".bak"]:
+		FileAccess.open(f, FileAccess.WRITE).store_string("{ broken")
+	game.queue_free()
+	await _wait(0.3)
+	await _new()
+	_ok(game.menu.rows[0].text == "Play", "with both broken it starts over instead of crashing")
+	for f: String in [Save.AT, Save.AT + ".bak", Save.PREFS]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
 		if FileAccess.file_exists(f + ".mine"):

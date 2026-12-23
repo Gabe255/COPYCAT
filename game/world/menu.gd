@@ -112,6 +112,8 @@ func _list() -> void:
 			_row("Settings", func() -> void: open("settings", "pause"))
 			_row("Diagnostics", func() -> void: open("diagnostics", "pause"))
 			_row("Report a problem", func() -> void: open("report", "pause"), "", Callable(), "Review a report before opening GitHub.")
+			_row("Back to last save", restore, "", Callable(), "Hold it. Goes back to the last time the game saved. Your save is not changed." if Save.exists() else "Nothing saved yet.", not Save.exists())
+			_careful()
 			_row("Save and quit", _quit)
 			_careful()
 		"diagnostics":
@@ -281,6 +283,17 @@ func _report_problem(include_diagnostics: bool) -> void:
 	var err := OS.shell_open(url)
 	if err != OK:
 		DisplayServer.clipboard_set(url)
+
+
+## Start again from the file, without writing to it first. For when something has gone wrong and there is no way out.
+func restore(reload := true) -> void:
+	if not Save.exists():
+		return
+	get_tree().paused = false
+	City.go(Save.city())
+	City.landed = true
+	if reload:
+		get_tree().reload_current_scene()
 
 
 func _quit() -> void:
