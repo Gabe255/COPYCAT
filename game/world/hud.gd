@@ -19,6 +19,7 @@ const RED := Color(1.0, 0.27, 0.30)
 var MAP := Rect2(22, 22, 208, 188)       # up here for thumbs, down in the corner for everybody else
 const PER_M := 2.3
 const PAUSE := Vector2(262, 48)
+const PHONE := Vector2(324, 48)
 static var plan := {}      # the town from above
 
 var game: Game
@@ -339,7 +340,7 @@ func _process(dt: float) -> void:
 	touch.driving = game.player.car != null
 	MAP.position.y = 22.0 if touch.active else size.y - MAP.size.y - 62.0
 	_map.position = MAP.position
-	touch.spots = {"swap": [_plate_at(), 40.0], "pause": [PAUSE, 26.0], "map": [MAP.get_center(), 80.0]}
+	touch.spots = {"swap": [_plate_at(), 40.0], "pause": [PAUSE, 26.0], "phone": [PHONE, 26.0], "map": [MAP.get_center(), 80.0]}
 	touch.progress = t.hold
 	touch.faces.clear()
 	for i in t.faces.size():
@@ -439,6 +440,11 @@ func _draw() -> void:
 		_plate(Rect2(PAUSE - Vector2(20, 20), Vector2(40, 40)))
 		draw_rect(Rect2(PAUSE + Vector2(-9, -9), Vector2(6, 18)), Color(1, 1, 1, 0.85))
 		draw_rect(Rect2(PAUSE + Vector2(3, -9), Vector2(6, 18)), Color(1, 1, 1, 0.85))
+	if game.player.touch.active:
+		_plate(Rect2(PHONE - Vector2(23, 23), Vector2(46, 46)))
+		draw_rect(Rect2(PHONE - Vector2(10, 16), Vector2(20, 32)), Color.WHITE, false, 2.5)
+		draw_line(PHONE + Vector2(-5, 10), PHONE + Vector2(5, 10), Color.WHITE, 2.0, true)
+		_text(PHONE + Vector2(-32, 39), "PHONE", 16, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 64)
 	# faces: his own and the ones he has copied, with what is left in him around the one he wears
 	for i in Thief.SLOTS:
 		var c := _face_at(i)
