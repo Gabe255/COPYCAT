@@ -7,7 +7,7 @@ const SIGNS := ["signs", "neon"]
 const UP := {"losangeles": AABB(Vector3(66, 0, -42), Vector3(40, 30, 84))}       # high ground he can reach: the hill in LA, elsewhere the party roof
 const PARTY := AABB(Vector3(-12, 0, -30), Vector3(44, 30, 26))
 const CUTOUT := ["leaves", "fence", "frond"]
-const NOT_SOLID := ["leaves", "glow", "windows", "signs", "marks", "neon", "towers", "vice", "frond", "lobby", "lot", "reel", "leds", "rooms"]
+const NOT_SOLID := ["leaves", "glow", "windows", "signs", "marks", "neon", "towers", "vice", "north", "frond", "lobby", "lot", "reel", "leds", "rooms"]
 
 static var screens: ShaderMaterial          # the wall of them on Stage 9, for whoever wants to be on it
 static var show: ShaderMaterial             # and the big one at the drive-in

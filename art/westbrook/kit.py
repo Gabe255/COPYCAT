@@ -1,8 +1,8 @@
 """Building kit: collects quads by material, in metres (x east, y north, z up)."""
 import numpy as np
-from textures import LOT, MARKS, SIGNS, VICE
+from textures import LOT, MARKS, NORTH, SIGNS, VICE
 
-GLOW = {"windows", "signs", "marks", "glow", "towers", "vice", "lot", "reel", "leds", "rooms"}          # shine on their own, everything else is lit by the bake
+GLOW = {"windows", "signs", "marks", "glow", "towers", "vice", "north", "lot", "reel", "leds", "rooms"}          # shine on their own, everything else is lit by the bake
 HIDDEN = "col"                                          # collision only
 Z = np.array([0, 0, 1.0])
 
@@ -69,8 +69,8 @@ class Kit:
         for a, b in zip(pts[:-1], pts[1:]): self.tube(mat, a, b, r, n=n, col=col, cap=False)
 
     def sign(self, name, o, u, v, power=1.0, pad=0.0):
-        x, y, w, h = SIGNS.get(name) or MARKS.get(name) or VICE.get(name) or LOT[name]; e = 3 / 2048; S = 2048 if name in SIGNS else 1024
-        self.quad("signs" if name in SIGNS else "marks" if name in MARKS else "vice" if name in VICE else "lot", o, u, v, (x / 2048 + e, y / S + e, (x + w) / 2048 - e, (y + h) / S - e), np.array([1, 1, 1.]) * power ** (1 / 2.2))
+        x, y, w, h = SIGNS.get(name) or MARKS.get(name) or VICE.get(name) or NORTH.get(name) or LOT[name]; e = 3 / 2048; S = 2048 if name in SIGNS else 1024
+        self.quad("signs" if name in SIGNS else "marks" if name in MARKS else "vice" if name in VICE else "north" if name in NORTH else "lot", o, u, v, (x / 2048 + e, y / S + e, (x + w) / 2048 - e, (y + h) / S - e), np.array([1, 1, 1.]) * power ** (1 / 2.2))
 
     def light(self, p, col, power, size=.25, down=False):
         self.lights.append((*p, *lin(col), power, size, float(down)))
@@ -138,7 +138,7 @@ class Kit:
         for a in (0.0, width - .5): self.box("concrete", o + hu * (a + .25) - n * .05, (.5, .5, h), yaw, np.asarray(frame) * 1.1)
         self.quad("plain", o + hu * .5 + Z * top, hu * (width - 1), Z * (h - top), col=np.asarray(frame) * .8)
         spans = [(.5, dx), (dx + dw, width - .5)] if doors else [(.5, width - .5)]
-        view = dict(pizza=7, barber=6, surf=5, kicks=5, gelato=4, bodega=0, conch=7, noodle=7, diner=7, pawn=3).get(name, view)      # nobody sells pizza in a library
+        view = dict(pizza=7, barber=6, surf=5, kicks=5, gelato=4, bodega=0, conch=7, noodle=7, diner=7, pawn=3, coffee=4, books=3, bakery=4, corner=0, tools=0, token2=2).get(name, view)      # nobody sells pizza in a library
         see, x, y, w, hh = ("lobby", 0, 0, 2048, 2048) if view == "lobby" else ("rooms", 0, view, 1, 1)
         for a, b in spans:
             self.box("wood", o + hu * (a + b) / 2 - n * .12, (b - a, .24, .55), yaw, np.asarray(frame) * 1.25)

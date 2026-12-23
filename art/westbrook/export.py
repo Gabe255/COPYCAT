@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 
 EXPOSE, RANGE = 1.18, 6.0
-GLOWS = ("windows", "signs", "marks", "glow", "towers", "neon", "vice", "lobby", "lot", "reel", "leds", "rooms")
+GLOWS = ("windows", "signs", "marks", "glow", "towers", "neon", "vice", "north", "lobby", "lot", "reel", "leds", "rooms")
 
 
 def finish_light(d, col, glow, city):

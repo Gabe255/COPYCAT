@@ -155,6 +155,9 @@ VICE = {  # Miami's sheet, 2048 x 1024
 LOT = {  # Los Angeles, 2048 x 1024
     "halfmoon": (0, 0, 1024, 192), "palisade": (1024, 0, 1024, 192), "moonbeam": (0, 192, 1024, 192), "comet": (1024, 192, 1024, 192), "vintage": (0, 384, 768, 144), "golden": (768, 384, 768, 144), "juice": (0, 528, 768, 144), "tacos": (768, 528, 768, 144),
     "faux": (0, 672, 768, 144), "dozen": (768, 672, 768, 144), "regret": (0, 816, 768, 144), "showing2": (768, 816, 768, 208), "stage4": (1536, 384, 256, 256), "stage9": (1792, 384, 256, 256), "mirr": (1536, 640, 512, 128), "moon": (1536, 768, 128, 128), "rex": (1664, 768, 192, 256), "two": (1856, 768, 192, 256), "live": (1536, 896, 128, 64), "quiet": (1536, 960, 128, 64), "wardrobe": (0, 960, 768, 64)}
+NORTH = {  # north of the tracks, 2048 x 1024
+    "library": (0, 0, 1024, 192), "market": (1024, 0, 1024, 192), "rec": (0, 192, 1024, 192), "coffee": (1024, 192, 1024, 192), "books": (0, 384, 1024, 192), "bakery": (1024, 384, 1024, 192), "token2": (0, 576, 1024, 192), "corner": (1024, 576, 1024, 192),
+    "linden": (0, 768, 304, 72), "heron": (304, 768, 304, 72), "fern": (608, 768, 304, 72), "parksign": (0, 840, 608, 96), "tools": (1024, 768, 1024, 192), "bus": (608, 840, 304, 96), "menu0": (912, 768, 112, 168)}
 MARKS = {  # second sheet, 2048 x 1024
     "lantern": (0, 0, 1024, 192), "cinema": (1024, 0, 1024, 192), "showing": (0, 192, 1024, 128), "noodle": (1024, 192, 1024, 192), "pawn": (0, 320, 1024, 192), "diner": (1024, 384, 1024, 192), "pier": (0, 512, 1024, 192), "florist": (1024, 576, 1024, 192),
     "hotel": (0, 704, 160, 320), "banner": (160, 704, 192, 320), "paint0": (352, 704, 192, 256), "paint1": (544, 704, 192, 256), "paint2": (736, 704, 192, 256), "paint3": (928, 768, 256, 192), "staff": (1184, 768, 256, 96), "exit": (1184, 864, 256, 96),
@@ -415,6 +418,26 @@ def moon_face(d, cx, cy, q, col, back):
     d.ellipse((cx - q, cy - q, cx + q, cy + q), fill=col); d.ellipse((cx - q * .35, cy - q * 1.05, cx + q * 1.45, cy + q * .75), fill=back)
 
 
+def north():
+    """What it says over the doors north of the tracks."""
+    sheet = Image.new("RGB", (2048, 1024), (18, 16, 24))
+    def board(name, bg, text, k, fill, line, sub=None, glow=5):
+        x, y, w, h = NORTH[name]; im = Image.new("RGB", (w, h), bg); d = ImageDraw.Draw(im); d.rounded_rectangle((8, 8, w - 9, h - 9), 18, outline=line, width=5)
+        put(im, text, k, (50, 26, w - 100, h - (78 if sub else 52)), fill, glow)
+        if sub: put(im, sub, "bebas", (60, h - 50, w - 120, 28), line)
+        sheet.paste(im, (x, y))
+    board("library", (30, 38, 52), "WESTBROOK LIBRARY", "bebas", (255, 238, 200), (214, 190, 140), "OPEN LATE  .  WHISPER ANYWAY", 3); board("market", (58, 26, 20), "MARKET HALL", "bungee", (255, 200, 110), (255, 150, 90), "FRUIT  .  FLOWERS  .  THINGS IN JARS")
+    board("rec", (20, 40, 66), "WESTBROOK REC", "bungee", (150, 220, 255), (255, 200, 90), "HOOPS  .  CHESS  .  NO DUNKING ON KIDS"); board("coffee", (44, 28, 22), "Second Wind Coffee", "script", (255, 222, 170), (220, 150, 90))
+    board("books", (24, 44, 38), "Paper Moth Books", "script", (240, 236, 200), (150, 210, 170)); board("bakery", (92, 44, 52), "Crumb Service", "script", (255, 226, 214), (255, 180, 170))
+    board("token2", (16, 14, 40), "NEXT TO LAST TOKEN", "monoton", (255, 120, 210), (90, 246, 236), None, 6); board("corner", (22, 50, 44), "CORNER LOT GROCERY", "bungee", (255, 220, 120), (130, 220, 170), "MILK  .  EGGS  .  GOSSIP")
+    board("tools", (70, 46, 14), "RIGHTY TIGHTY TOOLS", "bebas", (255, 214, 90), (255, 240, 200), None, 3)
+    for n, t in (("linden", "LINDEN ST"), ("heron", "HERON ST"), ("fern", "FERN ST"), ("parksign", "LINDEN PARK"), ("bus", "BUS")):
+        x, y, w, h = NORTH[n]; im = Image.new("RGB", (w, h), (24, 60, 110) if n == "bus" else (24, 96, 72)); d = ImageDraw.Draw(im); d.rectangle((4, 4, w - 5, h - 5), outline=(230, 236, 230), width=3); put(im, t, "bebas", (22, 12, w - 44, h - 24), (240, 244, 240)); sheet.paste(im, (x, y))
+    x, y, w, h = NORTH["menu0"]; im = Image.new("RGB", (w, h), (34, 38, 40)); d = ImageDraw.Draw(im); put(im, "TODAY", "marker", (12, 10, w - 24, 30), (250, 240, 220))
+    for i, t in enumerate(("hot", "hotter", "iced", "ask")): put(im, t, "marker", (16, 50 + i * 27, w - 32, 22), ((255, 200, 120), (240, 240, 230))[i % 2])
+    sheet.paste(im, (x, y)); sheet.save(OUT + "north.png", optimize=True)
+
+
 def lot():
     """Los Angeles: neon and painted boards, and what the drive-in is showing."""
     sheet = Image.new("RGB", (2048, 1024), (16, 12, 20)); cream, red, teal, gold, pink = (255, 240, 212), (235, 70, 56), (70, 214, 205), (255, 196, 84), (255, 120, 150)
@@ -511,4 +534,4 @@ def rooms(src):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    surfaces(); windows(); signs(); marks(); art(); vice(); lot(); lobby(); skyline()
+    surfaces(); windows(); signs(); marks(); art(); vice(); north(); lot(); lobby(); skyline()
