@@ -119,11 +119,13 @@ func _list() -> void:
 			_row("Input mode", Callable(), "Touch" if game.player.touch.active else "Controller" if game.player.touch.pad else "Keyboard", Callable(), "", true)
 			_row("Reset touch input", func() -> void: game.player.touch.drop(); _list(), "", Callable(), "Clears stuck fingers and buttons.")
 			_row("Detected glitches", Callable(), str(game.player.touch.diagnostic_events.values().reduce(func(total: int, n: int) -> int: return total + n, 0)), Callable(), game.player.touch.diagnostic_summary(), true)
+			_row("Browser diagnostics", Callable(), "", Callable(), _browser_diagnostics(), true)
 			_row("Review bug report", func() -> void: open("report", "diagnostics"))
 			_row("Refresh diagnostics", _list)
 			_row("Back", _back)
 		"report":
 			_row("Report preview", Callable(), "", Callable(), game.player.touch.diagnostic_summary(), true)
+			_row("Browser preview", Callable(), "", Callable(), _browser_diagnostics(), true)
 			_row("Open report with diagnostics", _report_problem.bind(true), "", Callable(), "Shares these counts in a public GitHub issue draft. Review it before submitting.")
 			_row("Open blank report", _report_problem.bind(false), "", Callable(), "No diagnostic counts included.")
 			_row("Back", _back)
@@ -252,12 +254,29 @@ func _play(fresh: bool) -> void:
 	game.start(fresh)
 
 
+func _browser_diagnostics() -> String:
+	if not OS.has_feature("web"):
+		return "Browser diagnostics are available in the web build."
+	var raw: Variant = JavaScriptBridge.eval("typeof window.copycatDiagnostics === 'function' ? window.copycatDiagnostics() : '{}'", true)
+	if not raw is String:
+		return "Browser counters unavailable."
+	var data: Variant = JSON.parse_string(raw)
+	if not data is Dictionary or data.is_empty():
+		return "Browser counters unavailable."
+	var parts := PackedStringArray()
+	for key: String in ["browserErrors", "rejectedPromises", "graphicsLosses", "touchCancels", "frameStalls"]:
+		var n: Variant = data.get(key, 0)
+		if n is int or n is float:
+			parts.append("%s: %d" % [key, clampi(int(n), 0, 9999)])
+	return " | ".join(parts)
+
+
 func _report_problem(include_diagnostics: bool) -> void:
 	var target := "https://github.com/Gabe255/COPYCAT/issues/new"
 	var heading := "COPYCAT bug report"
 	var description := "What happened?\n\nExpected behavior:\n\nDevice and browser (optional):\n\nBuild version (if known):\n"
 	if include_diagnostics:
-		description += "\nLocal diagnostics (review before sharing):\n" + game.player.touch.diagnostic_summary() + "\n"
+		description += "\nLocal diagnostics (review before sharing):\n" + game.player.touch.diagnostic_summary() + "\n" + _browser_diagnostics() + "\n"
 	var url := target + "?title=" + heading.uri_encode() + "&body=" + description.uri_encode()
 	var err := OS.shell_open(url)
 	if err != OK:
