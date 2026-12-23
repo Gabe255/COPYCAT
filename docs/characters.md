@@ -27,7 +27,7 @@ Both alive. Names, looks and jobs undecided. Their mother knows more about the c
 24, short curly hair, red/cream/black racing jacket, cargos, sarcastic longtime friend. The driver.
 
 ## Dre
-Mechanic, short twists, olive utility vest, cream tee, charcoal coveralls tied at waist, orange accents, competitive, charismatic, garage hangout.
+33, the oldest of the crew and built like a tank: high top with faded sides, full beard, no grey. Mechanic. Olive utility vest, cream tee, charcoal coveralls tied at waist, orange accents, competitive, charismatic, garage hangout. (Director's change; his reference sheet still shows the younger, slimmer Dre with twists and goggles.)
 
 ## Lex (Lexi Cruz)
 20, the rookie, Elena's younger sister. Latina, long layered brown hair with lavender highlights, freckles, colorful clips, lavender/yellow/white skater fashion, photography and gaming.

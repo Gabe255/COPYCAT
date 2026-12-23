@@ -8,6 +8,11 @@ const BY_SHUTTERS := ["bags", "boxes", "vender", "couch", "newsbox", "crates", "
 const BY_SHOPS := {"deli": ["crates", "newsbox", "board"], "florist": ["planter", "planter", "crates"], "diner": ["table", "table", "board"], "noodle": ["table", "table", "planter"], "pizza": ["table", "board", "table"], "laundry": ["vender", "planter"],
 	"barber": ["planter", "board"], "records": ["crates", "board"], "kicks": ["planter", "newsbox"], "arcade": ["vender", "newsbox"], "pawn": ["boxes", "newsbox"]}
 
+## Dre's garage, each over the plain box the city was built with: what, where, which way it faces, and what is new and has to stop people
+const DEN := [["bench", Vector2(9.2, 16.0), 1.571], ["chest", Vector2(18.6, 11.0), 3.142], ["tires", Vector2(10.6, 11.0), 0.0], ["tires", Vector2(17.9, 12.3), 2.0], ["settee", Vector2(20.9, 16.6), 1.571], ["sofa", Vector2(23.3, 14.6), 0.0],
+	["low", Vector2(23.3, 16.6), 0.0], ["desk", Vector2(12.4, 24.0), 3.142], ["cab_a", Vector2(26.9, 10.1), 0.0], ["cab_b", Vector2(25.9, 10.1), 0.0], ["rail", Vector2(26.4, 23.9), 1.571], ["fridge", Vector2(22.0, 24.1), 3.142], ["kitchen", Vector2(19.4, 24.2), 3.142], ["stand", Vector2(23.3, 18.95), 3.142],
+	["post", Vector2(12.55, 15.6), 0.0], ["post", Vector2(15.45, 15.6), 3.142], ["pegs", Vector2(8.42, 16.0), 1.571, Vector3.ZERO, 1.5], ["engine", Vector2(17.9, 14.6), 0.5, Vector3(0.55, 0.40, 1.1)], ["seat", Vector2(13.7, 22.7), -0.5, Vector3(0.32, 0.32, 1.2)]]
+
 var spots: Array = []              # {kind, at, yaw}, for tests and the curious
 
 
@@ -56,6 +61,8 @@ func _ready() -> void:
 	mat.set_shader_parameter("ribs", load(City.file("shutter.png")))
 	m.material_override = mat
 	add_child(m)
+	for q: Array in DEN:
+		_put(q[0], Vector3(q[1].x, q[4] if q.size() > 4 else 0.15, q[1].y), q[2], q[3] if q.size() > 3 else Vector3.ZERO, 40.0)
 
 
 func _art(s: SurfaceTool, o: Vector3, along: Vector3, out: Vector3, wide: float, n: int) -> void:
@@ -86,11 +93,18 @@ func _stand(kind: String, at: Vector3, out: Vector3, dice: RandomNumberGenerator
 	if space.intersect_shape(q, 1):
 		return
 	yaw += dice.randf_range(-0.10, 0.10)
+	_put(kind, p, yaw, room, 62.0)
+	spots.append({"kind": kind, "at": p, "yaw": yaw})
+
+
+func _put(kind: String, p: Vector3, yaw: float, room: Vector3, far: float) -> void:
 	var m := Motor.piece(kind)
 	m.transform = Transform3D(Basis(Vector3.UP, yaw), p)
-	m.visibility_range_end = 62.0
+	m.visibility_range_end = far
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(m)
+	if room == Vector3.ZERO:
+		return
 	var body := StaticBody3D.new()
 	var box := CollisionShape3D.new()
 	box.shape = BoxShape3D.new()
@@ -99,4 +113,3 @@ func _stand(kind: String, at: Vector3, out: Vector3, dice: RandomNumberGenerator
 	body.add_child(box)
 	body.transform = m.transform
 	add_child(body)
-	spots.append({"kind": kind, "at": p, "yaw": yaw})
