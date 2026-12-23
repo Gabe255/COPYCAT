@@ -1322,6 +1322,7 @@ func hush() -> void:
 ## From here on it is a scene: whatever was in his ear can wait.
 func _quiet() -> void:
 	if not game.scene:
+		game.hud.let_go()
 		game.hud.hush()
 		game.hud._queue.clear()
 	game.scene = true
@@ -1344,6 +1345,7 @@ func shot(from: Vector3, at: Vector3, drift := Vector3.ZERO, fov := 38.0) -> voi
 func cut() -> void:
 	game.scene = false
 	game.hud.skip_all = false
+	game.hud.let_go()
 	game.player.body.visible = true
 	game.player.cam.make_current()
 	_light(Vector3.UP, 0.0)

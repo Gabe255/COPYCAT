@@ -153,44 +153,70 @@ func left() -> float:
 	return _talk_for
 
 
-## Hold anything down to skip a scene. A stray tap does nothing.
+const SKIP := 1.1                 # seconds the skip button has to be held
+
+## Hold the skip button (or its key) to skip a scene. Only a press made while the scene is on counts:
+## a thumb still down from running, a stray tap or a release that got lost never does.
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
-		_hold_down(e.index, e.pressed)
-	elif e is InputEventKey or e is InputEventMouseButton:
-		_hold_down(e.as_text(), e.pressed)
+		_hold_down("finger%d" % e.index, e.pressed and not e.canceled, skip_at().grow(16.0).has_point(e.position))
+	elif e is InputEventMouseButton and e.device != InputEvent.DEVICE_ID_EMULATION:
+		_hold_down("mouse%d" % e.button_index, e.pressed, skip_at().grow(6.0).has_point(e.position))
+	elif e is InputEventKey and not e.echo:
+		_hold_down("key%d" % (e.physical_keycode if e.physical_keycode else e.keycode), e.pressed, e.is_action("jump") or e.is_action("ui_accept"))
 	elif e is InputEventJoypadButton:
-		_hold_down(100 + e.button_index, e.pressed)
+		_hold_down("pad%d" % e.button_index, e.pressed, e.is_action("jump") or e.is_action("ui_accept"))
 
 
-func _hold_down(what: Variant, on: bool) -> void:
-	if on:
+func _hold_down(what: String, on: bool, meant: bool) -> void:
+	if on and meant and _can_skip():
 		_holding[what] = true
-	else:
+	elif not on:
 		_holding.erase(what)
 
 
+func _can_skip() -> bool:
+	return game.scene and flight < 0.0 and not skip_all
+
+
+## A new scene, or the end of one: whatever is being held now was not meant for the next.
+func let_go() -> void:
+	_holding.clear()
+	_held_for = 0.0
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		let_go()                                      # the release will never arrive
+
+
 func _skipping(dt: float) -> void:
-	var may := game.scene and _credits < 0.0 and flight < 0.0
-	if not may:
+	if not game.scene:
+		skip_all = false
+	if not _can_skip() or _holding.is_empty():
 		_held_for = 0.0
-		skip_all = skip_all and game.scene
 		return
-	_held_for = _held_for + dt if _holding and not skip_all else 0.0
-	if _held_for > 0.8:
-		_held_for = 0.0
+	_held_for += dt
+	if _held_for > SKIP:
+		let_go()
 		skip_all = true
 		hush()
 		_queue.clear()
 
 
-func _draw_skip(w: float) -> void:
-	var a := clampf(_held_for * 8.0, 0.45, 1.0)
-	var line := "Hold to skip"
-	_text(Vector2(w - 190, 44), line, 25, Color(1, 1, 1, a))
+func skip_at() -> Rect2:
+	return Rect2(size.x - 236.0, 7.0, 216.0, 50.0)
+
+
+func _draw_skip() -> void:
+	if skip_all:
+		return
+	var r := skip_at()
+	var t := game.player.touch
+	_plate(r, Color(1, 1, 1, 0.12 if _held_for == 0.0 else 0.22))
 	if _held_for > 0.0:
-		draw_rect(Rect2(w - 190, 52, 150, 6), Color(1, 1, 1, 0.22))
-		draw_rect(Rect2(w - 190, 52, 150 * minf(_held_for / 0.8, 1.0), 6), GOLD)
+		_plate(Rect2(r.position, Vector2(maxf(r.size.x * minf(_held_for / SKIP, 1.0), 18.0), r.size.y)), Color(GOLD, 0.75))
+	_text(r.position + Vector2(0, 34), "Hold to skip" if t.active else "Hold %s to skip" % Player.called("jump", t.pad), 25, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
 
 
 func hush() -> void:
@@ -210,7 +236,7 @@ func flash(much: float) -> void:
 func roll() -> void:
 	_credits = 0.0
 	skip = false
-	while _credits < 19.0 and not ((skip or _holding) and _credits > 2.0):
+	while _credits < 19.0 and not skip and not skip_all:
 		await get_tree().process_frame
 	_credits = -1.0
 	skip = false
@@ -330,7 +356,7 @@ func _process(dt: float) -> void:
 		touch.labels.act = game.ask()
 	touch.labels.fire = "SMASH" if game.doors.now is Gems and game.doors.now.near_glass >= 0 else "PUNCH" if game.player.gun.now == "" and not game.player.gun.aiming else "FIRE"
 	touch.labels.jump = game.player.ahead if game.player.ahead else "JUMP"
-	touch.labels.sneak = "SLIDE" if game.player._run_on else "SNEAK"
+	touch.labels.sneak = "SLIDE" if game.player._run_on and not game.player.gun.aiming else "SNEAK"
 	touch.other = t.now > 0
 	touch.labels.throw = "SMOKE" if game.shadows.can_puff() else "COIN" if game.shadows.can_toss() else ""
 	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
@@ -415,8 +441,7 @@ func _draw() -> void:
 			_draw_name()
 		_draw_title(w)
 		_draw_talk(w)
-		if _credits < 0.0:
-			_draw_skip(w)
+		_draw_skip()
 		if _flash > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
 		return
