@@ -1,6 +1,8 @@
 class_name TouchPad extends Control
 ## Touch controls: a thumb stick wherever the left thumb lands, drag on the right to look, and buttons that press the real actions.
 
+signal menu_requested(page: String)
+
 const R := 78.0
 const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
@@ -69,6 +71,9 @@ func _input(e: InputEvent) -> void:
 			return
 		taps += 1
 		var a := _hit(event.position)
+		if a in ["pause", "map"]:
+			menu_requested.emit(a)
+			return
 		if a != "":
 			var held := a in _down.values()
 			_down[event.index] = a
