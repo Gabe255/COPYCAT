@@ -74,7 +74,7 @@ void fragment() {
 	vec3 l = normalize((VIEW_MATRIX * vec4(lamp_dir, 0.0)).xyz), h = normalize(l + VIEW);
 
 	vec3 light = probe_light(world);
-	light *= mix(0.50, 1.16, smoothstep(-0.70, 0.95, toward));                       // one side of a face is always the lit side
+	light *= mix(0.62, 1.16, smoothstep(-0.70, 0.95, toward));                       // one side of a face is always the lit side
 	light = mix(light, vec3(dot(light, vec3(0.30, 0.55, 0.15))), is_skin * 0.42);       // the eye forgives coloured light on a face; so does a film grade
 	light += light * is_skin * vec3(0.07, 0.0, -0.01) * (1.0 - abs(toward));          // blood in the turn of the shadow
 	light += lamp_col * 0.17 * pow(clamp(toward * 0.5 + 0.5, 0.0, 1.0), 2.0);
