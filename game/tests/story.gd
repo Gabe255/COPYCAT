@@ -62,10 +62,11 @@ func _play0() -> void:
 func _play1() -> void:
 	await _goal("Steal")
 	p.thief.bag.append({"name": "x", "worth": 520})
+	var left := game.money + p.thief.worth() - 500
 	await _put(Game.DROP + Vector3(-1.3, 0, 0))
 	await _hold("act", 0.9)
 	await _wait(2.0)
-	_ok(p.gun.spare.has("pistol") and game.money == 100, "rent paid, gun in hand")
+	_ok(p.gun.spare.has("pistol") and game.money == left, "rent paid, gun in hand")
 
 
 func _play2() -> void:
