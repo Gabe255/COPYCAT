@@ -57,49 +57,77 @@ func _hit(at: Vector2) -> String:
 
 func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch:
+		var event := make_input_local(e) as InputEventScreenTouch
+		if not event.pressed or event.canceled:
+			_release_finger(event.index)
+			return
+		if not is_visible_in_tree() or get_tree().paused:
+			return
 		active = true
-		if not e.pressed:
-			if e.index == _move_id:
-				_move_id = -1
-				stick = Vector2.ZERO
-				rush = false
-			if e.index == _look_id:
-				_look_id = -1
-			if _down.has(e.index):
-				Input.action_release(_down[e.index])
-				_down.erase(e.index)
+		pad = false
+		if event.index == _move_id or event.index == _look_id or _down.has(event.index):
 			return
 		taps += 1
-		var a := _hit(e.position)
+		var a := _hit(event.position)
 		if a != "":
-			_down[e.index] = a
-			Input.action_press(a)
-		elif e.position.x < size.x * 0.45 and _move_id < 0:
-			_move_id = e.index
-			_home = e.position
+			var held := a in _down.values()
+			_down[event.index] = a
+			if not held:
+				Input.action_press(a)
+		elif event.position.x < size.x * 0.45:
+			if _move_id < 0:
+				_move_id = event.index
+				_home = event.position
+				stick = Vector2.ZERO
+				rush = false
 		elif _look_id < 0:
-			_look_id = e.index
+			_look_id = event.index
 	elif e is InputEventScreenDrag:
-		if e.index == _move_id:
-			var by: Vector2 = (e.position - _home) / R
+		if not is_visible_in_tree() or get_tree().paused:
+			return
+		var event := make_input_local(e) as InputEventScreenDrag
+		if event.index == _move_id:
+			var by: Vector2 = (event.position - _home) / R
 			stick = by.limit_length(1.0)
 			rush = not driving and by.length() > (1.15 if rush else 1.55)
-		elif e.index == _look_id or _down.get(e.index, "") in ["fire", "aim", "swap", "throw"]:      # the shooting thumb can still look around
-			_look += e.relative
-	elif e is InputEventJoypadButton or e is InputEventKey or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
-		active = false
-		pad = e is not InputEventKey
+		elif event.index == _look_id:
+			_look += event.relative
+	elif _move_id < 0 and _look_id < 0 and _down.is_empty():
+		if e is InputEventJoypadButton and e.pressed or e is InputEventKey and e.pressed and not e.echo or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
+			active = false
+			pad = e is not InputEventKey
+
+
+func _release_finger(index: int) -> void:
+	if index == _move_id:
+		_move_id = -1
+		stick = Vector2.ZERO
+		rush = false
+	if index == _look_id:
+		_look_id = -1
+	if _down.has(index):
+		var action: String = _down[index]
+		_down.erase(index)
+		if action not in _down.values():
+			Input.action_release(action)
 
 
 ## Every finger off the glass.
 func drop() -> void:
-	for a: String in _down.values():
-		Input.action_release(a)
-	_down.clear()
+	for index: int in _down.keys():
+		_release_finger(index)
 	_move_id = -1
 	_look_id = -1
 	stick = Vector2.ZERO
 	rush = false
+	_look = Vector2.ZERO
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_PAUSED:
+		drop()
+	elif what == NOTIFICATION_VISIBILITY_CHANGED and not is_visible_in_tree():
+		drop()
 
 
 func take_look() -> Vector2:
