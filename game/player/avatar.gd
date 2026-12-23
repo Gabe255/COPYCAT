@@ -37,7 +37,8 @@ const THIGH := 0.390
 const SHIN := 0.431
 const KNUCKLE := Vector3(0.0497, -0.1154, -0.9921)      # the line across the left knuckles
 
-var dir := "res://assets/miles/miles"
+var who := "miles/miles"          # which body, under assets/
+var skin := "_body"               # which of its looks
 var velocity := Vector3.ZERO     # real movement, world space
 var grounded := true
 var skel: Skeleton3D
@@ -56,7 +57,7 @@ var _smooth := 0.0
 
 
 func _ready() -> void:
-	var body: Node3D = load(dir + ".glb").instantiate()
+	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
 	for i in skel.get_bone_count():
@@ -70,7 +71,7 @@ func dress(mesh: MeshInstance3D) -> void:
 		var kind := mesh.mesh.surface_get_material(i).resource_name
 		var m := ShaderMaterial.new()
 		m.shader = load("res://player/toon.gdshader")
-		m.set_shader_parameter("tex", load({"body": dir + "_body.png", "hair": dir + "_loc.png", "eye": dir + "_eye.png"}.get(kind, "res://assets/westbrook/plain.png")))
+		m.set_shader_parameter("tex", load({"body": "res://assets/%s%s.png" % [who, skin], "hair": "res://assets/%s_loc.png" % who, "eye": "res://assets/miles/miles_eye.png"}.get(kind, "res://assets/westbrook/plain.png")))
 		m.set_shader_parameter("gloss", {"metal": 0.55}.get(kind, 0.0))
 		mesh.set_surface_override_material(i, m)
 
@@ -203,7 +204,7 @@ func pose(amp: float) -> void:
 		var across := side * (0.12 + 0.30 * _pace * 0.5 * (1.0 + swing) * go)
 		skel.set_bone_pose_rotation(_bone["ForeArm" + n], Quaternion(along, across) * Quaternion(hinge, -bend))
 		_bend("Hand" + n, 0.08 * swing * go - 0.05, 0.0, side * 0.05)
-		var curl := lerpf(0.55, 1.12, clampf(_pace, 0.0, 1.0) * go) * (1.0 - 0.5 * _air)
+		var curl := lerpf(0.40, 1.12, clampf(_pace, 0.0, 1.0) * go) * (1.0 - 0.5 * _air)
 		var knuckle := Vector3(KNUCKLE.x, KNUCKLE.y * side, KNUCKLE.z * side)
 		skel.set_bone_pose_rotation(_bone["Fingers" + n], Quaternion(knuckle, curl))
 		skel.set_bone_pose_rotation(_bone["Tips" + n], Quaternion(knuckle, curl * 1.15 + 0.1))

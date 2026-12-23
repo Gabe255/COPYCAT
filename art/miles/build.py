@@ -29,23 +29,25 @@ def weights(name, v):
     def spine(k=1.0):
         a, b = step(101, 111, z), step(114, 128, z)
         w[:, 0] += k * (1 - a); w[:, 1] += k * a * (1 - b); w[:, 2] += k * a * b
-    base = name.rstrip("LR") if name[:-1] in ("hand", "shoe", "laces") else name
+    base = name.rstrip("LR") if name[:-1] in ("hand", "shoe", "laces", "pocket") else name
     if base == "jacket":
         p = [x, y, z]; t, r, _ = outfit.arm(p); side = step(-3, 3, outfit.section(p, outfit.TORSO) - (r - outfit.SLEEVE(t)[0]))
         k = side * step(-.35, .30, t); e = step(.78, 1.22, t)
         for s, on in (("L", x > 0), ("R", x <= 0)): w[on, ID["Arm" + s]] = (k * (1 - e))[on]; w[on, ID["ForeArm" + s]] = (k * e)[on]
         spine(1 - k)
-    elif base in ("tee", "hem"): spine()
-    elif base in ("jeans", "pocket"):
+    elif base in ("tee", "hem", "belt", "hipchain"): spine()
+    elif base == "figure": a = step(147, 153, z); spine(1 - a); w[:, 3] += a
+    elif base in ("jeans", "pocket", "cargo"):
         k, l, q = step(99, 80, z), step(-1, 1, x / (.4 + 2.8 * step(66, 90, z))), step(62, 46, z); w[:, 0] = 1 - k
         for s, a in (("L", l), ("R", 1 - l)): w[:, ID["Leg" + s]] = k * a * (1 - q); w[:, ID["Shin" + s]] = k * a * q
+        if base == "cargo": a = w[:, 0] * step(101, 111, z); w[:, 0] -= a; w[:, 1] += a      # high waist bends with the spine
     elif base == "hand":
         l, t, _ = limbs.hand_frame([np.abs(x), y, z]); on = step(4.95, 4.6, t); a, b = on * step(7.6, 9.4, l), on * step(11.5, 13.1, l)
         for k, q in (("Hand", 1 - a), ("Fingers", a * (1 - b)), ("Tips", a * b)): w[:, ID[k + name[-1]]] = q
     elif base in ("shoe", "laces"):
         f = limbs.shoe_frame([np.abs(x), y, z])[1]; t = step(18.5, 24, f) * (base == "shoe"); w[:, ID["Toe" + name[-1]]] = t; w[:, ID["Foot" + name[-1]]] = 1 - t
     elif base == "head": a, b = step(147, 153, z), step(153, 161, z); w[:, 2] = 1 - a; w[:, 3] = a * (1 - b); w[:, 4] = a * b
-    elif base in ("hood", "chain0", "chain1", "tag"): w[:, 2] = 1
+    elif base in ("hood", "collar", "chain0", "chain1", "tag"): w[:, 2] = 1
     else: w[:, 4] = 1
     return w
 
@@ -55,7 +57,7 @@ def thin(v, f, n):
     v, f = fast_simplification.simplify(v.astype("f4"), f.astype("i4"), target_count=n); return v, f
 
 
-def raster(uv, f, v, nrm):
+def raster(uv, f, v, nrm, SIZE):
     """World position and normal under every texel."""
     pos, nor, hit = np.zeros((SIZE, SIZE, 3), "f4"), np.zeros((SIZE, SIZE, 3), "f4"), np.zeros((SIZE, SIZE), bool); P = uv * SIZE - .5
     for t in f:
@@ -70,10 +72,14 @@ def raster(uv, f, v, nrm):
     return pos, nor, hit
 
 
+IRIS = .8                            # smaller = bigger iris
+MARKS = dict(mole=1.0, jaw=1.0)      # drawn on the face; people.py turns them off
+
+
 def colour(name, p):
     if name == "head":
         q = (p - HO) / HS; m, up = head.lip_mask(q); c = np.tile(paint.SKIN, (len(q), 1)); c = paint.lay(c, m, (138, 82, 66)); c = paint.lay(c, m * up, (88, 48, 38))
-        ax = np.abs(q[:, 0]); blush = np.exp(-(((ax - 4.6) / 1.8) ** 2 + ((q[:, 2] + 2.4) / 1.5) ** 2)) * (q[:, 1] < -4); c = paint.lay(c, blush * .08, (188, 98, 62)); jaw = step(-3.5, -9.0, q[:, 2] + .35 * np.maximum(ax - 3, 0)) * step(-14, -11, q[:, 2]); c = paint.lay(c, jaw * .13, (70, 42, 36))    # faint shaved shadow
+        ax = np.abs(q[:, 0]); blush = np.exp(-(((ax - 4.6) / 1.8) ** 2 + ((q[:, 2] + 2.4) / 1.5) ** 2)) * (q[:, 1] < -4); c = paint.lay(c, blush * .08, (188, 98, 62)); jaw = step(-3.5, -9.0, q[:, 2] + .35 * np.maximum(ax - 3, 0)) * step(-14, -11, q[:, 2]); c = paint.lay(c, jaw * .13 * MARKS["jaw"], (70, 42, 36))    # faint shaved shadow
         c = paint.lay(c, step(.9, 1.5, q[:, 2]) * step(3.0, 1.6, q[:, 2]) * step(5.8, 5.0, ax) * (q[:, 1] < -5) * .15, (108, 58, 40))   # soft eyeshade under the brow
         r = q[:, 2] + head.shorten(q[:, 2]) * .30; f = q[:, 1] < -5; dim = (84, 46, 34)          # painted shading, like the sheet
         c = paint.lay(c, np.exp(-(((ax - .84) / .42) ** 2 + ((r + 3.70) / .24) ** 2)) * f * .95, (38, 20, 17))                       # nostrils
@@ -83,7 +89,7 @@ def colour(name, p):
         u = (ax - head.EYE[0]) / head.EYE_W; hu, hl = head.eyelid_heights(np.clip(u, -1, 1)); e = q[:, 2] - head.EYE[2]
         c = paint.lay(c, np.exp(-((e - hu - .52 + .10 * u * u) / .07) ** 2) * step(1.12, .9, np.abs(u)) * f * .75, (66, 34, 26))       # fold of the lid
         c = paint.lay(c, step(.62, .0, e - hu) * step(-.3, .1, e - hu) * step(1.3, .9, np.abs(u)) * f * .30, dim); c = paint.lay(c, np.exp(-((e - hl + .10) / .10) ** 2) * step(1.05, .8, np.abs(u)) * f * .45, dim)
-        c = paint.lay(c, step(.17, .10, np.hypot(q[:, 0] - 4.3, q[:, 2] + 1.95)) * (q[:, 1] < -5), (74, 40, 30))                         # his mole
+        c = paint.lay(c, step(.17, .10, np.hypot(q[:, 0] - 4.3, q[:, 2] + 1.95)) * (q[:, 1] < -5) * MARKS["mole"], (74, 40, 30))                         # his mole
         c = paint.lay(c, step(.30, .12, hair.cap(q.T)), (30, 22, 24))                                                               # scalp under the locs
         return paint.lay(c, step(-11.5, -14, q[:, 2]) * .35, (112, 62, 42))
     flat = dict(tee=(26, 23, 30), hem=(226, 210, 180), hood=(230, 214, 184), lacesL=(236, 228, 212))
@@ -94,12 +100,13 @@ def colour(name, p):
     return paint.PAINT[name.rstrip("L")](p)
 
 
-def main(src, hsrc, out):
-    t0 = time.time(); d = np.load(src); done = {}
-    for k, (n, field, dens, pair) in PARTS.items():
+def make(d, parts, paints, extras, path, SIZE):
+    """One model: thinned, unwrapped, rigged. paints: {texture file ending: colour(name, points)}, so one body can have several looks."""
+    t0 = time.time(); done = {}
+    for k, (n, field, dens, pair) in parts.items():
         v, f = thin(d[k + "_v"], d[k + "_f"], n); done[k] = (v, f, normals(field, v, .12))
     at = xatlas.Atlas()
-    for k, (v, f, n) in done.items(): at.add_mesh(v * PARTS[k][2], f.astype("u4"))
+    for k, (v, f, n) in done.items(): at.add_mesh(v * parts[k][2], f.astype("u4"))
     co, po = xatlas.ChartOptions(), xatlas.PackOptions(); co.max_iterations = 1; co.normal_deviation_weight = 1.2; po.resolution = SIZE; po.padding = 5; po.bilinear = True
     at.generate(co, po); print("unwrap", at.width, at.height, round(time.time() - t0, 1), "s")
     prims = {m: dict(v=[], n=[], uv=[], c=[], w=[], f=[], base=0) for m in ("body", "hair", "eye", "metal", "dark")}
@@ -107,45 +114,57 @@ def main(src, hsrc, out):
         q = prims[mat]
         if (np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]) * n[f].sum(1)).sum() < 0: f = f[:, ::-1]      # outside faces out
         q["v"].append(v); q["n"].append(n); q["uv"].append(np.zeros((len(v), 2)) if uv is None else uv); q["c"].append(np.broadcast_to(np.asarray(c, float), (len(v), 3))); q["w"].append(weights(name, v)); q["f"].append(f + q["base"]); q["base"] += len(v)
-    img = np.zeros((SIZE, SIZE, 3)); full = np.zeros((SIZE, SIZE), bool); jobs = []
+    img = {t: np.zeros((SIZE, SIZE, 3)) for t in paints}; full = np.zeros((SIZE, SIZE), bool); jobs = []
     for i, k in enumerate(done):
         v, f, n = done[k]; mp, idx, uv = at[i]; V, N = v[mp], n[mp]; uv = uv * [at.width / max(at.width, at.height), at.height / max(at.width, at.height)] if at.width != at.height else uv
         add("body", k, V, idx.astype(int), N, uv)
-        if PARTS[k][3]: add("body", k[:-1] + "R", V * [-1, 1, 1], idx.astype(int)[:, ::-1], N * [-1, 1, 1], uv)
+        if parts[k][3]: add("body", k[:-1] + "R", V * [-1, 1, 1], idx.astype(int)[:, ::-1], N * [-1, 1, 1], uv)
         jobs.append((k, uv, idx, V, N))
     def bake(j):
-        k, uv, idx, V, N = j; pos, nor, hit = raster(uv, idx, V, N); p, n = pos[hit], nor[hit]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; field = PARTS[k][1]
+        k, uv, idx, V, N = j; pos, nor, hit = raster(uv, idx, V, N, SIZE); p, n = pos[hit], nor[hit]; n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; field = parts[k][1]
         ao = np.zeros(len(p), "f4")
         for i in range(0, len(p), 400000):
             q, m = p[i:i + 400000], n[i:i + 400000]; e = (.8, 2.2) if k != "head" else (.5, 1.2)
             ao[i:i + 400000] = sum(np.clip(field([q[:, a] + m[:, a] * r for a in range(3)]) / r, 0, 1) for r in e) / 2       # crevices: how open is it just above the surface
-        return hit, colour(k, p) * (.42 + .58 * ao ** .9)[:, None]
+        return hit, {t: c(k, p) * (.42 + .58 * ao ** .9)[:, None] for t, c in paints.items()}
     with ThreadPoolExecutor(4) as ex:
-        for hit, c in ex.map(bake, jobs): img[hit] = c; full |= hit
+        for hit, c in ex.map(bake, jobs):
+            for t in paints: img[t][hit] = c[t]
+            full |= hit
     print("painted", round(time.time() - t0, 1), "s", "used", round(full.mean(), 2))
     for _ in range(6):                                              # bleed colours past the seams
-        acc, cnt = np.zeros_like(img), np.zeros((SIZE, SIZE))
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): s = np.roll(full, (dy, dx), (0, 1)); acc += np.roll(img, (dy, dx), (0, 1)) * s[..., None]; cnt += s
-        g = ~full & (cnt > 0); img[g] = acc[g] / cnt[g][:, None]; full |= g
-    Image.fromarray(np.clip(img, 0, 255).astype("u1")).save(out + "miles_body.png", optimize=True)
-    h = np.load(hsrc); v, f, uv, _, _ = hair.tubes(h["P"], h["R"], 8, 12); v = v * HS + HO
+        step4 = [((dy, dx), np.roll(full, (dy, dx), (0, 1))) for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0))]; cnt = sum(s.astype(float) for _, s in step4); g = ~full & (cnt > 0)
+        for i in img.values(): i[g] = sum(np.roll(i, o, (0, 1))[g] * s[g][:, None] for o, s in step4) / cnt[g][:, None]
+        full |= g
+    for t, i in img.items(): Image.fromarray(np.clip(i, 0, 255).astype("u1")).save(path + t + ".png", optimize=True)
     def smooth(v, f):
         w = v - v.mean(0)
         if (w[f[:, 0]] * np.cross(w[f[:, 1]], w[f[:, 2]])).sum() < 0: f = f[:, ::-1]
         n = np.zeros_like(v, "f8"); q = np.cross(v[f[:, 1]] - v[f[:, 0]], v[f[:, 2]] - v[f[:, 0]]); [np.add.at(n, f[:, i], q) for i in range(3)]; key = np.round(v * 50).astype("i8"); _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel(); s = np.stack([np.bincount(inv, n[:, i]) for i in range(3)], 1)[inv]; return s / (np.linalg.norm(s, axis=1, keepdims=True) + 1e-9)
-    add("hair", "hair", v, f, smooth(v, f), uv * [1, 3])
-    for k, n, c in (("cap", 900, (24, 17, 18)), ("brow", 500, (30, 21, 22)), ("lash", 700, (16, 11, 13))): v, f = thin(d[k + "_v"], d[k + "_f"], n); add("dark", k, v, f, smooth(v, f), None, (np.array(c) / 255) ** 2.2)
-    for k in ("chain0", "chain1", "tag", "hoopL", "hoopR"): v, f = thin(d[k + "_v"], d[k + "_f"], 2400 if "chain" in k else 260); add("metal", k, v, f, smooth(v, f), None, (.42, .42, .48))
+    extras(add, smooth)
     import trimesh
     s = trimesh.creation.icosphere(3, 1.0); dv, df = np.asarray(s.vertices), np.asarray(s.faces); keep = (dv[df][:, :, 1] < .25).all(1); df = df[keep]
-    for sx in (1, -1): add("eye", "eye", (dv * head.EYE_R * .975 + head.EYE * [sx, 1, 1]) * HS + HO, df, dv, np.stack([.5 + dv[:, 0] * .8, .5 - dv[:, 2] * .8], 1))
+    for sx in (1, -1):
+        e = dv * head.EYE_R * .975 + getattr(head, "BALL", head.EYE) * [sx, 1, 1]; u = (e[:, 0] - head.EYE[0] * sx) / (head.EYE_R * .975)
+        add("eye", "eye", e * HS + HO, df[(np.abs(u[df]).max(1) * head.EYE_R < head.EYE_W + .1) & (dv[df][:, :, 1].max(1) < .1)], dv, np.stack([.5 + u * IRIS, .5 - dv[:, 2] * IRIS], 1))      # only the part a lid can uncover
+    prims = {k: q for k, q in prims.items() if q["f"]}
+    write(path + ".glb", prims); print("tris", {k: sum(len(f) for f in q["f"]) for k, q in prims.items()}, round(time.time() - t0, 1), "s")
+
+
+def main(src, hsrc, out):
+    d = np.load(src)
+    def extras(add, smooth):
+        h = np.load(hsrc); v, f, uv, _, _ = hair.tubes(h["P"], h["R"], 8, 12); v = v * HS + HO
+        add("hair", "hair", v, f, smooth(v, f), uv * [1, 3])
+        for k, n, c in (("cap", 900, (24, 17, 18)), ("brow", 500, (30, 21, 22)), ("lash", 700, (16, 11, 13))): v, f = thin(d[k + "_v"], d[k + "_f"], n); add("dark", k, v, f, smooth(v, f), None, (np.array(c) / 255) ** 2.2)
+        for k in ("chain0", "chain1", "tag", "hoopL", "hoopR"): v, f = thin(d[k + "_v"], d[k + "_f"], 2400 if "chain" in k else 260); add("metal", k, v, f, smooth(v, f), None, (.42, .42, .48))
+    make(d, PARTS, {"_body": colour}, extras, out + "miles", SIZE)
     y, x = np.mgrid[0:256, 0:256] / 255 - .5; r = np.hypot(x, y) / .8 / .76; e = np.full((256, 256, 3), 222.)
     lay = lambda m, c: e.__setitem__(slice(None), e * (1 - m[..., None]) + np.array(c, float) * m[..., None])
     lay(step(.47, .45, r), (14, 9, 9)); lay(step(.405, .385, r), (26, 16, 13)); lay(step(.40, .10, np.hypot(x, y - .16) / .8), (50, 30, 22)); lay(step(.215, .195, r), (13, 9, 11)); lay(step(-.02, -.12, y) * .5, (70, 50, 62)); lay(step(.05, .038, np.hypot(x + .10, y + .045)), (255, 255, 255)); lay(step(.04, .03, np.hypot(x - .08, y - .09)) * .35, (255, 236, 214))
     Image.fromarray(e.astype("u1")).save(out + "miles_eye.png")
     Y, X = np.mgrid[0:256, 0:128]; tw = (Y / 256 * 7 + X / 128 * 1.0 + .06 * np.sin(X / 128 * 12.57 + Y * .1)) % 1; rope = np.sin(np.pi * tw) ** .5; fz = np.random.default_rng(1).random((256, 128)); c = np.array([27, 21, 24.])[None, None] * (.62 + .30 * rope + .10 * fz)[..., None]; c += 0
     Image.fromarray(np.clip(c, 0, 255).astype("u1")).save(out + "miles_loc.png")
-    write(out + "miles.glb", prims); print("tris", {k: sum(len(f) for f in q["f"]) for k, q in prims.items()}, round(time.time() - t0, 1), "s")
 
 
 def write(path, prims):

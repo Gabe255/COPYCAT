@@ -89,7 +89,7 @@ def grow(seed=7):
     return P, R
 
 
-def tubes(P, R, sides=9, rings=13):
+def tubes(P, R, sides=9, rings=13, shape=((0, .15, .55, .9, .955, .985, 1.0), (.80, 1.0, .98, .66, .50, .32, .04))):
     """Rounded tubes with a gentle knobbly outline. Returns v, f, uv, loc index per vertex, position along loc."""
     from scipy.interpolate import CubicSpline
     V, F, UV, ID, T = [], [], [], [], []
@@ -98,7 +98,7 @@ def tubes(P, R, sides=9, rings=13):
     for i, (p, r0) in enumerate(zip(P, R)):
         s = CubicSpline(np.linspace(0, 1, len(p)), p)
         t = np.r_[np.linspace(0, .9, rings - 3), .955, .985, 1.0]
-        prof = np.interp(t, [0, .15, .55, .9, .955, .985, 1.0], [.80, 1.0, .98, .66, .50, .32, .04]) * r0
+        prof = np.interp(t, *shape) * r0
         prof *= 1 + .045 * np.sin(np.arange(len(t)) * 2.1 + rng.uniform(0, 6))
         c, tan = s(t), s(t, 1)
         tan /= np.linalg.norm(tan, axis=1, keepdims=True)

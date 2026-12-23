@@ -7,6 +7,8 @@ var fails := 0
 
 func _ready() -> void:
 	var a := Avatar.new()
+	if OS.get_environment("WHO") != "":
+		a.who = OS.get_environment("WHO")
 	add_child(a)
 	await get_tree().process_frame
 	a.set_process(false)

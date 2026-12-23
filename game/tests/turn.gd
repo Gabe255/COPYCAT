@@ -1,8 +1,10 @@
 extends Node3D
-## Miles alone in plain light: OUT = folder, VIEWS = "angle,height,distance,look_height;..."
+## One character alone in plain light: WHO = body under assets/ (Miles if empty), OUT = folder, VIEWS = "angle,height,distance,look_height[,fov];..."
 
 func _ready() -> void:
 	var a := Avatar.new()
+	if OS.get_environment("WHO") != "":
+		a.who = OS.get_environment("WHO")
 	add_child(a)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
@@ -31,6 +33,9 @@ func _ready() -> void:
 		var at := Vector3(0.0, q[3], 0.0)
 		cam.position = at + Vector3(sin(q[0]) * q[2], q[1], cos(q[0]) * q[2])
 		cam.look_at(at)
+		cam.fov = q[4] if q.size() > 4 else 28.0
+		for i in 3:
+			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s/turn%d.png" % [OS.get_environment("OUT"), n])

@@ -147,6 +147,7 @@ def hood(p):
     return smax(d, -hole, 1.2)
 
 
+FOLD, HEM = 1.0, 16.0       # how deep the cloth stacks over the shoes, and where it ends
 LEG = rows([  # z, centre x, centre y, half width, half depth
     (15.5, 14.3, 2.0, 6.7, 7.8), (18.5, 14.3, 1.9, 7.4, 8.6), (22, 14.3, 1.2, 10.4, 11.4), (28, 14.3, .6, 12.5, 13.1), (36, 13.8, .4, 12.2, 12.9), (46, 12.8, .2, 10.9, 12.0),
     (56, 11.9, .1, 10.0, 11.4), (68, 10.8, .3, 9.8, 11.6), (80, 10.0, .7, 10.4, 12.4), (90, 8.9, .8, 9.9, 12.6), (98, 8.2, .6, 9.3, 12.2), (104, 7.8, .4, 8.8, 11.6)])
@@ -167,10 +168,10 @@ def jeans(p):
     a = np.arctan2(u, -v)                     # 0 front, + outside
     wob = .30 * np.sin(a + s * .9) + .14 * np.sin(2 * a - s * .5)
     # stacks over the shoe, broken folds at the knee, pull lines from the crotch
-    stack = step(40, 27, z) * step(17.5, 21.5, z)
+    stack = step(40, 27, z) * step(HEM + 1.5, HEM + 5.5, z)
     knee = np.exp(-((z - 60) / 9) ** 2) * (.4 + .6 * step(-.3, .8, -np.cos(a)))
     v1, v2 = noise(p, .13, 4.0), noise(p, .10, 5.0)
-    d = d - 2.0 * stack * (pinch(z * .074 + 1.25 * wob + .12 * s) - .55) * (.3 + .9 * v1)
+    d = d - 2.0 * FOLD * stack * (pinch(z * .074 + 1.25 * wob + .12 * s) - .55) * (.3 + .9 * v1)
     d = d - .4 * stack * (1 - v1) * (pinch(z * .19 + .5 * np.sin(a * 1.5 + s) + .3) - .55)
     d = d - .8 * knee * v2 * (pinch(z * .085 + 1.9 * wob + .2) - .55)
     d = d - .8 * v2 * step(60, 72, z) * step(94, 82, z) * (pinch((z - 1.2 * np.abs(u + w)) * .075 + .1 * s) - .55) * step(1.2, -.4, u / w)
@@ -182,7 +183,7 @@ def jeans(p):
     d = d + .16 * np.exp(-(x / .3) ** 2) * step(86, 90, z)
     d = d - .16 * step(2.9, 2.6, x) * step(-.3, 0, x) * step(88, 90, z) * (y < 0)
     d = smax(d, z - 104.2, .4)
-    return smax(d, 16.0 - z, .7)
+    return smax(d, HEM - z, .7)
 
 
 HIPS = rows([(74, 9.0, -6.0, 6.5, 2.2), (80, 15.5, -10.5, 11.6, 2.4), (86, 18.2, -11.8, 13.2, 2.4), (92, 18.2, -11.9, 13.4, 2.4), (98, 17.2, -11.6, 12.8, 2.4), (105, 16.0, -11.0, 12.0, 2.4)])
