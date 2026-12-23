@@ -278,7 +278,7 @@ func eyes() -> bool:
 func siren_near(at: Vector3) -> float:
 	var best := 999.0
 	for c in cars:
-		if c.siren:
+		if c.siren and c.driver:                                      # parked with the lights going, the noise is off
 			best = minf(best, c.global_position.distance_to(at))
 	return best
 
@@ -307,6 +307,9 @@ func _physics_process(dt: float) -> void:
 			c.mode = Car.POLICE
 			c.lamps(true)
 			c.siren = true
+	if game.heat == 0:                                                # nobody left to chase: lights off, sirens off
+		for c in patrol_cars() + cars.filter(func(o: Car) -> bool: return o.siren):
+			c.siren = false
 	if Engine.get_physics_frames() % 60 == 0:                         # wrecks and leftovers get towed when nobody is looking
 		for c in cars.duplicate():
 			var gone: bool = c.global_position.distance_to(game.player.global_position) > 60.0 and not c.on_screen()

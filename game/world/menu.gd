@@ -1,7 +1,6 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4", "wall": "", "phone": "", "car": "dre_1", "keys": "kai_3"}
 const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons"}
 const SHOP := ["shop", "guns", "ammo", "car"]
 const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
@@ -14,7 +13,8 @@ var at := 0
 var _came := ""                    # the page behind this one
 var _t := 0.0
 var _boxes: Array[Rect2] = []
-var _art := {}
+var _pushed := Vector2i.ZERO       # which way the stick is held, and when it counts again
+var _push_in := 0.0
 var _ready_at := 0
 var _tint := 0                     # the colour on the brush
 var _asking := ""                  # the action waiting for a new button
@@ -25,9 +25,6 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for k: String in HERO:
-		if HERO[k]:
-			_art[k] = load("res://assets/ui/%s.png" % HERO[k])
 
 
 func open(to: String, back := "") -> void:
@@ -272,7 +269,7 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			open("map")
 		return
-	if Time.get_ticks_msec() < _ready_at:
+	if Time.get_ticks_msec() < _ready_at or e is InputEventJoypadMotion:
 		return
 	if _asking and not (e is InputEventMouse or e is InputEventScreenTouch):
 		_hear(e)
@@ -305,12 +302,10 @@ func _input(e: InputEvent) -> void:
 				return
 	elif e.is_action_pressed("ui_down", true) or e.is_action_pressed("ui_up", true):
 		get_viewport().set_input_as_handled()
-		at = posmod(at + (1 if e.is_action_pressed("ui_down", true) else -1), rows.size())
-		Sound.play("tick", -18.0, 1.3)
+		_move(Vector2i(0, 1 if e.is_action_pressed("ui_down", true) else -1))
 	elif e.is_action_pressed("ui_left", true) or e.is_action_pressed("ui_right", true):
 		get_viewport().set_input_as_handled()
-		if rows[at].step.is_valid():
-			rows[at].step.call(1 if e.is_action_pressed("ui_right", true) else -1)
+		_move(Vector2i(1 if e.is_action_pressed("ui_right", true) else -1, 0))
 	elif e.is_action_pressed("ui_accept"):
 		get_viewport().set_input_as_handled()
 		_pick()
@@ -319,12 +314,36 @@ func _input(e: InputEvent) -> void:
 		_back()
 
 
+func _move(by: Vector2i) -> void:
+	if by.y and rows:
+		at = posmod(at + by.y, rows.size())
+		Sound.play("tick", -18.0, 1.3)
+	elif at < rows.size() and rows[at].step.is_valid():
+		rows[at].step.call(by.x)
+
+
+func _stick(dt: float) -> void:
+	var v := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
+	var way := Vector2i.ZERO
+	if v.length() > (0.35 if _pushed else 0.6):
+		way = Vector2i(0, int(signf(v.y))) if absf(v.y) >= absf(v.x) else Vector2i(int(signf(v.x)), 0)
+	_push_in -= dt
+	if way == Vector2i.ZERO:
+		_push_in = 0.0
+	elif way != _pushed or _push_in <= 0.0:
+		_push_in = 0.42 if way != _pushed else 0.13
+		if page != "map" and _asking == "" and Time.get_ticks_msec() >= _ready_at:
+			_move(way)
+	_pushed = way
+
+
 func _process(dt: float) -> void:
 	_t += dt / maxf(Engine.time_scale, 0.01)
 	if visible != (page != ""):                 # only when it opens or shuts: a scene may have put the hud away itself
 		visible = page != ""
 		game.hud.visible = not visible
 	if visible:
+		_stick(dt / maxf(Engine.time_scale, 0.01))
 		queue_redraw()
 
 
@@ -350,15 +369,8 @@ func _draw() -> void:
 		h._text_on(self, Vector2(84, 262), "Everybody has a face. Only one is yours.", 30, Color(1, 1, 1, inn))
 		top = 330.0
 	else:
-		if _art.has(page):                                                    # whoever this page belongs to, big, off to the right
-			var a: Texture2D = _art[page]
-			var tall := size.y * (0.62 if page in SHOP else 0.74)
-			var wide := tall * a.get_width() / a.get_height()
-			draw_set_transform(Vector2(w - wide * 0.5 - 50.0 + 80.0 * (1.0 - inn), size.y * 0.55), -0.30)
-			draw_texture_rect(Hud.WIDE, Rect2(-wide * (0.6 if page in SHOP else 0.85), -120, wide * 1.6, 260), false, Color(tone, 0.9 * inn))
-			draw_set_transform(Vector2(w - wide * 0.5 - 50.0 + 80.0 * (1.0 - inn), size.y * 0.52), 0.05)
-			draw_texture_rect(a, Rect2(-wide * 0.5, -tall * 0.5, wide, tall), false, Color(1, 1, 1, inn))
-			draw_set_transform(Vector2.ZERO)
+		if page in ["pause", "settings", "keys"]:
+			_draw_controls(w, inn)
 		draw_set_transform(Vector2(56, 74), -0.04)
 		draw_string(Hud.MARKER, Vector2(0, 0), HEAD.get(page, ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Color(1, 1, 1, inn))
 		draw_set_transform(Vector2.ZERO)
@@ -389,6 +401,27 @@ func _draw() -> void:
 			h._text_on(self, Vector2(620 + slide - wide, y + px * 0.34), side, px, Hud.GOLD if page in SHOP and not r.off else ink, Hud.MARKER)
 	if at < rows.size() and rows[at].note:
 		h._text_on(self, Vector2(64, size.y - 30), rows[at].note, 27, Color(1, 1, 1, 0.9))
+
+
+## What every button does, always one press of Pause away.
+func _draw_controls(w: float, inn: float) -> void:
+	var touch := game.player.touch
+	var pad := touch.pad or not Input.get_connected_joypads().is_empty() and not touch.active
+	var all: Array = [["Move", "left stick"], ["Look", "right stick"]] if pad else [["Move", "W A S D"], ["Look", "mouse"]]
+	if touch.active and not pad:
+		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold anywhere"]]
+	else:
+		for a: Array in [["run", "Run"], ["jump", "Jump, climb, vault"], ["sneak", "Sneak"], ["act", "Take, talk, get in"], ["copy", "Copy a face"], ["aim", "Aim"], ["fire", "Punch, shoot"], ["swap", "Holster  (hold: all guns)"], ["map", "Map"]]:
+			all.append([a[1], Player.called(a[0], pad)])
+		all.append(["Skip a scene", "hold anything"])
+	var box := Rect2(w - 470.0 + 60.0 * (1.0 - inn), 120, 430, 46 + all.size() * 40.0)
+	draw_rect(box, Color(0.10, 0.07, 0.16, 0.85 * inn))
+	draw_rect(Rect2(box.position, Vector2(5, box.size.y)), Color(0.22, 0.88, 1.0, inn))
+	for i in all.size():
+		var y := box.position.y + 48.0 + i * 40.0
+		game.hud._text_on(self, Vector2(box.position.x + 24, y), all[i][0], 25, Color(1, 1, 1, 0.85 * inn))
+		var px := 25
+		game.hud._text_on(self, Vector2(box.end.x - 24 - Hud.MARKER.get_string_size(all[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, y), all[i][1], px, Color(Hud.GOLD, inn), Hud.MARKER)
 
 
 func _draw_map(w: float) -> void:

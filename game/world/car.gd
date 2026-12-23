@@ -278,6 +278,8 @@ func honk() -> void:
 
 func _process(dt: float) -> void:
 	_honk -= dt
+	if siren:
+		_flash()
 	if mode == PARKED or not on_screen():
 		return
 	var go := speed()
@@ -293,11 +295,15 @@ func _process(dt: float) -> void:
 		var w := _wheels[i]
 		w.rotation = Vector3(0.0, (PI if i % 2 else 0.0) - (_turned * 0.48 if i > 1 else 0.0), 0.0)
 		w.rotate_object_local(Vector3.UP * 0.0 + Vector3(0, 0, 1), _spin * (1.0 if i % 2 else -1.0))
-	if siren:
-		var t := Time.get_ticks_msec() * 0.001
-		var flash := Vector2.ZERO if sin(t * 17.0) < 0.0 else Vector2(1, 0) if sin(t * 5.2) > 0.0 else Vector2(0, 1)
-		Motor.paint(_body, "siren", flash)
-		if flash.length() > 0.0:
-			Fx.shine(global_position + Vector3(0, 1.9, 0), Color(1.0, 0.10, 0.16) if flash.x > 0.0 else Color(0.14, 0.30, 1.0), 1.5, 15.0)
-	elif kind == "police":
+	if kind == "police" and not siren:
 		Motor.paint(_body, "siren", Vector2.ZERO)
+
+
+## Red, blue, red, blue: on the roof, on the street and in his mirror.
+func _flash() -> void:
+	var t := Time.get_ticks_msec() * 0.001 + get_index() * 0.13
+	var red := fposmod(t * 2.2, 1.0) < 0.5
+	var on := fposmod(t * 13.2, 1.0) < 0.62
+	Motor.paint(_body, "siren", Vector2.ZERO if not on else Vector2(1, 0) if red else Vector2(0, 1))
+	if on:
+		Fx.shine(global_position + Vector3(0, 1.9, 0), Color(1.0, 0.08, 0.14) if red else Color(0.12, 0.28, 1.0), 2.6, 20.0)

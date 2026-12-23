@@ -18,7 +18,7 @@ const PAD := {"run": [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_SHOULDER], "jump":
 
 var pose := Avatar.STAND           # what a story scene has him doing
 var yaw := 0.0
-var pitch := -0.12
+var pitch := -0.19
 var spawn := Vector3.ZERO
 var touch: TouchPad
 var body := Avatar.new()
@@ -36,18 +36,21 @@ var _early := 0.0
 var _fall := 0.0
 var _run_on := false
 var _yaw_to := 0.0
-var _pitch_to := -0.12
+var _pitch_to := -0.19
 var _idle_look := 0.0
 var _follow := Vector3.ZERO
 var _fast := 0.0
 var _low := 0.0
 var _time := 0.0
 var _room := 1.0
-var _swing := 0.0
+var _brawl := 0.0
 var _ball := SphereShape3D.new()
 var _steps := 0
 var _over := {}                   # the wall he is going over: from, end, top, secs, out
 var _over_for := 0.0
+var _tuck := 0.0                   # seconds of rolling or sliding left, and which way
+var _tuck_way := Vector3.ZERO
+var ahead := ""                    # what jumping would do right now, for the button
 var _shake := 0.0
 var _sights := 0.0                # 1 with the camera drawn in for a shot
 var _hurt := 9.0                  # seconds since something last hit him
@@ -79,11 +82,26 @@ static func bind_keys() -> void:
 			var m := InputEventMouseButton.new()
 			m.button_index = MOUSE[a]
 			InputMap.action_add_event(a, m)
+	for a: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:           # the engine leaves these two to us
+		var p := InputEventJoypadButton.new()
+		p.button_index = a[1]
+		p.device = -1
+		if not InputMap.action_has_event(a[0], p):
+			InputMap.action_add_event(a[0], p)
 
 
 ## The buttons he may move about, and which of them can never share: on foot, at the wheel.
 const MOVABLE := [{"act": "Take, open, drive", "copy": "Copy a face", "run": "Run", "jump": "Jump", "sneak": "Sneak", "throw": "Toss a coin", "swap": "Guns", "reload": "Reload"}, {"drift": "Handbrake", "horn": "Horn"}]
-const PAD_NAMES := ["A", "B", "X", "Y", "Back", "Home", "Start", "L3", "R3", "LB", "RB", "Up", "Down", "Left", "Right"]
+const PAD_NAMES := ["A", "B", "X", "Y", "Back", "Home", "Start", "L3", "R3", "L1", "R1", "Up", "Down", "Left", "Right"]
+const SONY := ["Cross", "Circle", "Square", "Triangle", "Share", "PS", "Options"]
+## Buttons in the order every browser lists them. A handheld's own pad is one no browser has a name for, so the engine takes
+## the numbers as they come: L2 paused the game and the d-pad pointed the wrong way.
+const PLAIN := ",Browser pad,a:b0,b:b1,x:b2,y:b3,leftshoulder:b4,rightshoulder:b5,lefttrigger:b6,righttrigger:b7,back:b8,start:b9,leftstick:b10,rightstick:b11,dpup:b12,dpdown:b13,dpleft:b14,dpright:b15,leftx:a0,lefty:a1,rightx:a2,righty:a3,platform:Web,"
+
+
+static func plug(device: int, on := true) -> void:
+	if on and OS.has_feature("web") and not Input.is_joy_known(device):
+		Input.add_joy_mapping(Input.get_joy_guid(device) + PLAIN, true)
 
 
 ## The key or pad button an action is on now; -1 for none.
@@ -98,7 +116,13 @@ static func button(a: String, pad: bool) -> int:
 
 
 static func called(a: String, pad: bool) -> String:
+	if pad and STICK.has(a) and STICK[a][0] in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT]:
+		return "L2" if STICK[a][0] == JOY_AXIS_TRIGGER_LEFT else "R2"
 	var b := button(a, pad)
+	if pad and b >= 0 and b < SONY.size() and RegEx.create_from_string("(?i)dual|playstation|ps[345]|wireless controller|sony").search(Input.get_joy_name(0)):
+		return SONY[b]
+	if b < 0 and not pad and MOUSE.has(a):
+		return "Left mouse" if MOUSE[a] == MOUSE_BUTTON_LEFT else "Right mouse"
 	return "none" if b < 0 else OS.get_keycode_string(b) if not pad else PAD_NAMES[b] if b < PAD_NAMES.size() else "Button %d" % b
 
 
@@ -127,6 +151,10 @@ static func _put(a: String, pad: bool, to: int) -> void:
 
 func _ready() -> void:
 	bind_keys()
+	for i in Input.get_connected_joypads():
+		plug(i)
+	if not Input.joy_connection_changed.is_connected(plug):
+		Input.joy_connection_changed.connect(plug)
 	spawn = global_position
 	floor_max_angle = deg_to_rad(50.0)
 	floor_snap_length = 0.35
@@ -170,10 +198,10 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
-	_aim(touch.take_look() * (0.0034 if gun.aiming else 0.0050))
+	_aim(touch.take_look() * (0.0028 if gun.aiming else 0.0038))
 	var s := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if s.length() > 0.12:
-		_aim(s.normalized() * pow((s.length() - 0.12) / 0.88, 1.8) * dt * Vector2(3.4, 2.3) * (0.5 if gun.aiming else 1.0))
+		_aim(s * (0.45 + 0.55 * s.length()) * dt * Vector2(2.9, 2.1) * (0.5 if gun.aiming else 1.0))
 	_idle_look += dt
 	_shake = move_toward(_shake, 0.0, dt * (0.25 + _shake * 3.0))
 	if car:
@@ -181,45 +209,31 @@ func _process(dt: float) -> void:
 		return
 	var here := get_global_transform_interpolated().origin
 	var going := Vector2(velocity.x, velocity.z).length()
-	# hands off the camera for a moment while moving: it swings round behind him by itself
-	if _idle_look > 0.9 and going > 1.0 and not gun.aiming:
-		var ease := smoothstep(0.9, 2.4, _idle_look) * clampf(going / RUN, 0.25, 1.0)
-		var off := wrapf(atan2(-velocity.x, -velocity.z) - _yaw_to, -PI, PI)
-		if absf(off) < 2.4:                       # running straight at the camera does not spin it
-			_yaw_to += off * (1.0 - exp(-1.9 * ease * dt))
-		_pitch_to = lerpf(_pitch_to, -0.13, 1.0 - exp(-0.9 * ease * dt))
-	yaw += wrapf(_yaw_to - yaw, -PI, PI) * (1.0 - exp(-24.0 * dt))
-	pitch = lerpf(pitch, _pitch_to, 1.0 - exp(-24.0 * dt))
-	# the camera follows on a soft lead: quick sideways, slower up and down, so stairs and steps do not shake it
-	if here.distance_to(_follow) > 4.0:
-		_follow = here
-	var soft := 1.0 - exp(-11.0 * dt)
-	_follow = Vector3(lerpf(_follow.x, here.x, soft), lerpf(_follow.y, here.y, 1.0 - exp(-(6.0 if is_on_floor() else 9.0) * dt)), lerpf(_follow.z, here.z, soft))
-	var fast := smoothstep(WALK, RUN, going)
-	_fast = lerpf(_fast, fast, 1.0 - exp(-3.0 * dt))
+	yaw += wrapf(_yaw_to - yaw, -PI, PI) * (1.0 - exp(-42.0 * dt))
+	pitch = lerpf(pitch, _pitch_to, 1.0 - exp(-42.0 * dt))
+	# tied to him, as in Just Another Hero: nobody moves it but the player. Only steps and stairs are smoothed.
+	_follow = Vector3(here.x, lerpf(_follow.y, here.y, 1.0 - exp(-(11.0 if is_on_floor() else 22.0) * dt)) if absf(here.y - _follow.y) < 2.5 else here.y, here.z)
+	_fast = lerpf(_fast, smoothstep(JOG, RUN, going), 1.0 - exp(-4.0 * dt))
 	_time += dt
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
 	body.watch = body.head() + turn * Vector3(0, 0, -20.0) if not game.scene else Vector3.INF      # he looks where you look
 	_low = lerpf(_low, 0.42 if sneaking else 0.0, 1.0 - exp(-7.0 * dt))
 	_sights = lerpf(_sights, (0.65 if body.one else 1.0) if gun.aiming else 0.0, 1.0 - exp(-13.0 * dt))
-	var head := _follow + Vector3(0.0, 1.50 - 0.10 * _fast - _low, 0.0)
-	var pivot := head + Basis(Vector3.UP, yaw) * Vector3(lerpf(lerpf(0.46, 0.34, _fast), 0.78, _sights), 0.12 * _sights, 0.0)
+	_brawl = lerpf(_brawl, 1.0 if thief.fighting > 0.0 else 0.0, 1.0 - exp(-3.5 * dt))
+	var head := _follow + Vector3(0.0, 1.55 - _low, 0.0)
+	var pivot := head + Basis(Vector3.UP, yaw) * Vector3(lerpf(0.70 * _brawl, 0.78, _sights), 0.12 * _sights, 0.0)      # over the shoulder only to aim or to fight
 	var space := get_world_3d().direct_space_state
 	pivot = head + (pivot - head) * _clear(space, head, pivot - head)
-	var back := turn * Vector3(0.0, 0.0, lerpf(lerpf(2.9, 3.9, _fast), 2.35, _sights))
+	var back := turn * Vector3(0.0, 0.0, lerpf((3.2 if game.doors.now else 4.35) + 0.45 * _fast, 2.35, _sights))
 	var room := _clear(space, pivot, back)
-	_room = room if room < _room else lerpf(_room, room, 1.0 - exp(-4.5 * dt))         # in at once, out gently
-	# a person is holding this camera
-	var hand := Vector3(sin(_time * 0.83) + 0.5 * sin(_time * 1.71), sin(_time * 1.07) + 0.5 * sin(_time * 2.03), 0.0) * 0.0022
-	var beat := sin(body.stride_phase * TAU * 2.0) * _fast * 0.0035
+	_room = room if room < _room else lerpf(_room, room, 1.0 - exp(-7.0 * dt))         # in at once, out gently
 	var eye := pivot + back * _room
 	var tight := smoothstep(2.2, 0.7, back.length() * _room) if game.doors.now else 0.0     # a wall behind him: look past his ear instead of at his neck
 	if tight > 0.0:
 		var aside := Basis(Vector3.UP, yaw) * Vector3(0.34, 0.16, 0.0) * tight
 		eye += aside * _clear(space, eye, aside)
-	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02) + _jolt()), eye)
-	_swing = lerpf(_swing, clampf(wrapf(_yaw_to - yaw, -PI, PI) * 6.0, -1.0, 1.0), 1.0 - exp(-5.0 * dt))
-	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), Gun.KINDS[gun.now].get("zoom", 50.0) if gun.now else 50.0, _sights) + 10.0 * tight
+	cam.global_transform = Transform3D(turn * Basis.from_euler(_jolt()), eye)
+	cam.fov = lerpf(lerpf(60.0 if game.doors.now else 66.0, 72.0, _fast), Gun.KINDS[gun.now].get("zoom", 50.0) if gun.now else 50.0, _sights) + 10.0 * tight
 	(touch.get_parent() as CanvasLayer).layer = 2 if scoped() else 1      # the glass goes dark all round it; the buttons do not
 	body.visible = (back * _room).length() > 0.75 and not scoped() and game.shadows.den.is_empty() or game.scene
 
@@ -245,7 +259,7 @@ func _ride(dt: float) -> void:
 	var at := car.get_global_transform_interpolated()
 	var go := car.speed()
 	var fast := clampf(absf(go) / 30.0, 0.0, 1.0)
-	if _idle_look > 0.7:
+	if _idle_look > 1.4:
 		var behind := atan2(-at.basis.x.x, -at.basis.x.z)
 		_yaw_to = lerp_angle(_yaw_to, behind + (PI if go < -2.5 else 0.0), 1.0 - exp(-(1.6 + 3.4 * fast) * dt))
 		_pitch_to = lerpf(_pitch_to, -0.15, 1.0 - exp(-2.0 * dt))
@@ -370,7 +384,7 @@ func _aim(by: Vector2) -> void:
 	by *= look_speed * Vector2(1.0, -1.0 if look_flip else 1.0) * (0.35 if scoped() else 1.0)
 	_idle_look = 0.0
 	_yaw_to = wrapf(_yaw_to - by.x, -PI, PI)
-	_pitch_to = clampf(_pitch_to - by.y, -1.15, 0.7)
+	_pitch_to = clampf(_pitch_to - by.y, -1.12, 0.75)
 
 
 func face(to: float) -> void:
@@ -405,11 +419,20 @@ func _physics_process(dt: float) -> void:
 		return
 	var towing := game.shadows.dragging != null
 	if Input.is_action_just_pressed("sneak") and not towing:
-		sneaking = not sneaking
+		if _run_on and is_on_floor() and _tuck <= 0.0 and Vector2(velocity.x, velocity.z).length() > 4.8:      # at a run he goes down feet first
+			_tuck = 0.72
+			_tuck_way = Vector3(velocity.x, 0, velocity.z).normalized()
+			body.play("glide", 0.72)
+			Sound.play("take", -14.0, 0.5)
+		else:
+			sneaking = not sneaking
 		_run_on = false
 	if Input.is_action_just_pressed("run") and not towing and not (sneaking and Input.is_action_pressed("throw")):
 		sneaking = false
 		_run_on = not _run_on if not Input.is_key_pressed(KEY_SHIFT) else true
+	if touch.rush and not towing:                          # the thumb pushed right past the edge of the ring
+		sneaking = false
+		_run_on = true
 	if want.length() < 0.1 or Input.is_action_just_released("run") and not Input.is_key_pressed(KEY_SHIFT) and Input.get_connected_joypads().is_empty() and not touch.active:
 		_run_on = false
 	body.sneaking = sneaking
@@ -425,9 +448,28 @@ func _physics_process(dt: float) -> void:
 	flat = flat.move_toward(dir * top, grip * dt)
 	_coyote = 0.12 if is_on_floor() else _coyote - dt
 	_early = 0.14 if Input.is_action_just_pressed("jump") and not slow else _early - dt
-	if _over.is_empty() and want.length() > 0.3 and is_on_floor() and not towing and not gun.aiming and (_early > 0.0 or _run_on and flat.length() > 4.5):
-		_over = _ledge(dir.normalized(), _early > 0.0)
-		_over_for = 0.0
+	if _tuck > 0.0:
+		_tuck -= dt
+		var glide := body.playing("glide")
+		flat = _tuck_way * lerpf(3.4 if glide else 4.6, 8.6 if glide else 6.4, clampf(_tuck / 0.72, 0.0, 1.0))
+		if _tuck <= 0.0 and glide:
+			sneaking = want.length() < 0.6
+			_run_on = not sneaking
+	elif gun.aiming and _early > 0.0 and want.length() > 0.3 and is_on_floor():
+		_early = 0.0
+		_tumble(dir)
+	var free := _over.is_empty() and _tuck <= 0.0 and not towing and not slow and not gun.aiming
+	if free and want.length() > 0.3:
+		var way := {}
+		if is_on_floor():
+			if _early > 0.0 or _run_on and flat.length() > 4.5:
+				way = _ledge(dir.normalized(), _early > 0.0)
+		elif velocity.y < 2.6 and Input.is_action_pressed("jump") or _early > 0.0:      # in the air: he grabs what he can reach
+			way = _ledge(dir.normalized(), true)
+		if way:
+			_go_over(way)
+	if free and Engine.get_physics_frames() % 9 == 0:
+		ahead = {"climb": "CLIMB", "slide": "SLIDE", "vault": "VAULT", "kong": "VAULT"}.get(_ledge(body.global_basis.z.normalized(), true).get("how", ""), "") if is_on_floor() else ""
 	if _over:
 		_climb(dt)
 		return
@@ -443,7 +485,10 @@ func _physics_process(dt: float) -> void:
 		move_and_slide()
 	body.position.y = lerpf(body.position.y, 0.0, 1.0 - exp(-14.0 * dt))
 	if is_on_floor() and not was and _fall < -3.0:
-		body.land(-_fall / 14.0)
+		if _fall < -9.0 and flat.length() > 2.0 and not towing:
+			_tumble(flat)
+		else:
+			body.land(-_fall / 14.0)
 	body.velocity = get_real_velocity()
 	body.grounded = is_on_floor() or _coyote > 0.04
 	if body.steps != _steps:
@@ -474,54 +519,137 @@ func _physics_process(dt: float) -> void:
 
 
 ## Something between his knees and his chest, with room on top or behind it.
+func _ray(a: Vector3, b: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 9, [get_rid()]))
+
+
+## What is in front of him that he could get over, and how. Low things he takes at a run; anything he could get his hands on
+## top of when the player asks for it; and a car is there to be slid across.
 func _ledge(dir: Vector3, asked: bool) -> Dictionary:
-	var ray := func(a: Vector3, b: Vector3) -> Dictionary:
-		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 9, [get_rid()]))
-	var low := global_position + Vector3(0, 0.44, 0)
-	var wall: Dictionary = ray.call(low, low + dir * (1.05 if asked else 0.85))
+	var wall := {}
+	for h: float in [0.44, 0.85, 1.20]:                     # a railing may have nothing down there
+		wall = _ray(global_position + Vector3(0, h, 0), global_position + Vector3(0, h, 0) + dir * (1.05 if asked else 0.85))
+		if wall:
+			break
 	if not wall or absf(wall.normal.y) > 0.5 or wall.normal.dot(-dir) < (0.5 if asked else 0.75):
 		return {}
+	var fast := maxf(Vector2(velocity.x, velocity.z).length(), 2.6)
+	if wall.collider is Car:
+		return _across(wall.collider, wall, fast)
+	var tall := 1.42 if not asked or game.doors.now else 2.5 if is_on_floor() else 2.2
 	var edge: Vector3 = wall.position
-	var top: Dictionary = ray.call(edge + dir * 0.10 + Vector3(0, 1.25, 0), edge + dir * 0.10)
-	if not top or top.normal.y < 0.7 or top.position.y - global_position.y > 1.42:
+	var feet := global_position.y
+	var into := (Vector2(edge.x, edge.z) - Vector2(global_position.x, global_position.z)).length() + 0.3
+	var clear := func(y: float) -> bool: return _ray(Vector3(global_position.x, y, global_position.z), Vector3(global_position.x, y, global_position.z) + dir * into).is_empty()
+	var up := Vector3(edge.x, feet + tall + 0.08, edge.z) + dir * 0.10
+	var top: Dictionary = _ray(up, Vector3(up.x, edge.y, up.z))
+	var height: float = top.position.y if top and top.normal.y > 0.7 else 0.0
+	if height == 0.0:                                       # as thin as paper: feel for the top of it
+		if not clear.call(feet + tall):
+			return {}
+		var a := edge.y
+		height = feet + tall
+		for i in 5:
+			var mid := (a + height) * 0.5
+			if clear.call(mid):
+				height = mid
+			else:
+				a = mid
+	if height - feet > tall or not clear.call(height + 0.12):
 		return {}
 	var end: Vector3 = edge + dir * 0.45
-	end.y = top.position.y + 0.02
-	for far: float in [0.35, 0.65, 0.95]:                  # thin enough to go right over?
-		var next: Dictionary = ray.call(Vector3(edge.x, top.position.y + 0.3, edge.z) + dir * far, Vector3(edge.x, top.position.y - 0.4, edge.z) + dir * far)
-		if not next:
-			end = edge + dir * (far + 0.32)
-			end.y = maxf(top.position.y - 0.45, global_position.y)
+	end.y = height + 0.02
+	var over := false
+	for far: float in [0.12, 0.35, 0.65, 0.95]:                  # thin enough to go right over?
+		if not _ray(Vector3(edge.x, height + 0.3, edge.z) + dir * far, Vector3(edge.x, height - 0.4, edge.z) + dir * far):
+			end = edge + dir * (far + 0.36)
+			end.y = maxf(height - 0.45, feet)
+			over = true
 			break
+	if over and not asked and not _ray(end + Vector3(0, 0.4, 0), end - Vector3(0, 3.0, 0)):
+		return {}                                           # nobody runs off a roof by accident
 	var room := PhysicsShapeQueryParameters3D.new()
 	room.shape = SphereShape3D.new()
 	room.shape.radius = 0.27
 	room.collision_mask = 11
 	room.exclude = [get_rid()]
-	for at: Vector3 in [Vector3(edge.x, top.position.y + 0.55, edge.z), Vector3(end.x, top.position.y + 0.55, end.z), Vector3(end.x, top.position.y + 1.35, end.z)]:
+	for at: Vector3 in [Vector3(edge.x, height + 0.55, edge.z), Vector3(end.x, height + 0.55, end.z), Vector3(end.x, height + 1.35, end.z)]:
 		room.transform.origin = at
 		if get_world_3d().direct_space_state.intersect_shape(room, 1):
 			return {}
-	var fast := maxf(Vector2(velocity.x, velocity.z).length(), 2.6)
-	Sound.play("step", -12.0, 0.7)
-	return {"from": global_position, "end": end, "top": top.position.y, "secs": clampf(global_position.distance_to(end) / fast, 0.34, 0.60), "out": dir * maxf(fast * 0.9, 2.8)}
+	var how := "climb" if height - feet > 1.42 else "kong" if fast > 5.0 and height - feet > 0.62 else "vault"
+	return {"from": global_position, "end": end, "top": height, "how": how, "face": edge - dir * 0.32, "out": dir * (1.6 if how == "climb" else maxf(fast * 0.9, 2.8)),
+		"secs": 0.62 + 0.22 * (height - feet - 1.42) if how == "climb" else clampf(global_position.distance_to(end) / fast, 0.40 if how == "kong" else 0.34, 0.60)}
+
+
+## Over the hood on one hip. From the side only, and only when it is standing still.
+func _across(c: Car, wall: Dictionary, fast: float) -> Dictionary:
+	var out: Vector3 = wall.normal * Vector3(1, 0, 1)
+	if absf(c.speed()) > 1.5 or absf(out.normalized().dot(c.global_basis.z.normalized())) < 0.8:
+		return {}
+	var at := c.to_local(wall.position)
+	var top: float = 0.98 if absf(at.x) > c._of.half.x * 0.36 and c._of.tall < 1.75 else c._of.tall
+	if top > 1.75:
+		return {}
+	var dir := -out.normalized()
+	var end: Vector3 = wall.position + dir * (c._of.half.y * 2.0 + 0.50)
+	end.y = global_position.y
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = SphereShape3D.new()
+	room.shape.radius = 0.27
+	room.collision_mask = 9
+	room.exclude = [get_rid(), c.get_rid()]
+	for h: float in [0.6, 1.3]:
+		room.transform.origin = end + Vector3(0, h, 0)
+		if get_world_3d().direct_space_state.intersect_shape(room, 1):
+			return {}
+	return {"from": global_position, "end": end, "top": c.global_position.y + top, "how": "slide", "face": wall.position, "out": dir * maxf(fast * 0.85, 3.4), "secs": clampf(global_position.distance_to(end) / maxf(fast, 5.4), 0.46, 0.70)}
+
+
+## Off he goes.
+func _go_over(way: Dictionary) -> void:
+	_over = way
+	_over_for = 0.0
+	body.vault = 0.0
+	if way.how != "vault":
+		body.play(way.how, way.secs)
+	Sound.play("take" if way.how == "slide" else "step", -12.0, 0.7)
 
 
 func _climb(dt: float) -> void:
 	_over_for = minf(_over_for + dt / _over.secs, 1.0)
 	_early = 0.0
-	var at: Vector3 = _over.from.lerp(_over.end, _over_for)
-	at.y = lerpf(_over.from.y, _over.top - 0.40, smoothstep(0.0, 0.45, _over_for)) if _over_for < 0.45 else lerpf(_over.top - 0.40, _over.end.y, smoothstep(0.5, 1.0, _over_for))      # his knees clear it, no more
+	var u := _over_for
+	var at: Vector3 = _over.from.lerp(_over.end, u)
+	match _over.how:
+		"climb":                                                    # hands on it, chest up to it, a knee over
+			var hang := maxf(_over.from.y, _over.top - 2.02)
+			at = _over.from.lerp(_over.face, smoothstep(0.0, 0.18, u)).lerp(_over.end, smoothstep(0.52, 1.0, u))
+			at.y = lerpf(lerpf(_over.from.y, hang, smoothstep(0.0, 0.20, u)), _over.top - 0.42, smoothstep(0.24, 0.66, u))
+			at.y = lerpf(at.y, _over.end.y, smoothstep(0.68, 0.96, u))
+		"slide":
+			at.y = lerpf(lerpf(_over.from.y, _over.top - 0.80, smoothstep(0.0, 0.28, u)), _over.end.y, smoothstep(0.74, 1.0, u))
+		_:                                                           # his knees clear it, no more
+			var clears := 0.52 if _over.how == "kong" else 0.40
+			at.y = lerpf(_over.from.y, _over.top - clears, smoothstep(0.0, 0.45, u)) if u < 0.45 else lerpf(_over.top - clears, _over.end.y, smoothstep(0.5, 1.0, u))
 	global_position = at
 	velocity = _over.out
 	body.velocity = velocity
 	body.grounded = true
-	body.vault = _over_for
+	body.vault = u if _over.how == "vault" else 0.0
 	body.rotation.y = lerp_angle(body.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-14.0 * dt))
-	if _over_for >= 1.0:
+	if u >= 1.0:
 		_over = {}
 		body.vault = 0.0
 		_coyote = 0.0
+
+
+## Head over heels in the direction he is going: off a high roof, or out of somebody's sights.
+func _tumble(dir: Vector3) -> void:
+	_tuck = 0.62
+	_tuck_way = dir.normalized()
+	body.play("roll", 0.62)
+	Sound.play("take", -12.0, 0.6)
 
 
 func _step_up(flat: Vector3, dt: float) -> void:

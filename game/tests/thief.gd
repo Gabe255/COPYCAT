@@ -62,7 +62,7 @@ func _ready() -> void:
 	_ok(p.thief.look() == mark.look() and p.body.who == mark.body.who, "he is %s now" % mark.face_name)
 	_ok(cop.mood != Person.CHASE, "the officer is chasing nobody")
 	var spent := p.thief.stamina
-	_ok(spent < 90.0, "it costs him (%d left)" % spent)
+	_ok(spent < 92.0, "it costs him (%d left)" % spent)
 	t = 0.0
 	mark.global_position.x += 30.0
 	while game.heat > 0 and t < 30.0:
@@ -79,7 +79,7 @@ func _ready() -> void:
 
 	# five: hold the shape too long and it runs out
 	p.thief.stamina = 3.0
-	await _wait(2.4)
+	await _wait(3.2)
 	_ok(p.thief.now == 0 and p.body.who == "miles/miles", "drained: he is himself again")
 
 	# six: caught, no violence: the bag is gone and Kai walks him out

@@ -100,6 +100,16 @@ func law() -> bool:
 	return cop or guard
 
 
+## Would they stop for a word?
+func hears_out(p: Player) -> bool:
+	return down <= 0.0 and not asleep and hands <= 0.0 and fear <= 0.0 and mood == CALM and alert < 0.5 and not crew and p.car == null
+
+
+func listen(at: Vector3, secs: float) -> void:
+	_lure = at
+	_lured = secs
+
+
 func look() -> String:
 	return body.who + body.skin
 
@@ -320,8 +330,9 @@ func struck(by: float, push: Vector3, p: Player = null) -> void:
 			body.hold("")
 			game.drop_rounds(global_position + push.normalized() * 0.6, had)
 	elif law() and p:
+		body.play("stagger", 0.55)
 		_chase(p)
-		_dazed = 0.62                      # seeing stars: no grabbing, no shooting
+		_dazed = maxf(_dazed, 0.85)        # seeing stars: no grabbing, no shooting
 		_fire_in = maxf(_fire_in, 0.8)
 	elif p:
 		panic(p.global_position)
@@ -435,6 +446,7 @@ func baffled() -> void:
 
 
 func stand_down() -> void:
+	_lured = 0.0
 	mood = CALM
 	alert = 0.0
 	_hush = 0.0
@@ -504,11 +516,18 @@ func _police(p: Player, near: float, dt: float) -> float:
 				_go(last_seen)
 			var grab := near < (2.8 if game.shadows.burned else 1.15) or p.car and near < 2.7 and absf(p.car.speed()) < 2.5
 			_dazed -= dt
-			_hold = _hold + dt * (0.25 if p.car else 1.0) if grab and _dazed <= 0.0 and _lost < 0.3 else 0.0
-			if _hold > 0.22:
+			_hold = _hold + dt * (0.10 if p.car else 1.0) if grab and _dazed <= 0.0 and _lost < 0.3 else 0.0
+			if game.player.thief.held == self:                      # he has him; hold on tight
+				body.reach = maxf(body.reach, 0.55)
+				_turn(p.global_position - global_position, dt)
+				return 0.0
+			if _hold > (0.22 if p.car else 0.32):
 				_hold = 0.0
 				body.reach = 1.0
-				game.caught(self)
+				if p.car:
+					game.caught(self)
+				else:
+					p.thief.grabbed(self)
 			if _lost > 1.3 and _done():
 				mood = SEARCH
 				_looks = 0

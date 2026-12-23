@@ -67,7 +67,26 @@ var _held := 0.0
 var kick := 0.0                  # recoil, set to 1 by a shot
 var punch := 0.0                 # set to 1 to swing, with the arm below
 var left := false
+var big := false                 # and this one is a boot
 var vault := 0.0                 # how far over a wall he is, 0 to 1
+## Things done in one go, laid over the walk. Each row: when; hips up (cm), pitch, roll, turn; spine, head;
+## left thigh, knee; right thigh, knee; left arm forward, elbow, out; right arm. Degrees, against the hips and chest.
+const MOVES := {
+	"kong": [[0.0, 0, 18, 0, 0, 5, 0, 40, 60, -20, 50, -35, 30, 10, -35, 30, 10], [0.24, 4, 58, 0, 0, 10, -35, -18, 45, -10, 35, 128, 8, 4, 128, 8, 4], [0.50, 14, 66, 0, 0, 22, -40, 118, 122, 112, 116, 82, 6, 6, 82, 6, 6],
+		[0.74, 8, 26, 0, 0, 12, -10, 104, 78, 98, 70, -28, 14, 16, -28, 14, 16], [1.0, 0, 10, 0, 0, 5, 0, 48, 40, -12, 30, 20, 60, 10, -20, 60, 10]],
+	"slide": [[0.0, 0, 6, 0, 0, 5, 0, 60, 70, -15, 30, 20, 50, 15, -20, 50, 15], [0.26, 4, -40, 12, 10, 18, 22, 62, 22, 48, 62, -44, 12, 34, 62, 48, 46], [0.72, 2, -46, 14, 12, 22, 26, 58, 10, 40, 70, -52, 8, 38, 70, 30, 52],
+		[0.90, 0, -12, 4, 0, 10, 8, 52, 40, 20, 40, -10, 30, 20, 40, 50, 24], [1.0, 0, 8, 0, 0, 5, 0, 30, 40, -10, 25, 10, 60, 10, -10, 60, 10]],
+	"climb": [[0.0, 0, 2, 0, 0, -4, -18, 24, 50, -4, 24, 150, 30, 6, 150, 30, 6], [0.20, 0, -4, 0, 0, -8, -26, 10, 26, -6, 34, 176, 6, 4, 176, 6, 4], [0.46, 0, 10, 0, 0, 6, -12, 88, 112, 6, 40, 112, 104, 14, 112, 104, 14],
+		[0.68, 0, 46, 0, 0, 18, -30, 122, 128, 18, 46, 46, 30, 12, 46, 30, 12], [0.86, -30, 38, 0, 0, 16, -22, 96, 112, 70, 98, 30, 34, 16, 34, 40, 16], [1.0, 0, 8, 0, 0, 4, 0, 20, 26, 4, 14, 10, 30, 8, 10, 30, 8]],
+	"roll": [[0.0, -16, 26, 0, 0, 10, 10, 66, 82, 40, 70, 74, 60, 10, 74, 60, 10], [0.16, -46, 74, 0, 0, 34, 44, 106, 118, 96, 112, 108, 46, 6, 108, 46, 6], [0.42, -56, 176, 0, 0, 44, 52, 128, 134, 124, 130, 66, 92, 6, 66, 92, 6],
+		[0.66, -60, 276, 0, 0, 40, 46, 126, 134, 118, 128, 60, 92, 6, 60, 92, 6], [0.84, -44, 342, 0, 0, 22, 16, 104, 116, 76, 104, 40, 60, 14, 50, 50, 14], [1.0, 0, 372, 0, 0, 5, 0, 40, 46, -8, 30, 20, 60, 10, -20, 60, 10]],
+	"glide": [[0.0, -20, 0, 0, 0, 8, 0, 60, 60, 20, 70, 10, 40, 14, 20, 50, 14], [0.16, -70, -42, -8, 0, 24, 26, 46, 6, 30, 116, -46, 14, 30, 58, 44, 40], [0.80, -70, -40, -8, 0, 24, 26, 48, 8, 34, 116, -44, 16, 30, 52, 50, 36], [1.0, -30, 14, 0, 0, 12, 0, 84, 96, 46, 92, 30, 50, 12, 30, 50, 12]],
+	"touch": [[0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 16, 6, 30, 60, 6], [0.30, 0, 0, 0, 0, 5, 2, 0, 0, 0, 0, 4, 18, 8, 84, 24, 4], [0.72, 0, 0, 0, 0, 6, 4, 0, 0, 0, 0, 4, 18, 8, 86, 20, 4], [1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 16, 6, 20, 30, 6]],
+	"stagger": [[0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 60, 20, 30, 60, 20], [0.22, 0, 0, 0, 0, -26, -24, 0, 0, 0, 0, 52, 70, 44, 38, 84, 40], [0.60, 0, 0, 0, 0, 14, 16, 0, 0, 0, 0, 40, 96, 16, 60, 108, 10], [1.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 24, 6, 10, 24, 6]]}
+const ABOVE := ["touch", "stagger"]                # only from the waist up: the legs have their own business
+var _move := ""
+var _move_at := 1.0
+var _move_secs := 1.0
 var gun: MeshInstance3D
 var _gun_kind := ""
 var one := false                  # holding it out in one hand
@@ -266,6 +285,56 @@ func paint(param: String, value: Variant) -> void:
 		m.set_shader_parameter(param, value)
 
 
+func play(what: String, secs: float) -> void:
+	_move = what
+	_move_at = 0.0
+	_move_secs = secs
+
+
+func playing(what: String) -> bool:
+	return _move == what and _move_at < 1.0
+
+
+## The move he is in the middle of, over whatever the walk made of him.
+func _perform() -> void:
+	if _move == "" or _move_at >= 1.0:
+		return
+	var rows: Array = MOVES[_move]
+	var i := 0
+	while i < rows.size() - 2 and rows[i + 1][0] <= _move_at:
+		i += 1
+	var u: float = smoothstep(rows[i][0], rows[i + 1][0], _move_at)
+	var v := PackedFloat32Array()
+	for k in 17:
+		v.append(lerpf(rows[i][k], rows[i + 1][k], u) * (0.01 if k == 1 else 1.0 if k == 0 else PI / 180.0))
+	var w := smoothstep(0.0, 0.14, _move_at) * (1.0 - smoothstep(0.86, 1.0, _move_at))
+	if _move not in ABOVE:
+		skel.set_bone_pose_position(_bone.Hips, skel.get_bone_pose_position(_bone.Hips).lerp(_rest.Hips + Vector3(0, v[1], 0), w))
+		_ease("Hips", Vector3(v[2], v[4], v[3]), w)
+		for side in 2:
+			var n := "LR"[side]
+			_ease("Leg" + n, Vector3(-v[7 + side * 2], 0, 0.05 - 0.10 * side), w)
+			_ease("Shin" + n, Vector3(v[8 + side * 2] - 0.082, 0, 0), w)
+			_ease("Foot" + n, Vector3(0.25, 0, 0), w)
+	_ease("Spine", Vector3(v[5] * 0.5, 0, 0), w)
+	_ease("Chest", Vector3(v[5] * 0.5, 0, 0), w)
+	_ease("Neck", Vector3(v[6] * 0.4, 0, 0), w)
+	_ease("Head", Vector3(v[6] * 0.6, 0, 0), w)
+	for side in 2:
+		if _aim > 0.5 and _move in ABOVE:
+			break
+		var n := "LR"[side]
+		var s := 1.0 - 2.0 * side
+		_ease("Arm" + n, Vector3(-v[11 + side * 3], 0, -s * v[13 + side * 3]), w)
+		var b: int = _bone["ForeArm" + n]
+		skel.set_bone_pose_rotation(b, skel.get_bone_pose_rotation(b).slerp(Quaternion(Vector3(0.454 * s, -0.891, 0.0), 0.12 * s) * Quaternion(Vector3(0.891, 0.454 * s, 0.0), -v[12 + side * 3]), w))
+
+
+func _ease(bone: String, to: Vector3, w: float) -> void:
+	var b: int = _bone[bone]
+	skel.set_bone_pose_rotation(b, skel.get_bone_pose_rotation(b).slerp(Quaternion.from_euler(to), w))
+
+
 func land(hard: float) -> void:
 	_land = clampf(hard, 0.25, 1.0)
 
@@ -340,6 +409,7 @@ func _free(p: float, hip: float, amp: float) -> Vector2:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_move_at = minf(_move_at + dt / _move_secs, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z) / scale.x
 	var speed := flat.length()
 	if dt > 0.0:
@@ -484,7 +554,7 @@ func pose(amp: float) -> void:
 	var over := clampf(minf(vault * 6.0, (1.0 - vault) * 4.5), 0.0, 1.0)              # one hand on the wall, knees up
 	var jab := smoothstep(0.0, 0.32, 1.0 - punch) * (1.0 - smoothstep(0.42, 1.0, 1.0 - punch)) if punch > 0.0 else 0.0
 	var guard := minf(punch * 4.0, 1.0) * minf((1.0 - punch) * 9.0, 1.0)
-	tilt += 0.62 * sin(PI * vault) + 0.16 * jab + 0.62 * tow
+	tilt += 0.62 * sin(PI * vault) + (-0.42 if big else 0.16) * jab + 0.62 * tow
 
 	for side: float in [1.0, -1.0]:
 		var n := "L" if side > 0.0 else "R"
@@ -516,6 +586,10 @@ func pose(amp: float) -> void:
 		a = lerpf(a, 1.75 if lead else lerpf(0.2, 1.45, vault), over)
 		k = lerpf(k, 1.95 if lead else 1.60, over)
 		sole = lerpf(sole, a - k + 0.3, over)
+		if big and guard > 0.0 and lead != left:          # knee up, then the heel goes out
+			a = lerpf(a, lerpf(1.35, 1.62, jab), guard)
+			k = lerpf(k, lerpf(2.0, 0.10, jab), guard)
+			sole = lerpf(sole, a - k - 0.35, guard)
 		var thigh := -(a - 0.010)
 		var shin := k - 0.082
 		var width := side * lerpf(0.035, -0.062 - 0.02 * _pace, go) * (1.0 - _air * 0.6) - 0.02 * shift
@@ -576,8 +650,8 @@ func pose(amp: float) -> void:
 			out = lerpf(out, -0.55 if lead else 0.10, over)
 		if guard > 0.0:
 			var mine := lead == left                    # this arm throws it, the other keeps his chin safe
-			flex = lerpf(flex, lerpf(0.35, 1.52, jab) if mine else 0.95, guard)
-			bend = lerpf(bend, lerpf(2.05, 0.10, jab) if mine else 2.10, guard)
+			flex = lerpf(flex, lerpf(0.35, 1.52, jab) if mine and not big else 0.95, guard)
+			bend = lerpf(bend, lerpf(2.05, 0.10, jab) if mine and not big else 2.10, guard)
 			out = lerpf(out, 0.30, guard)
 		if lie > 0.0:
 			flex = lerpf(flex, 0.05 if snug else 0.35 if lead else 1.9, lie)
@@ -619,6 +693,7 @@ func pose(amp: float) -> void:
 	var gaze := 0.22 * sin(_t * 0.31) * sin(_t * 0.17) * idle
 	_bend("Neck", -_look.y * 0.35 - tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4 + _look.x * 0.40 - blade * 0.5 + jab * (0.6 if left else -0.6), -bank * 0.35)
 	_bend("Head", nod - _look.y * 0.65 - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath - (aim_pitch * 0.35 * _aim) + (0.35 * lie if on_back else -0.2 * lie) + (0.35 * d if act == COWER else 0.0), -sway * 0.45 + gaze * 0.6 + _look.x * 0.60 - blade * 0.5 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
+	_perform()
 	if gun:
 		_grip()
 		var wrist := skel.transform * skel.get_bone_global_pose(_bone.HandR).origin

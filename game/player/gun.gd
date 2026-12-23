@@ -21,13 +21,13 @@ var loading := 0.0
 var _last := "pistol"
 var _next := 0.0
 var _up := 0.0                     # seconds the gun stays up after the last shot
-var _idle := 0.0
 var _fist := false                 # this pull was a punch
 var wheel := false                 # all of them fanned out, time holding its breath
 var pick := Vector2.ZERO           # where on the wheel he is pointing
 var _held := -1.0
 var casual := false                # held out in one hand, not shooting: a quick tap on AIM, or half a pull of the trigger
 var _tap := 0.0
+var _since := 0.0                  # how long the gun has been up
 
 
 func give(kind: String, rounds: int) -> void:
@@ -48,7 +48,6 @@ func draw(kind: String) -> void:
 		_last = kind
 	player.body.hold(kind)
 	_next = 0.28
-	_idle = 0.0
 	Sound.play("empty", -12.0, 0.8)
 
 
@@ -70,7 +69,7 @@ func swap() -> void:
 func _physics_process(dt: float) -> void:
 	_next -= dt
 	_up -= dt
-	var free := not game.out_of_play() and not player.car and not player.slow and not player.body.down
+	var free := not game.out_of_play() and player.thief.held == null and not player.car and not player.slow and not player.body.down
 	if free and Input.is_action_just_pressed("swap"):
 		_held = 0.0
 		pick = Vector2.ZERO
@@ -88,9 +87,8 @@ func _physics_process(dt: float) -> void:
 		return
 	if free and now == "" and _up <= 0.0 and Input.is_action_just_pressed("fire"):       # empty hands: he can still swing
 		var foe := player.thief.in_reach()
-		if foe or spare.is_empty():
-			_fist = true
-			player.thief.swing(foe)
+		_fist = true
+		player.thief.swing(foe)
 	_fist = _fist and Input.is_action_pressed("fire")
 	var pull := free and not _fist and Input.is_action_pressed("fire")
 	_tap = _tap + dt if Input.is_action_pressed("aim") else _tap
@@ -103,6 +101,7 @@ func _physics_process(dt: float) -> void:
 	casual = casual and aiming
 	if spare.is_empty():                                       # nobody has given him one yet
 		aiming = false
+	_since = _since + dt if aiming else 0.0
 	if aiming and now == "":
 		draw(_last)
 	if now == "":
@@ -112,10 +111,6 @@ func _physics_process(dt: float) -> void:
 	player.body.aiming = aiming
 	player.body.one = light() and (player.body.loot > 0.0 or not Input.is_action_pressed("aim") or Vector2(player.velocity.x, player.velocity.z).length() > 3.0)
 	player.body.loading = 1.0 - loading / load_for() if loading > 0.0 else 0.0
-	_idle = 0.0 if aiming or game.heat > 0 else _idle + dt
-	if _idle > 5.0:                                            # nobody waves it about for no reason
-		draw("")
-		return
 	var k: Dictionary = KINDS[now]
 	if loading > 0.0:
 		loading -= dt
@@ -163,7 +158,7 @@ func _find_mark(dt: float) -> void:
 	var close := look.angle_to(from.direction_to(mark.chest()))
 	if player.touch.active or player.touch.pad:
 		var to := from.direction_to(mark.chest())
-		player.nudge(wrapf(atan2(-to.x, -to.z) - player.yaw, -PI, PI), asin(to.y) - player.pitch, 1.0 - exp(-(9.0 if Input.is_action_pressed("fire") else 4.0) * dt))
+		player.nudge(wrapf(atan2(-to.x, -to.z) - player.yaw, -PI, PI), asin(to.y) - player.pitch, 1.0 - exp(-(10.0 if _since < 0.35 else 3.0 if player._idle_look > 0.15 and Input.is_action_pressed("fire") else 0.0) * dt))
 	if close > 0.055:
 		if not player.touch.active and not player.touch.pad:
 			mark = null

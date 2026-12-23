@@ -5,18 +5,21 @@ const R := 78.0
 const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
 const FONT := preload("res://assets/fonts/PermanentMarker-Regular.ttf")
-## action: where from the bottom right corner, and how big
-const FOOT := {"jump": [Vector2(100, 104), 50.0], "run": [Vector2(210, 66), 40.0], "sneak": [Vector2(70, 208), 34.0], "copy": [Vector2(204, 184), 58.0], "act": [Vector2(338, 108), 48.0], "fire": [Vector2(92, 318), 50.0], "aim": [Vector2(206, 300), 34.0], "throw": [Vector2(322, 226), 36.0]}
-const WHEEL := {"gas": [Vector2(98, 130), 66.0], "brake": [Vector2(250, 84), 50.0], "drift": [Vector2(236, 206), 42.0], "act": [Vector2(384, 96), 44.0], "horn": [Vector2(86, 268), 34.0]}
-
-const TONES := {"throw": Color(1.0, 0.80, 0.35), "act": Color(1.0, 0.76, 0.30), "fire": Color(1.0, 0.30, 0.34), "gas": Color(0.30, 0.90, 0.55), "brake": Color(1.0, 0.42, 0.36)}
+## action: where from the bottom right corner, and how big. The thumb rests on FIRE; everything else is one roll away from it.
+const FOOT := {"fire": [Vector2(132, 174), 56.0], "jump": [Vector2(64, 74), 42.0], "sneak": [Vector2(174, 52), 36.0], "aim": [Vector2(56, 270), 38.0], "copy": [Vector2(266, 128), 50.0], "act": [Vector2(240, 248), 48.0],
+	"throw": [Vector2(142, 294), 34.0], "run": [Vector2(352, 54), 32.0]}
+const WHEEL := {"gas": [Vector2(92, 128), 62.0], "brake": [Vector2(226, 84), 50.0], "drift": [Vector2(212, 206), 40.0], "act": [Vector2(344, 98), 44.0], "horn": [Vector2(86, 262), 34.0]}
+const TONES := {"act": Color(1.0, 0.76, 0.30), "throw": Color(1.0, 0.80, 0.35)}
 
 var active := DisplayServer.is_touchscreen_available()
 var pad := false                  # the last thing pressed was a controller
 var stick := Vector2.ZERO
 var driving := false
-var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY", "fire": "FIRE", "aim": "AIM", "throw": "", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "horn": "HONK"}
+var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY", "fire": "PUNCH", "aim": "AIM", "throw": "", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "horn": "HORN"}
 var whose: Texture2D              # the face COPY would give him; null when nobody is in reach
+var other := false                # he is somebody else: with nobody in reach the same button gives him himself back
+var rush := false                 # the stick is pushed right past its ring
+var taps := 0                     # fingers put down so far, for whoever is counting
 var faces: Array[Vector2] = []    # where the HUD draws his faces, so they can be tapped
 var spots := {}                   # other things on the glass he can tap: action -> [where, how big]
 var progress := 0.0
@@ -58,12 +61,14 @@ func _input(e: InputEvent) -> void:
 			if e.index == _move_id:
 				_move_id = -1
 				stick = Vector2.ZERO
+				rush = false
 			if e.index == _look_id:
 				_look_id = -1
 			if _down.has(e.index):
 				Input.action_release(_down[e.index])
 				_down.erase(e.index)
 			return
+		taps += 1
 		var a := _hit(e.position)
 		if a != "":
 			_down[e.index] = a
@@ -75,7 +80,9 @@ func _input(e: InputEvent) -> void:
 			_look_id = e.index
 	elif e is InputEventScreenDrag:
 		if e.index == _move_id:
-			stick = ((e.position - _home) / R).limit_length(1.0)
+			var by: Vector2 = (e.position - _home) / R
+			stick = by.limit_length(1.0)
+			rush = not driving and by.length() > (1.15 if rush else 1.55)
 		elif e.index == _look_id or _down.get(e.index, "") in ["fire", "aim", "swap", "throw"]:      # the shooting thumb can still look around
 			_look += e.relative
 	elif e is InputEventJoypadButton or e is InputEventKey or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
@@ -91,6 +98,7 @@ func drop() -> void:
 	_move_id = -1
 	_look_id = -1
 	stick = Vector2.ZERO
+	rush = false
 
 
 func take_look() -> Vector2:
@@ -109,9 +117,12 @@ func _draw() -> void:
 			_draw_copy(size - Vector2(104, 104), 60.0, Player.called("copy", pad))
 		return
 	var home := _home if _move_id >= 0 else Vector2(150.0, size.y - 128.0)
-	draw_circle(home, R, INK)
-	draw_arc(home, R, 0.0, TAU, 48, GLOW, 2.5, true)
-	draw_circle(home + stick * R * 0.72, 30.0, Color(0.95, 0.90, 0.82, 0.85))
+	draw_circle(home, R, Color(INK, 0.34))
+	draw_arc(home, R, 0.0, TAU, 48, Color(1, 1, 1, 0.55 if _move_id >= 0 else 0.28), 2.0, true)
+	if rush:
+		for k in 2:
+			_chevron(home + stick * (R + 22.0 + k * 13.0), stick.angle(), 13.0, Color(1, 1, 1, 0.95 - 0.35 * k))
+	draw_circle(home + stick * R * 0.72, 31.0, Color(1, 1, 1, 0.80 if _move_id >= 0 else 0.45))
 	var set_now := _set_now()
 	for a: String in set_now:
 		if a == "copy":
@@ -121,19 +132,70 @@ func _draw() -> void:
 			continue
 		var c: Vector2 = size - set_now[a][0]
 		var r: float = set_now[a][1]
-		var tone: Color = TONES.get(a, GLOW)
 		var on: bool = lit.get(a, false) or a in _down.values()
-		draw_circle(c, r, Color(tone, 0.45) if on else INK)
-		draw_arc(c, r, 0.0, TAU, 48, tone, 2.5, true)
+		var tone: Color = TONES.get(a, Color.WHITE)
+		draw_circle(c, r, Color(1, 1, 1, 0.42) if on else INK)
+		draw_arc(c, r, 0.0, TAU, 48, Color(tone, 1.0 if on or a in TONES else 0.50), 3.0 if a in TONES else 2.0, true)
 		if a == "act" and progress > 0.0:
 			draw_arc(c, r - 5.0, -PI / 2.0, -PI / 2.0 + TAU * progress, 48, Color.WHITE, 7.0, true)
-		var fit := minf(20.0, 24.0 * (r * 1.62) / FONT.get_string_size(labels[a], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
-		draw_string(FONT, c + Vector2(-r, fit * 0.36), labels[a], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(fit), Color.WHITE)
+		var drawn := _icon(a, c - Vector2(0, r * 0.14), r * 0.46)
+		var px := minf(20.0 if not drawn else r * 0.30, 24.0 * (r * 1.62) / FONT.get_string_size(labels[a], HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x)
+		draw_string(FONT, c + Vector2(-r, px * 0.36 if not drawn else r * 0.68), labels[a], HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(px), Color.WHITE)
+
+
+func _chevron(c: Vector2, way: float, r: float, tone: Color) -> void:
+	draw_polyline(PackedVector2Array([c + Vector2(-0.45, -0.8).rotated(way) * r, c + Vector2(0.45, 0).rotated(way) * r, c + Vector2(-0.45, 0.8).rotated(way) * r]), tone, r * 0.34, true)
+
+
+## A picture for the button, so nobody has to read. False when there is none and the word has to do.
+func _icon(a: String, c: Vector2, r: float) -> bool:
+	var w := Color.WHITE
+	match a:
+		"fire":
+			if labels.fire == "PUNCH":                                        # a fist, coming at you
+				draw_circle(c + Vector2(0, 0.10) * r, r * 0.86, w)
+				for i in 4:
+					draw_circle(c + Vector2(-0.63 + i * 0.42, -0.62) * r, r * 0.27, w)
+					if i:
+						draw_line(c + Vector2(-0.84 + i * 0.42, -0.72) * r, c + Vector2(-0.84 + i * 0.42, -0.10) * r, Color(INK, 0.9), r * 0.10, true)
+				draw_line(c + Vector2(-0.55, 0.12) * r, c + Vector2(0.45, 0.12) * r, Color(INK, 0.9), r * 0.13, true)
+			else:                                                             # a round
+				var t := Transform2D(-0.7, c)
+				draw_colored_polygon(t * PackedVector2Array([Vector2(-0.85, -0.36) * r, Vector2(0.25, -0.36) * r, Vector2(0.65, -0.24) * r, Vector2(0.98, 0) * r, Vector2(0.65, 0.24) * r, Vector2(0.25, 0.36) * r, Vector2(-0.85, 0.36) * r]), w)
+				draw_line(t * (Vector2(0.12, -0.36) * r), t * (Vector2(0.12, 0.36) * r), Color(INK, 0.9), r * 0.13, true)
+				draw_line(t * (Vector2(-0.98, -0.42) * r), t * (Vector2(-0.98, 0.42) * r), w, r * 0.16, true)
+		"aim":
+			draw_arc(c, r * 0.72, 0.0, TAU, 32, w, r * 0.17, true)
+			draw_circle(c, r * 0.14, w)
+			for i in 4:
+				var d := Vector2.from_angle(i * PI / 2.0)
+				draw_line(c + d * r * 0.50, c + d * r * 1.05, w, r * 0.17, true)
+		"jump", "gas":
+			for k in 2:
+				_chevron(c + Vector2(0, (0.42 - k * 0.80) * r), -PI / 2.0, r * 0.95, w)
+		"sneak":
+			for k in 2:
+				_chevron(c + Vector2(0, (0.40 - k * 0.80) * r), PI / 2.0, r * 0.95, w)
+		"run":
+			for k in 2:
+				_chevron(c + Vector2((-0.40 + k * 0.80) * r, 0), 0.0, r * 0.95, w)
+		"brake":
+			draw_rect(Rect2(c - Vector2(0.62, 0.62) * r, Vector2(1.24, 1.24) * r), w)
+		"drift":
+			draw_arc(c, r * 0.80, 0.0, TAU, 32, w, r * 0.17, true)
+			draw_string(FONT, c + Vector2(-r, r * 0.40), "P", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, int(r * 1.15), w)
+		"throw":
+			draw_circle(c, r * 0.80, Color(1.0, 0.80, 0.35))
+			draw_arc(c, r * 0.56, 0.0, TAU, 32, Color(0.50, 0.32, 0.05), r * 0.12, true)
+		_:
+			return false
+	return true
 
 
 ## His one real trick, so it never leaves the screen: dim with nobody in reach, wearing their face when somebody is.
 func _draw_copy(c: Vector2, r: float, key: String) -> void:
-	var tone := Color(0.22, 0.88, 1.0, 1.0 if whose else 0.40)
+	var tone := Color(0.22, 0.88, 1.0, 1.0 if whose or other else 0.40)
+	var word := "COPY" if whose or not other else "BE YOU"
 	draw_circle(c, r, INK)
 	if whose:
 		draw_texture_rect(whose, Rect2(c - Vector2(r, r) * 0.94, Vector2(r, r) * 1.88), false)
@@ -143,8 +205,8 @@ func _draw_copy(c: Vector2, r: float, key: String) -> void:
 		draw_circle(c, r, Color(tone, 0.45))
 	draw_arc(c, r, 0.0, TAU, 48, tone, 5.0 if whose else 2.5, true)
 	var at := c + Vector2(-r, r * 0.92 if whose else 9.0)
-	draw_string_outline(FONT, at, "COPY", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28, 10, Color(0.04, 0.02, 0.07, tone.a))
-	draw_string(FONT, at, "COPY", HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28, Color(1, 1, 1, tone.a))
+	draw_string_outline(FONT, at, word, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28 if word == "COPY" else 22, 10, Color(0.04, 0.02, 0.07, tone.a))
+	draw_string(FONT, at, word, HORIZONTAL_ALIGNMENT_CENTER, r * 2.0, 28 if word == "COPY" else 22, Color(1, 1, 1, tone.a))
 	if key:
 		draw_circle(c + Vector2(-r, -r) * 0.72, 17.0, tone)
 		draw_string(FONT, c + Vector2(-r, -r) * 0.72 + Vector2(-17, 8), key, HORIZONTAL_ALIGNMENT_CENTER, 34, 22, Color(0.04, 0.02, 0.07))

@@ -138,6 +138,7 @@ func _ready() -> void:
 func start(fresh: bool) -> void:
 	title = false
 	if fresh:
+		player.gun.give("pistol", 6)
 		return
 	var there := Save.city()
 	if there != City.now and not City.landed:                                             # he was somewhere else when he stopped
@@ -481,7 +482,26 @@ func _free() -> void:                                                    # Kai t
 	player.face(0.0)
 	hot.clear()
 	_calm()
+	_clear_law()
 	talk("freed")
+
+
+## Kai sees to it that nobody in uniform is standing outside when he gets back.
+func _clear_law() -> void:
+	for q in people.duplicate():
+		if q.temp:
+			people.erase(q)
+			q.queue_free()
+		elif q.cop and q.global_position.distance_to(player.global_position) < 80.0:
+			var far: Array = Array(City.at("spots")).filter(func(s: Vector2) -> bool: return Vector3(s.x, 0.15, s.y).distance_to(player.global_position) > 80.0)
+			if far:
+				var s: Vector2 = far.pick_random()
+				q.global_position = Vector3(s.x, 0.15, s.y)
+				q.reset_physics_interpolation()
+				q.stand_down()
+	for c in traffic.cars.duplicate():
+		if c.kind == "police" and c.tag == "" and c != player.car and c.mode != Car.TRAFFIC:
+			traffic.remove(c)
 
 
 func _calm() -> void:
@@ -589,7 +609,7 @@ func _physics_process(dt: float) -> void:
 
 ## The opening, like a film: over the DJ's shoulder into the crowd, then down from the sky to Miles.
 func _process(dt: float) -> void:
-	Sound.mix(heat > 0, party.closeness(player.global_position), player.car, traffic.siren_near(player.cam.global_position), rides.train_near(player.cam.global_position), dt / Engine.time_scale)
+	Sound.mix(heat > 0, party.closeness(player.global_position), player.car, traffic.siren_near(player.cam.global_position) if heat > 0 and not scene else 999.0, rides.train_near(player.cam.global_position), dt / Engine.time_scale)
 	Fx.pour(dt, player.cam.global_position)
 	if film <= 0.0:
 		return

@@ -42,9 +42,9 @@ func _ready() -> void:
 		var top := 0.0
 		for i in 100:
 			await get_tree().physics_frame
-			went = went or p.body.vault > 0.0
+			went = went or not p._over.is_empty()
 			top = maxf(top, p.global_position.y)
-			if w == walls[0] and p.body.vault > 0.0 and i % 3 == 0:
+			if w == walls[0] and p._over and i % 3 == 0:
 				await _film("v")
 		Input.action_release("forward")
 		Input.action_release("run")
@@ -112,6 +112,8 @@ func _stand(q: Person, at: Vector3, facing: float) -> void:
 	q.global_position = at
 	q.post = at
 	q.facing = facing
+	q._wait = 60.0                       # no wandering off in the middle of it
+	q._goal = Vector3.INF
 	q.body.rotation.y = facing
 	q.stand_down()
 	q.reset_physics_interpolation()

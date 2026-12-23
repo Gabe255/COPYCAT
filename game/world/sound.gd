@@ -97,7 +97,7 @@ static func mix(on: bool, roof: float, car: Car, siren: float, train: float, dt:
 	_calm.volume_db = lerpf(_calm.volume_db, lerpf(-60.0 if wheel or quiet > 0.5 else -26.0 if on else -13.0, -50.0, _roof), 0.04)
 	_drive.volume_db = lerpf(_drive.volume_db, -14.0 if wheel else -60.0, 0.06)
 	_heist.volume_db = lerpf(_heist.volume_db, -11.0 if quiet > 0.5 and not on and not car else -60.0, 0.05)
-	_siren.volume_db = lerpf(_siren.volume_db, -14.0 - siren * 0.22 if siren < 130.0 else -60.0, 0.1)
+	_siren.volume_db = lerpf(_siren.volume_db, -21.0 - siren * 0.20 if siren < 110.0 else -60.0, 0.1)
 	_train.volume_db = lerpf(_train.volume_db, -13.0 - train * 0.35 if train < 120.0 else -60.0, 0.1)
 	_wet.volume_db = lerpf(_wet.volume_db, lerpf(-44.0, -20.0, sqrt(rain)) if rain > 0.02 else -60.0, 0.05)
 	_chop.volume_db = lerpf(_chop.volume_db, -7.0 - chop * 0.14 if chop < 200.0 else -60.0, 0.06)

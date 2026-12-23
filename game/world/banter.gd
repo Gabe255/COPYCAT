@@ -15,7 +15,12 @@ var _broke := false
 
 
 func calm() -> bool:
-	return game.heat == 0 and not game.out_of_play() and game.doors.now == null and not game.player.sneaking and game.player.thief.touching == null
+	return fine() and not game.player.sneaking and game.player.thief.touching == null
+
+
+## Good enough to finish a sentence: only trouble, a scene or a door cuts them off. Changing his face does not.
+func fine() -> bool:
+	return game.heat == 0 and not game.out_of_play() and game.doors.now == null
 
 
 func _fits(id: String) -> bool:
@@ -37,11 +42,11 @@ func _process(dt: float) -> void:
 	var line := "%s_%d" % [now, at]
 	if hud.now == line and not hud.quiet():
 		_heard = hud.left() < 1.3
-		if not calm() and not _heard:
+		if not fine() and not _heard:
 			hud.hush()
 	elif not _heard:
 		_broke = true
-	if not hud.quiet() or not calm():
+	if not hud.quiet() or not fine():
 		if hud.now != line:
 			rest = 3.0                                                # let whatever it was settle first
 		return

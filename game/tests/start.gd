@@ -24,7 +24,7 @@ func _ready() -> void:
 	while game.film > 0.0 and t < 40.0:
 		t += await _wait(0.1)
 	await _wait(0.5)
-	_ok(game.story.step == 0 and game.hud.goal.begins_with("Touch"), "the story starts after %.0f s: %s" % [t, game.hud.goal])
+	_ok(game.story.step == 0 and game.hud.goal.begins_with("Stand next"), "the story starts after %.0f s: %s" % [t, game.hud.goal])
 	await _press("pause")
 	_ok(get_tree().paused and game.menu.page == "pause", "pause")
 	await _press("ui_down")

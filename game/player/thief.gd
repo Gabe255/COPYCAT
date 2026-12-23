@@ -1,8 +1,8 @@
 class_name Thief extends Node
 ## What makes Miles a thief: quick hands, a bag, and other people's faces.
 
-const CHANGE := 18.0          # what a change of face costs
-const WEAR := 2.0             # what holding one costs, each second
+const CHANGE := 12.0          # what a change of face costs
+const WEAR := 1.1             # what holding one costs, each second
 const REST := 9.0
 const SLOTS := 4              # himself and three others
 
@@ -23,6 +23,11 @@ var _reach := 0.0
 var _again := 0.0                 # before he can swing again
 var _lands := -1.0
 var _foe: Person
+var fighting := 0.0               # seconds since a fight that still count as one
+var combo := 0                    # the third one in a row is the big one
+var held: Person                  # an officer has him by the collar
+var loose := 0.0                  # how nearly he has wriggled free
+var _pushes := 0
 
 
 func look() -> String:
@@ -37,14 +42,15 @@ func worth() -> int:
 	return bag.reduce(func(sum: int, b: Dictionary) -> int: return sum + b.worth, 0)
 
 
-## Whoever is close in front of him.
+## Whoever he would hit: anybody in front of him, or an officer right on top of him wherever he is looking.
 func in_reach() -> Person:
-	var best := 1.8
+	var best := 2.6
 	var foe: Person
 	for q in game.people:
 		var to := q.global_position - player.global_position
-		if not q.crew and q.down <= 0.0 and absf(to.y) < 1.2 and to.length() < best and Vector3(to.x, 0, to.z).normalized().dot(player.body.global_basis.z.normalized()) > 0.1:
-			best = to.length()
+		var far := to.length() * (0.6 if q.law() else 1.0)
+		if not q.crew and q.down <= 0.0 and absf(to.y) < 1.2 and to.length() < 2.6 and far < best and (q.mood == Person.CHASE or Vector3(to.x, 0, to.z).normalized().dot(player.body.global_basis.z.normalized()) > 0.1):
+			best = far
 			foe = q
 	return foe
 
@@ -52,12 +58,18 @@ func in_reach() -> Person:
 func swing(foe: Person) -> void:
 	if _again > 0.0:
 		return
-	_again = 0.40
-	_lands = 0.13
+	combo = combo % 3 + 1 if fighting > 1.1 else 1
+	fighting = 2.0
+	_again = 0.34 if combo < 3 else 0.62
+	_lands = 0.13 if combo < 3 else 0.20
 	_foe = foe
 	player.body.left = not player.body.left
+	player.body.big = combo == 3
 	player.body.punch = 1.0
-	Sound.play("take", -14.0, 0.55)
+	if foe:                                                            # and a step into it
+		var to := (foe.global_position - player.global_position) * Vector3(1, 0, 1)
+		player.velocity += to.normalized() * clampf((to.length() - 0.95) * 6.0, 0.0, 7.0)
+	Sound.play("take", -14.0, 0.55 if combo < 3 else 0.42)
 
 
 ## The blow arrives. One from behind on somebody who never saw him is all it takes.
@@ -66,13 +78,56 @@ func _hit() -> void:
 		return
 	var way := player.global_position.direction_to(_foe.global_position) * Vector3(1, 0, 1)
 	var seen := game.witness(10.0)
-	_foe.struck(200.0 if behind(_foe) else 36.0, way * 2.6, player)
-	Sound.play("thud", -5.0, randf_range(0.9, 1.15))
+	_foe.struck(200.0 if behind(_foe) else 60.0 if combo == 3 else 34.0, way * (4.6 if combo == 3 else 2.2), player)
+	Sound.play("thud", -5.0 if combo < 3 else -2.0, randf_range(0.9, 1.15) if combo < 3 else 0.8)
 	game.shadows.noise(player.global_position, 6.5, "thud")
-	Fx.sparks(game, _foe.chest() + Vector3(0, 0.25, 0) - way * 0.2, Color(1.0, 0.9, 0.7), 6, -way)
-	player.shake(0.06)
+	Fx.sparks(game, _foe.chest() + Vector3(0, 0.25, 0) - way * 0.2, Color(1.0, 0.9, 0.7), 6 if combo < 3 else 14, -way)
+	player.shake(0.06 if combo < 3 else 0.12)
 	if seen:
 		game.accuse(look(), player.global_position, 1)
+
+
+## A hand on his collar. He has a second or two to do something about it.
+func grabbed(by: Person) -> void:
+	if held:
+		return
+	held = by
+	loose = 0.42
+	_pushes = player.touch.taps
+	player.gun.wheel = false
+	player.shake(0.10)
+	Sound.play("take", -6.0, 0.5)
+
+
+func _struggle(dt: float) -> void:
+	fighting = 2.0
+	if not is_instance_valid(held) or held.down > 0.0 or game.out_of_play() or held.global_position.distance_to(player.global_position) > 2.4:
+		held = null
+		return
+	player.turn_to(held.global_position)
+	var push := player.touch.taps - _pushes
+	_pushes = player.touch.taps
+	for a: String in ["act", "fire", "jump", "copy", "sneak"]:
+		push += 1 if push == 0 and Input.is_action_just_pressed(a) else 0
+	if push:
+		loose += 0.13 * push
+		player.shake(0.03)
+		player.body.reach = 1.0
+	loose -= dt * (0.24 + 0.05 * game.heat)
+	if loose >= 1.0:
+		var by := held
+		held = null
+		var way := player.global_position.direction_to(by.global_position) * Vector3(1, 0, 1)
+		by.struck(20.0, way * 5.0, player)
+		by._dazed = 2.2
+		player.body.punch = 1.0
+		_again = 0.25
+		Sound.play("thud", -3.0, 0.8)
+		by.say(["Hey!", "Get BACK here!", "He's slippery!"].pick_random())
+	elif loose <= 0.0:
+		var by := held
+		held = null
+		game.caught(by)
 
 
 func behind(q: Person) -> bool:
@@ -82,6 +137,9 @@ func behind(q: Person) -> bool:
 func _physics_process(dt: float) -> void:
 	player.body.loot = clampf(worth() / 3500.0, 0.2, 1.0) if worth() >= 300 else 0.0      # past pocket money he needs the bag
 	_again -= dt
+	fighting -= dt
+	if held:
+		_struggle(dt)
 	if _lands > 0.0:
 		_lands -= dt
 		if is_instance_valid(_foe):
@@ -89,13 +147,17 @@ func _physics_process(dt: float) -> void:
 		if _lands <= 0.0:
 			_hit()
 	var before: Variant = target.get("node")
+	var kind: String = target.get("kind", "")
 	_find()
 	_shadows()
 	if game.doors.now and game.doors.now.ask:                            # the button means something else for a second
 		target = {}
 	if target.get("node") != before:
 		hold = 0.0
-	var busy := game.out_of_play()
+	elif hold > 0.0 and target.get("kind", "") != kind:                  # he turned round: a knock-out does not become a chat
+		hold = 0.0
+		Input.action_release("act")
+	var busy := game.out_of_play() or held != null
 	var was := hold
 	if not busy and not target.is_empty() and Input.is_action_pressed("act"):
 		hold += dt / target.secs * (1.6 if game.own.has("hands") else 1.0)
@@ -114,12 +176,14 @@ func _physics_process(dt: float) -> void:
 		_reach = 0.0
 	if was > 0.0 and hold == 0.0:
 		Input.action_release("act")            # one press, one thing taken
-	player.slow = hold > 0.0 or game.doors.now != null and not game.doors.now.dial.is_empty()
+	player.slow = hold > 0.0 or held != null or game.doors.now != null and not game.doors.now.dial.is_empty()
 	if not busy and Input.is_action_just_pressed("copy"):
 		if touching:
 			copy(touching)
+		elif now > 0:                                                    # nobody to copy: be himself again
+			become(0)
 		else:
-			game.note("Get closer to somebody", "low")
+			game.note("Stand next to somebody first", "low", "then COPY gives you their face")
 	for i in SLOTS:
 		if not busy and Input.is_action_just_pressed("face%d" % (i + 1)):
 			become(i)
@@ -196,11 +260,13 @@ func _find() -> void:
 			touching = q
 	if touching and (touching.law() or touching.role and player.sneaking) and best < 1.6 and touching.down <= 0.0 and (target.is_empty() or target.kind == "use" and player.sneaking) and behind(touching):
 		target = {"kind": "down", "verb": "TAKE DOWN" if player.sneaking else "KNOCK OUT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8 if player.sneaking else 0.35}
+	if target.is_empty() and touching and best < 1.6 and touching.hears_out(player) and not player.sneaking and not behind(touching):
+		target = {"kind": "talk", "verb": "TALK", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.05}
 	if target.is_empty() and touching and best < 1.45 and touching.wallet > 0:
 		target = {"kind": "pocket", "verb": "PICKPOCKET" if touching.hands <= 0.0 else "TAKE IT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8}
 	if player.gun.aiming:                                               # his hands are full
 		target = target if target.get("verb", "") == "TAKE IT" else {}
-	elif target.is_empty() or target.kind == "pocket":                     # a car door is easier to find than a pocket
+	elif target.is_empty() or target.kind in ["pocket", "talk"]:                     # a car door is easier to find than a pocket
 		best = 1.55
 		for c in game.traffic.cars:
 			if c.fit <= 0.0 or c.global_position.distance_squared_to(at) > 16.0 or absf(c.speed()) > 6.0:
@@ -230,6 +296,8 @@ func _do(what: Dictionary) -> void:
 			bag.append({"name": "Wallet", "worth": w})
 			game.note("+$%d" % w, "gold", "%s's wallet" % q.face_name)
 			Sound.play("take")
+		"talk":
+			SmallTalk.with(what.node, game)
 		"down":
 			if player.sneaking:
 				_hush(what.node)
@@ -254,7 +322,7 @@ func _do(what: Dictionary) -> void:
 func copy(q: Person) -> void:
 	if _to >= 0:
 		return
-	player.body.reach = 1.0
+	player.body.play("touch", 0.75)
 	player.turn_to(q.global_position)
 	if q.gloves:
 		game.note("Gloves", "low", "there is nothing of him to touch")
@@ -301,6 +369,7 @@ func become(n: int, spent := false) -> void:
 
 
 func reset() -> void:
+	held = null
 	bag.clear()
 	stamina = 100.0
 	_to = -1

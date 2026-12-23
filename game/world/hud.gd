@@ -16,9 +16,9 @@ const VIOLET := Color(0.66, 0.40, 1.0)
 const CYAN := Color(0.22, 0.88, 1.0)
 const GOLD := Color(1.0, 0.76, 0.30)
 const RED := Color(1.0, 0.27, 0.30)
-const MAP := Rect2(22, 22, 176, 176)
-const PER_M := 2.6
-const PAUSE := Vector2(232, 48)
+const MAP := Rect2(22, 22, 208, 188)
+const PER_M := 2.3
+const PAUSE := Vector2(262, 48)
 static var plan := {}      # the town from above
 
 var game: Game
@@ -39,6 +39,12 @@ var mark := Vector3.INF
 var tone_of_mark := VIOLET
 var _title: Array = []
 var skip := false                  # he has heard enough of this line
+var skip_all := false              # and of this whole scene
+var _holding := {}                 # what is being held down to skip it: fingers, keys, buttons
+var _held_for := 0.0
+var tip := Vector3.INF             # something a stranger told him about
+var _route := PackedVector3Array() # the way there on foot, for the map
+var _route_in := 0.0
 var _flash := 0.0
 var _credits := -1.0
 var flight := -1.0                 # seconds into a plane ride
@@ -118,7 +124,7 @@ func _pic(named: String) -> Texture2D:
 
 
 func talk(id: String, story := false) -> void:
-	if not story and (_said_at.has(id) and _clock - _said_at[id] < 45.0 or _queue.any(func(q: Array) -> bool: return q[0] == id)):
+	if not story and (_said_at.has(id) and _clock - _said_at[id] < 240.0 or _queue.any(func(q: Array) -> bool: return q[0] == id)):
 		return
 	var urgent: bool = Lines.ALL[id][2] == SHOCK and not story
 	if urgent and not (_talk_for > 0.0 and _tale):                       # trouble talks over chatter
@@ -140,9 +146,47 @@ func left() -> float:
 	return _talk_for
 
 
+## Hold anything down to skip a scene. A stray tap does nothing.
 func _input(e: InputEvent) -> void:
-	if game.scene and (e is InputEventScreenTouch and e.pressed or e.is_action_pressed("act") or e.is_action_pressed("jump") or e.is_action_pressed("fire")):
-		skip = true
+	if e is InputEventScreenTouch:
+		_hold_down(e.index, e.pressed)
+	elif e is InputEventKey or e is InputEventMouseButton:
+		_hold_down(e.as_text(), e.pressed)
+	elif e is InputEventJoypadButton:
+		_hold_down(100 + e.button_index, e.pressed)
+
+
+func _hold_down(what: Variant, on: bool) -> void:
+	if on:
+		_holding[what] = true
+	else:
+		_holding.erase(what)
+
+
+func _skipping(dt: float) -> void:
+	var may := game.scene and _credits < 0.0 and flight < 0.0 or game.film > 0.0 and not game.title
+	if not may:
+		_held_for = 0.0
+		skip_all = skip_all and game.scene
+		return
+	_held_for = _held_for + dt if _holding and not skip_all else 0.0
+	if _held_for > 0.8:
+		_held_for = 0.0
+		if game.film > 0.0:
+			game.film = 0.01
+			return
+		skip_all = true
+		hush()
+		_queue.clear()
+
+
+func _draw_skip(w: float) -> void:
+	var a := clampf(_held_for * 8.0, 0.45, 1.0)
+	var line := "Hold to skip"
+	_text(Vector2(w - 190, 44), line, 25, Color(1, 1, 1, a))
+	if _held_for > 0.0:
+		draw_rect(Rect2(w - 190, 52, 150, 6), Color(1, 1, 1, 0.22))
+		draw_rect(Rect2(w - 190, 52, 150 * minf(_held_for / 0.8, 1.0), 6), GOLD)
 
 
 func hush() -> void:
@@ -162,7 +206,7 @@ func flash(much: float) -> void:
 func roll() -> void:
 	_credits = 0.0
 	skip = false
-	while _credits < 19.0 and not (skip and _credits > 1.0):
+	while _credits < 19.0 and not ((skip or _holding) and _credits > 2.0):
 		await get_tree().process_frame
 	_credits = -1.0
 	skip = false
@@ -245,6 +289,8 @@ func _process(dt: float) -> void:
 	for n: Array in _snaps:
 		n[2] += dt
 	_snaps = _snaps.filter(func(n: Array) -> bool: return n[2] < 4.2)
+	_skipping(dt)
+	_find_way(dt)
 	_slow = maxf(_slow - dt, 0.0)
 	Engine.time_scale = 0.2 if game.player.gun.wheel else 0.35 if _slow > 0.0 else 1.0
 	_talk_for = maxf(_talk_for - dt, 0.0)
@@ -273,14 +319,17 @@ func _process(dt: float) -> void:
 	touch.labels.act = t.target.get("verb", "")
 	if game.doors.now and game.doors.now.ask:
 		touch.labels.act = game.doors.now.ask
-	touch.labels.fire = "SMASH" if game.doors.now is Gems and game.doors.now.near_glass >= 0 else "FIRE"
+	touch.labels.fire = "SMASH" if game.doors.now is Gems and game.doors.now.near_glass >= 0 else "PUNCH" if game.player.gun.now == "" and not game.player.gun.aiming else "FIRE"
+	touch.labels.jump = game.player.ahead if game.player.ahead else "JUMP"
+	touch.labels.sneak = "SLIDE" if game.player._run_on else "SNEAK"
+	touch.other = t.now > 0
 	touch.labels.throw = "COIN" if game.shadows.can_toss() else ""
 	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
 	touch.visible = game.film <= 0.0 and not game.title and not game.scene
 	_map.visible = touch.visible
 	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on, "aim": game.player.gun.aiming}
 	touch.driving = game.player.car != null
-	touch.spots = {"swap": [_plate_at(), 40.0], "pause": [PAUSE, 24.0]}
+	touch.spots = {"swap": [_plate_at(), 40.0], "pause": [PAUSE, 26.0], "map": [MAP.get_center(), 80.0]}
 	touch.progress = t.hold
 	touch.faces.clear()
 	for i in t.faces.size():
@@ -290,7 +339,7 @@ func _process(dt: float) -> void:
 
 
 func _face_at(i: int) -> Vector2:
-	return Vector2(58, 262 + 70 * i)
+	return Vector2(54, 300 + 66 * i)
 
 
 func _plate_at() -> Vector2:
@@ -351,11 +400,14 @@ func _draw() -> void:
 			_draw_credits(w)
 		_draw_title(w)
 		_draw_talk(w)
+		if _credits < 0.0:
+			_draw_skip(w)
 		if _flash > 0.0:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
 		return
 	if game.film > 0.0:
 		_draw_opening(w, 4.8 - game.film)
+		_draw_skip(w)
 		return
 	if _card and _card.first and _card_t < 1.7:                         # the picture goes wide, like film
 		var bar := 62.0 * smoothstep(0.0, 0.18, _card_t) * smoothstep(1.7, 1.4, _card_t)
@@ -409,7 +461,7 @@ func _draw() -> void:
 	# heat: how many eyes are open
 	if game.heat > 0:
 		for i in 5:
-			_eye(Vector2(w * 0.5 + (i - 2) * 54, 44), i < game.heat)
+			_star(Vector2(w * 0.5 + (i - 2) * 46, 40), 21.0, i < game.heat, not game.searched() or not game.known())
 		var cooling := clampf(game.cool / game.cool_for(), 0.0, 1.0)
 		draw_rect(Rect2(w * 0.5 - 92, 68, 184, 5), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(w * 0.5 - 92, 68, 184 * (1.0 - cooling), 5), RED.lerp(CYAN, cooling))
@@ -428,6 +480,8 @@ func _draw() -> void:
 			_text(at + Vector2(-200, 50), n[3], 25, Color(1, 1, 1, a * smoothstep(0.12, 0.3, n[2])), HORIZONTAL_ALIGNMENT_CENTER, 400)
 	if game.doors.now:
 		_draw_inside(game.doors.now, w)
+	if t.held:
+		_draw_struggle(t, w)
 	if game.player.gun.wheel:
 		_draw_wheel()
 	_draw_card(w)
@@ -447,6 +501,28 @@ func _draw() -> void:
 		draw_string(MARKER, Vector2(-330, 40), _word, HORIZONTAL_ALIGNMENT_CENTER, 640, 112, Color(1, 1, 1, k))
 		draw_set_transform(Vector2.ZERO)
 		_text(Vector2(0, size.y * 0.44 + 134), ("They kept the bag.  -$%d" % _lost if _lost else "Nothing on you. Lucky.") if _word == "CAUGHT" else ("Dre carried you home. The bag did not make it.  -$%d" % _lost if _lost else "Dre carried you home. Your head hurts."), 34, Color(1, 1, 1, k), HORIZONTAL_ALIGNMENT_CENTER, w)
+
+
+## An officer has him by the collar.
+func _draw_struggle(t: Thief, w: float) -> void:
+	var c := Vector2(w * 0.5, size.y * 0.40)
+	_painted(c, "BREAK FREE!", 58, RED, -0.05, 1.0 + 0.10 * sin(_clock * 26.0))
+	draw_rect(Rect2(c + Vector2(-164, 52), Vector2(328, 24)), INK)
+	draw_rect(Rect2(c + Vector2(-160, 56), Vector2(320 * clampf(t.loose, 0.0, 1.0), 16)), RED.lerp(Color(0.40, 0.95, 0.60), t.loose))
+	_text(c + Vector2(-200, 108), "tap, tap, tap!" if game.player.touch.active else "mash %s" % Player.called("act", game.player.touch.pad), 30, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 400)
+
+
+## The way to wherever he is going, on foot, for the map. Looked up twice a second.
+func _find_way(dt: float) -> void:
+	_route_in -= dt
+	if _route_in > 0.0:
+		return
+	_route_in = 0.5
+	var me := game.player.global_position
+	if tip != Vector3.INF and me.distance_to(tip) < 5.0:
+		tip = Vector3.INF
+	var to := mark if mark != Vector3.INF else tip
+	_route = PackedVector3Array() if to == Vector3.INF or game.doors.now or me.distance_to(to) < 6.0 else NavigationServer3D.map_get_path(game.get_world_3d().navigation_map, me, to, true)
 
 
 ## A job indoors: the bag on the counter, the clerk's nerve, the clock, and the inside of a safe.
@@ -511,7 +587,7 @@ func _draw_talk(w: float) -> void:
 	_line.visible = _talk_for > 0.0 and _dark <= 0.0 and (Save.prefs.subs or _voices[now] == null)      # no recording: the words are all there is
 	if not _line.visible:
 		return
-	var width := minf(w * 0.68, 760.0)
+	var width := minf(w * 0.68, 760.0 if not game.player.touch.active or game.scene else 560.0)
 	_line.size = Vector2(width, 0.0)
 	_line.position = Vector2((w - width) * 0.5, size.y - (78.0 if game.scene else 118.0) - _line.get_content_height())
 
@@ -672,11 +748,19 @@ func _draw_card(w: float) -> void:
 func _draw_health() -> void:
 	var p := game.player
 	_ouch = 1.0 if p._hurt < 0.05 else move_toward(_ouch, 0.0, get_process_delta_time() * 1.6)
-	if p.health < 99.0:
-		var at := MAP.position + Vector2(0, MAP.size.y + 9)
-		var left := p.health / 100.0
-		draw_rect(Rect2(at, Vector2(MAP.size.x, 9)), INK)
-		draw_rect(Rect2(at, Vector2(MAP.size.x * left, 9)), RED if left < 0.35 else Color(0.40, 0.95, 0.60))
+	var t := p.thief
+	for b: Array in [[0.0, p.health / 100.0, RED if p.health < 35.0 else Color(0.36, 0.90, 0.52)], [14.0, t.stamina / 100.0, CYAN if t.stamina > 25.0 or fmod(_clock, 0.5) < 0.25 else RED]]:      # his health; how much shape-shifting is left in him
+		var at := MAP.position + Vector2(24, MAP.size.y + 8 + b[0])
+		draw_rect(Rect2(at - Vector2(2, 2), Vector2(MAP.size.x - 20, 13)), INK)
+		draw_rect(Rect2(at, Vector2((MAP.size.x - 24) * b[1], 9)), b[2])
+	var heart := MAP.position + Vector2(9, MAP.size.y + 12)
+	draw_circle(heart + Vector2(-3, -1), 4.0, RED)
+	draw_circle(heart + Vector2(3, -1), 4.0, RED)
+	draw_colored_polygon(PackedVector2Array([heart + Vector2(-6.6, 1), heart + Vector2(6.6, 1), heart + Vector2(0, 8)]), RED)
+	var mask := MAP.position + Vector2(9, MAP.size.y + 27)
+	draw_circle(mask, 6.5, CYAN)
+	draw_circle(mask + Vector2(-2.6, -1), 1.6, INK)
+	draw_circle(mask + Vector2(2.6, -1), 1.6, INK)
 	var red := maxf(_ouch * 0.55, smoothstep(45.0, 5.0, p.health) * (0.40 + 0.12 * sin(_clock * 7.0)))
 	if red > 0.01:                                                       # the edges of the picture close in
 		var in_by := 190.0
@@ -697,6 +781,7 @@ func _draw_gun(w: float) -> void:
 			draw_circle(_plate_at(), 34.0, INK)
 			draw_arc(_plate_at(), 34.0, 0.0, TAU, 40, Color(1, 1, 1, 0.25), 2.0, true)
 			draw_texture_rect(_guns[g._last], Rect2(_plate_at() - Vector2(27, 18), Vector2(54, 36)), false, Color(1, 1, 1, 0.45))
+		_text(_plate_at() + Vector2(-150, 56), "tap: take it out" if game.player.touch.active else "%s: take it out" % Player.called("swap", game.player.touch.pad), 19, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_CENTER, 220)
 		return
 	var at := _plate_at()
 	var k: Dictionary = Gun.KINDS[g.now]
@@ -705,6 +790,7 @@ func _draw_gun(w: float) -> void:
 		_text(at + Vector2(-260, 62), "charging" if g.loading > 0.0 else "ready", 24, CYAN, HORIZONTAL_ALIGNMENT_RIGHT, 312)
 	else:
 		_text(at + Vector2(-260, 64), "%d / %d" % [g.clip[g.now], g.spare[g.now]], 30, RED if g.clip[g.now] == 0 else Color.WHITE, HORIZONTAL_ALIGNMENT_RIGHT, 312, MARKER)
+	_text(at + Vector2(-210, 88), "tap: put away   hold: all guns" if game.player.touch.active else "%s: put away" % Player.called("swap", game.player.touch.pad), 19, Color(1, 1, 1, 0.55), HORIZONTAL_ALIGNMENT_RIGHT, 262)
 	if game.player.scoped():
 		_draw_scope(g)
 	elif g.aiming:
@@ -765,16 +851,15 @@ func _draw_wheel() -> void:
 		draw_line(c + g.pick.normalized() * 96.0, c + g.pick.normalized() * 116.0, CYAN, 7.0, true)
 
 
-func _eye(c: Vector2, open: bool) -> void:
-	var lid := PackedVector2Array()
-	for i in 25:
-		var u := i / 24.0 * TAU
-		lid.append(c + Vector2(cos(u) * 24.0, sin(u) * (13.0 if open else 2.5) * (1.0 - 0.35 * absf(cos(u)))))
-	draw_colored_polygon(lid.slice(0, 24), Color(1, 1, 1, 0.95) if open else Color(0, 0, 0, 0.5))
-	if open:
-		draw_circle(c, 9.5, RED)
-		draw_circle(c, 4.5, Color(0.05, 0.02, 0.08))
-	draw_polyline(lid, INK if open else Color(1, 1, 1, 0.4), 2.5, true)
+## How badly they want him, one star at a time. They blink once he is out of sight.
+func _star(c: Vector2, r: float, on: bool, lost: bool) -> void:
+	var p := PackedVector2Array()
+	for i in 10:
+		p.append(c + Vector2.from_angle(i * PI / 5.0 - PI / 2.0) * (r if i % 2 == 0 else r * 0.46))
+	var edge := p.duplicate()
+	edge.append(p[0])
+	draw_polyline(edge, Color(0.04, 0.02, 0.07, 0.95), 7.0, true)
+	draw_colored_polygon(p, Color(1, 1, 1, 0.16) if not on else GOLD if not lost or fmod(_clock, 0.8) < 0.45 else Color(1, 1, 1, 0.55))
 
 
 func _on_screen(at: Vector3) -> Vector2:
@@ -852,18 +937,20 @@ func _draw_map() -> void:
 	var p := game.player
 	var me := Vector2(p.global_position.x, p.global_position.z)
 	var mid := MAP.size * 0.5
-	_map.draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.15, 0.13, 0.20, 0.88))
+	_map.draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.20, 0.18, 0.26, 0.94))
 	var room := game.doors.now
 	var per_m := PER_M * (4.0 if room else 1.0)
 	if room:                                        # a room is small enough to see all of it
 		me = me.lerp(Vector2(room.centre.x, room.centre.z), 0.6)
 	_map.draw_set_transform_matrix(Transform2D(p.yaw, Vector2(per_m, per_m), 0.0, mid) * Transform2D(0.0, -me))
-	var near := Rect2(me - Vector2(55, 55), Vector2(110, 110))
-	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.42, 0.34, 0.30)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.07, 0.06, 0.10)]]:
+	var near := Rect2(me - Vector2(66, 66), Vector2(132, 132))
+	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.42, 0.34, 0.30)], ["park", Color(0.18, 0.30, 0.24)], ["roads", Color(0.50, 0.48, 0.58)], ["blocks", Color(0.09, 0.08, 0.13)]]:
 		for r: Array in plan.get(part[0], []):
 			var box := Rect2(r[0], r[1], r[2], r[3])
 			if near.intersects(box):
 				_map.draw_rect(box, part[1])
+				if part[0] == "blocks":
+					_map.draw_rect(box, Color(0.36, 0.33, 0.46), false, 0.5)
 	if plan.has("house"):
 		_map.draw_rect(Rect2(plan.house[0], -plan.house[3], plan.house[2] - plan.house[0], plan.house[3] - plan.house[1]), Color(0.42, 0.27, 0.12))
 		_map.draw_rect(Rect2(28, 9, 24, 16), Color(0.24, 0.18, 0.34))
@@ -871,6 +958,13 @@ func _draw_map() -> void:
 	for c: Array in [["pool", Color(0.14, 0.50, 0.58)], ["boat", Color(0.62, 0.60, 0.72)]]:
 		for r: Array in plan.get(c[0], []):
 			_map.draw_rect(Rect2(r[0], r[1], r[2], r[3]), c[1])
+	if _route.size() > 1:
+		var line := PackedVector2Array()
+		for v in _route:
+			line.append(Vector2(v.x, v.z))
+		line[0] = Vector2(p.global_position.x, p.global_position.z)
+		_map.draw_polyline(line, Color(0.05, 0.02, 0.08, 0.8), 3.6)
+		_map.draw_polyline(line, tone_of_mark.lightened(0.25) if mark != Vector3.INF else GOLD, 2.2)
 	for q in game.people:
 		if q.law():
 			var at := Vector2(q.global_position.x, q.global_position.z)
@@ -910,6 +1004,10 @@ func _draw_map() -> void:
 	home = home.clamp(Vector2(13, 13), MAP.size - Vector2(13, 13))
 	_map.draw_circle(home, 9.0, Color(0.14, 0.72, 0.68))
 	_map.draw_string(FONT, home + Vector2(-9, 6), "D", HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Color.WHITE)
+	if tip != Vector3.INF:
+		var there := ((Vector2(tip.x, tip.z) - me).rotated(p.yaw) * PER_M + mid).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
+		_map.draw_circle(there, 7.5, INK)
+		_map.draw_circle(there, 5.5, GOLD)
 	if mark != Vector3.INF:
 		var to := ((Vector2(mark.x, mark.z) - me).rotated(p.yaw) * PER_M + mid).clamp(Vector2(11, 11), MAP.size - Vector2(11, 11))
 		_map.draw_colored_polygon(PackedVector2Array([to + Vector2(0, -10), to + Vector2(8, 0), to + Vector2(0, 10), to + Vector2(-8, 0)]), Color.WHITE)

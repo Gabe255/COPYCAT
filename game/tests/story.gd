@@ -54,6 +54,8 @@ func _play0() -> void:
 	await _goal("silver")
 	await _wait(0.3)
 	await _put(game.hud.mark + Vector3(-1.5, 0.1, 0.5))
+	await _goal("fire escape")
+	await _put(Vector3(20, 0.2, 40))
 	await _goal("garage")
 	_ok(game.people.all(func(x: Person) -> bool: return x.face_name != "???"), "the man in silver is gone")
 	await _put(Vector3(20, 0.2, 13))

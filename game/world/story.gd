@@ -17,6 +17,7 @@ const JOBS := [
 	["Stand-In", "scene twelve: Rex meets Rex", "lex", Vector3(35.0, 0.2, -22.2), 1500, "losangeles", [Vector3(-30.0, 1.4, -2.0), Vector3(-30.0, 9.0, -34.0), Vector3(0.0, 0.4, -0.7)]],
 	["Every Angle", "he has been filming somebody", "kai", Vector3(24.4, 0.2, -23.0), 0, "losangeles", [Vector3(-30.6, 1.2, -29.0), Vector3(-26.0, 3.4, -44.0), Vector3(0.05, 0.1, -0.5)]]]
 const ROOF := Vector3(17.0, 17.4, -13.2)
+const ESCAPE := Vector3(7.4, 17.4, -17.4)    # the top of the fire escape
 const KERB := Vector3(22.6, 0.1, 6.2)        # in front of Dre's
 const PACO := "people/suit_7"
 const REX := "people/rex_0"
@@ -161,7 +162,7 @@ func _offer(job: Array) -> void:
 func _job0() -> bool:
 	var t := game.player.thief
 	game.talk("party")
-	goal("Touch somebody and be them")
+	goal("Stand next to somebody and press COPY")
 	await until(func() -> bool: return t.now > 0)
 	await _wait(1.6)
 	say(["chain"])
@@ -171,12 +172,14 @@ func _job0() -> bool:
 	await _wait(1.0)
 	var guest := _stranger(Vector3(23.6, 17.4, -21.4))
 	say(["waving"])
-	goal("See what the man in silver wants", func() -> Vector3: return guest.global_position, Color(0.85, 0.88, 0.95))
+	goal("Find the man in the silver suit", func() -> Vector3: return guest.global_position, Color(0.85, 0.88, 0.95))
 	await until(func() -> bool: return _near(guest.global_position, 2.3))
 	await _meet(guest, ["accident", "who"])
 	await _gone(guest)
 	say(["nobody", "down"])
-	goal("Fire escape, then Dre's garage", func() -> Vector3: return Game.DROP)
+	goal("Take the fire escape down", func() -> Vector3: return ESCAPE)
+	await until(func() -> bool: return game.player.global_position.y < 13.0)
+	goal("Dre's garage", func() -> Vector3: return Game.DROP)
 	await until(func() -> bool: return _near(Game.DROP, 7.0))
 	return true
 
@@ -193,7 +196,7 @@ func _job1() -> bool:
 	await scene(["rounds"])
 	game.money -= 500
 	game.player.gun.give("pistol", 30)
-	game.note("Six-Shot", "gold", "hold AIM, then FIRE. Rubber rounds: they get up again")
+	game.note("+30 rounds", "gold", "hold AIM, then FIRE. Rubber: they get up again")
 	say(["stickers"])
 	return true
 
@@ -1052,6 +1055,8 @@ func goal(line: String, where := Callable(), tone := Hud.VIOLET) -> void:
 
 
 func say(ids: Array) -> void:
+	if game.hud.skip_all and game.scene:
+		return
 	for id: String in ids:
 		game.talk(id, false, true)
 
@@ -1070,6 +1075,7 @@ func _quiet() -> void:
 		game.hud.hush()
 		game.hud._queue.clear()
 	game.scene = true
+	game.player.gun.draw("")
 
 
 ## Cut to a camera of its own: where it is, what it looks at, how it drifts each second.
@@ -1087,6 +1093,7 @@ func shot(from: Vector3, at: Vector3, drift := Vector3.ZERO, fov := 38.0) -> voi
 
 func cut() -> void:
 	game.scene = false
+	game.hud.skip_all = false
 	game.player.body.visible = true
 	game.player.cam.make_current()
 	_light(Vector3.UP, 0.0)
@@ -1240,9 +1247,9 @@ func _loot_near() -> Vector3:
 
 
 func _wait(secs: float) -> void:
-	await get_tree().create_timer(secs, false).timeout
-	if not is_inside_tree():
-		await _never
+	while secs > 0.0 and not (game.scene and game.hud.skip_all):
+		await _tick()
+		secs -= get_physics_process_delta_time()
 
 
 ## Next frame. If the city has been swapped out in the meantime this never comes back, and the telling stops there.
