@@ -11,7 +11,7 @@ static func piece(named: String, coat := Color.WHITE) -> MeshInstance3D:
 	m.transform = Transform3D.IDENTITY
 	var mat := ShaderMaterial.new()
 	mat.shader = load("res://player/shiny.gdshader")
-	mat.set_shader_parameter("env", load("res://assets/westbrook/env.png"))
+	mat.set_shader_parameter("env", load(City.file("env.png")))
 	mat.set_shader_parameter("coat", coat)
 	m.set_surface_override_material(0, mat)
 	return m

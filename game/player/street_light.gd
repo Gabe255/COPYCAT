@@ -2,7 +2,7 @@ class_name StreetLight extends Node3D
 ## The city's light is baked in, so characters borrow it: real lights sit on the lamps nearest to them.
 
 const COUNT := 4
-static var spots: Array = JSON.parse_string(FileAccess.get_file_as_string("res://assets/westbrook/lights.json"))
+static var spots: Array = []
 static var _grid := {}
 var _lamps: Array[OmniLight3D] = []
 var _at: Array[int] = []

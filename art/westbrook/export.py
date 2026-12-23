@@ -3,7 +3,7 @@ import json, struct, sys
 import numpy as np
 
 EXPOSE, RANGE = 1.18, 6.0
-GLOWS = ("windows", "signs", "marks", "glow", "towers", "neon")
+GLOWS = ("windows", "signs", "marks", "glow", "towers", "neon", "vice", "lobby")
 
 
 def main(raw, light, out):
@@ -15,16 +15,15 @@ def main(raw, light, out):
         n = np.bincount(e[:, 0], minlength=len(v)); new = np.stack([np.bincount(e[:, 0], L[e[:, 1], i], len(v)) for i in range(3)], 1); L[n > 0] = new[n > 0] / n[n > 0, None]
     glow = np.zeros(len(v), bool); glow[f[np.isin(m, [mats.index(g) for g in GLOWS if g in mats])].ravel()] = True
     e = np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]); e = np.concatenate([e, e[:, ::-1]]); n = np.maximum(np.bincount(e[:, 0], minlength=len(v)), 1)
-    L = L * .5 + .5 * np.stack([np.bincount(e[:, 0], L[e[:, 1], i], len(v)) for i in range(3)], 1) / n[:, None]                 # soften leftover grain
-    L = L / (1 + L.max(1, keepdims=True) * .22)                    # hot spots under lamps roll off instead of burning out
+    for _ in range(2): L = L * .5 + .5 * np.stack([np.bincount(e[:, 0], L[e[:, 1], i], len(v)) for i in range(3)], 1) / n[:, None]                 # soften leftover grain
+    t = L.max(1, keepdims=True); L = L * np.where(t > .9, (.9 + (t - .9) / (1 + (t - .9) * .55)) / np.maximum(t, 1e-6), 1)                    # hot spots under lamps roll off instead of burning out
+    c = np.where(glow[:, None], c, c + np.array([.022, .020, .029]) * np.clip(1 - c.max(1, keepdims=True) / .08, 0, 1)); L = L + np.array([.115, .095, .190])      # nothing out here is truly black
     col = np.where(glow[:, None], c, c * L * EXPOSE)
     col = np.sqrt(np.clip(col / RANGE, 0, 1))                      # square root keeps the dark end smooth in 8 bits
-    mid = v[f].mean(1); far = np.hypot(mid[:, 0] - 28, mid[:, 1] + 10) > 166
-    roof = (mid[:, 0] > 5) & (mid[:, 0] < 27) & (mid[:, 1] > 8) & (mid[:, 1] < 26) & (mid[:, 2] > 17.3)
-    inside = (mid[:, 0] > 8.2) & (mid[:, 0] < 27.8) & (mid[:, 1] > -24.8) & (mid[:, 1] < -9.3) & (mid[:, 2] < 6.7)
-    house = (mid[:, 0] > 108.3) & (mid[:, 0] < 137.7) & (np.abs(mid[:, 1]) < 12.7) & (mid[:, 2] < 7.4)
-    ix = np.clip((mid[:, 0] + 104) // 34, 0, 7).astype(int); iy = np.clip((mid[:, 1] + 126) // 36, 0, 5).astype(int)
-    piece = np.where(far, 100, np.where(roof, 101, np.where(inside, 102, np.where(house, 103, ix * 6 + iy))))
+    mid = v[f].mean(1); cut = json.loads(str(d["cut"])); x0, y0, w, h, nx, ny = cut["grid"]; names = {100: "far"}
+    piece = np.clip((mid[:, 0] - x0) // w, 0, nx - 1).astype(int) * ny + np.clip((mid[:, 1] - y0) // h, 0, ny - 1).astype(int)
+    for i, (name, b) in enumerate(cut["zones"].items()): names[101 + i] = name; piece[np.all((mid > b[::2]) & (mid < b[1::2]), 1)] = 101 + i
+    piece[np.hypot(mid[:, 0] - cut["far"][0], mid[:, 1] - cut["far"][1]) > cut["far"][2]] = 100
     blob, views, acc, meshes, nodes = b"", [], [], [], []
 
     def put(a, kind, target, comp, **k):
@@ -40,7 +39,7 @@ def main(raw, light, out):
             rgba = (np.c_[col[used], np.ones(len(used))] * 65535).round().astype("u2")
             prims.append(dict(material=i, indices=put(idx.reshape(-1).astype("u4"), "SCALAR", 34963, 5125), attributes=dict(
                 POSITION=put(q, "VEC3", 34962, 5126, min=q.min(0).tolist(), max=q.max(0).tolist()), TEXCOORD_0=put(uv[used].astype("f4"), "VEC2", 34962, 5126), COLOR_0=put(rgba, "VEC4", 34962, 5123, normalized=True))))
-        name = {100: "far", 101: "roof", 102: "garage", 103: "house"}.get(int(p), f"block{int(p)}"); meshes.append(dict(name=name, primitives=prims)); nodes.append(dict(name=name, mesh=len(meshes) - 1))
+        name = names.get(int(p), f"block{int(p)}"); meshes.append(dict(name=name, primitives=prims)); nodes.append(dict(name=name, mesh=len(meshes) - 1))
     js = json.dumps(dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, materials=[dict(name=n, doubleSided=True) for n in mats], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(blob))])).encode()
     js += b" " * (-len(js) % 4)
     with open(out + "block.glb", "wb") as h:

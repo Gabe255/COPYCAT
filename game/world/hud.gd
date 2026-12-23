@@ -19,7 +19,7 @@ const RED := Color(1.0, 0.27, 0.30)
 const MAP := Rect2(22, 22, 176, 176)
 const PER_M := 2.6
 const PAUSE := Vector2(232, 48)
-static var plan: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/westbrook/map.json"))      # the town from above
+static var plan := {}      # the town from above
 
 var game: Game
 var _map := Control.new()
@@ -671,7 +671,7 @@ func _draw_map() -> void:
 			var at := Vector2(l.node.global_position.x, l.node.global_position.z)
 			_map.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -2.1), at + Vector2(2.1, 0), at + Vector2(0, 2.1), at + Vector2(-2.1, 0)]), GOLD)
 	_map.draw_set_transform_matrix(Transform2D.IDENTITY)
-	var home := (Vector2(Game.DROP.x, Game.DROP.z) - me).rotated(p.yaw) * PER_M + mid             # the garage stays on the edge when it is far
+	var home := (Vector2(City.at("drop").x, City.at("drop").z) - me).rotated(p.yaw) * PER_M + mid             # the garage stays on the edge when it is far
 	home = home.clamp(Vector2(13, 13), MAP.size - Vector2(13, 13))
 	_map.draw_circle(home, 9.0, Color(0.14, 0.72, 0.68))
 	_map.draw_string(FONT, home + Vector2(-9, 6), "D", HORIZONTAL_ALIGNMENT_CENTER, 18, 17, Color.WHITE)

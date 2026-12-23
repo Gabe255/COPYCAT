@@ -102,6 +102,9 @@ func _ready() -> void:
 	cop.body.rotation.y = -PI / 2.0
 	cop.stand_down()
 	p.face(PI / 2.0)
+	for i in 4:                                                          # he is looking right at him
+		cop.body.rotation.y = -PI / 2.0
+		await _tick()
 	t = 0.0
 	Input.action_press("forward")
 	Input.action_press("run")

@@ -1,0 +1,41 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://world/westbrook.gd" id="1"]
+[ext_resource type="Shader" path="res://world/dusk.gdshader" id="2"]
+
+[sub_resource type="ShaderMaterial" id="skym"]
+shader = ExtResource("2")
+
+[sub_resource type="Sky" id="sky"]
+sky_material = SubResource("skym")
+
+[sub_resource type="Environment" id="env"]
+background_mode = 2
+sky = SubResource("sky")
+ambient_light_source = 2
+ambient_light_color = Color(0.86, 0.62, 0.78, 1)
+ambient_light_energy = 0.8
+tonemap_mode = 2
+tonemap_white = 3.0
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.05
+glow_hdr_threshold = 0.95
+fog_enabled = true
+fog_light_color = Color(0.62, 0.3, 0.42, 1)
+fog_density = 0.0012
+fog_sky_affect = 0.0
+adjustment_enabled = true
+adjustment_contrast = 1.06
+adjustment_saturation = 1.06
+
+[node name="Miami" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Sky" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.227, 0, -0.974, 0.233, 0.971, 0.054, 0.946, -0.239, 0.22, 0, 20, 0)
+light_color = Color(1, 0.62, 0.42, 1)
+light_energy = 0.7

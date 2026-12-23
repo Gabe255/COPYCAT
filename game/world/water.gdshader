@@ -2,6 +2,7 @@
 shader_type spatial;
 render_mode unshaded, cull_back, depth_draw_always;
 #include "res://world/mirror.gdshaderinc"
+uniform vec3 body : source_color = vec3(0.10, 0.14, 0.21);
 varying vec3 at;
 void vertex() {
 	at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -18,5 +19,5 @@ void fragment() {
 	vec3 eye = normalize(VERTEX);
 	float glance = pow(1.0 - clamp(dot(n, -eye), 0.0, 1.0), 4.0);
 	vec3 r = mirror(VERTEX, reflect(eye, n), PROJECTION_MATRIX, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, FRAGCOORD.xy, 0.01);
-	ALBEDO = vec3(0.010, 0.020, 0.045) + r * mix(0.12, 1.0, glance);
+	ALBEDO = body + r * mix(0.12, 1.0, glance);
 }

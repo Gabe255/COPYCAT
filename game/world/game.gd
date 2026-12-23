@@ -2,7 +2,6 @@ class_name Game extends Node3D
 ## A night in Westbrook: who is out, what there is to take, and how badly the police want whom.
 ## The police look for a face, not for Miles. Change it where nobody can see and they are chasing a man who no longer exists.
 
-const NAV := "res://assets/westbrook/nav.res"
 const GUYS := ["Marcus", "Theo", "Big Lou", "Andre", "Sal", "Petey", "Dez", "Winston", "Rico", "Omar", "Jules", "Hank"]
 const LADIES := ["Nina", "Rosa", "Dee", "Imani", "Trish", "Coral", "Kiki", "June", "Maya", "Tasha", "Vic", "Priya"]
 const COPS := ["Officer Pruitt", "Officer Dale", "Officer Okafor"]
@@ -52,12 +51,12 @@ var _loot_scene: Node3D = load("res://assets/loot/loot.glb").instantiate()
 
 func _ready() -> void:
 	Save.load_prefs()
-	add_child(load("res://world/westbrook.tscn").instantiate())
+	add_child(load(City.at("scene")).instantiate())
 	var map := get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, 0.15)
 	NavigationServer3D.map_set_cell_height(map, 0.1)
 	var ways := NavigationRegion3D.new()
-	ways.navigation_mesh = load(NAV)
+	ways.navigation_mesh = load(City.file("nav.res"))
 	add_child(ways)
 	Sound.ready(self)
 	Fx.ready(self)
@@ -66,10 +65,10 @@ func _ready() -> void:
 	add_child(player)
 	player.add_child(StreetLight.new())
 	player.body.rotation.y = PI
-	for l: Array in LOOT:
+	for l: Array in City.at("loot"):
 		loot.append(_put(l))
 	drop = _piece("duffel_item")
-	drop.position = DROP
+	drop.position = City.at("drop")
 	drop.rotation.y = 0.5
 	_people()
 	traffic.game = self
@@ -111,7 +110,7 @@ func start(fresh: bool) -> void:
 		return
 	film = 0.0
 	_crane.queue_free()
-	player.global_position = Vector3(19.2, 0.2, 13.4)
+	player.global_position = City.at("home")
 	player.reset_physics_interpolation()
 	player.face(0.0)
 	player.cam.make_current()
@@ -169,18 +168,18 @@ func _people() -> void:
 	for i in GUYS.size():
 		_deck.append_array([["people/guy", guys[i], GUYS[guys[i]]], ["people/lady", ladies[i], LADIES[ladies[i]]]])
 	for i in 15:                                                    # nobody on the street shares a face; the party up top repeats some
-		var keeper: Array = LOOT[i] if i < LOOT.size() else []
+		var keeper: Array = City.at("loot")[i] if i < City.at("loot").size() else []
 		var q := stranger()
 		if keeper:
 			q.post = keeper[6]
 			q.facing = keeper[5]
 			q.position = q.post
 		else:
-			var s: Vector2 = Person.SPOTS[(i * 5 + 1) % Person.SPOTS.size()]
+			var s: Vector2 = City.at("spots")[(i * 5 + 1) % City.at("spots").size()]
 			q.position = Vector3(s.x, 0.15, s.y)
 		add_child(q)
 	for i in 3:
-		_officer(Person.SPOTS[[7, 11, 18][i]], i)
+		_officer(City.at("spots")[[7, 11, 18][i]], i)
 
 
 func stranger() -> Person:
@@ -414,7 +413,7 @@ func _free() -> void:                                                    # Kai t
 	player.health = 100.0
 	player.body.down = false
 	player.thief.reset()
-	player.global_position = Vector3(19.2, 0.2, 13.4)
+	player.global_position = City.at("home")
 	player.velocity = Vector3.ZERO
 	player.reset_physics_interpolation()
 	player.face(0.0)
@@ -453,7 +452,7 @@ func _bubble() -> void:
 ## Somewhere on the pavement this far from a place, out of his sight.
 func _nook(from: Vector3, least: float, most: float) -> Vector3:
 	for i in 14:
-		var s: Vector2 = Person.SPOTS.pick_random()
+		var s: Vector2 = City.at("spots").pick_random()
 		var at := Vector3(s.x, 0.15, s.y)
 		var far := at.distance_to(from)
 		if far > least and far < most and at.distance_to(player.global_position) > 24.0 and not (player.cam.is_position_in_frustum(at + Vector3(0, 1, 0)) and player.can_see(at + Vector3(0, 1.4, 0))):

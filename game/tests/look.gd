@@ -39,16 +39,20 @@ func _ready() -> void:
 			game.story.shot(Vector3(12.0, 2.6, 23.5), Vector3(22.5, 1.0, 14.5), Vector3.ZERO, 60.0)
 			await _wait(0.4)
 			await _shot("c_all")
-		"views", "views2":
+		"views", "views2", "views3", "views4", "views5", "views6":
 			var at := [[Vector3(-14, 1.7, 6.5), Vector3(14, 3.5, -8)], [Vector3(-66, 1.7, 7), Vector3(-88, 6, -4)], [Vector3(38, 1.7, -28), Vector3(30, 2.5, -40)], [Vector3(6, 1.7, 40), Vector3(-10, 5, 62)],
-				[Vector3(88, 1.7, 12), Vector3(110, 5, -2)], [Vector3(110.5, 1.7, 9), Vector3(121, 2.2, -8)], [Vector3(75, 1.7, -58), Vector3(40, 5, -70)], [Vector3(24.5, 1.8, 11), Vector3(12, 1.6, 23)]]
+				[Vector3(88, 1.7, 12), Vector3(110, 5, -2)], [Vector3(110.5, 1.7, 9), Vector3(121, 2.2, -8)], [Vector3(75, 1.7, -58), Vector3(40, 5, -70)], [Vector3(24.5, 1.8, 11), Vector3(12, 1.6, 23)],
+				[Vector3(-7, 2.2, 22), Vector3(12, 3.6, 15)], [Vector3(4, 1.8, -20), Vector3(-6, 5.5, -44)], [Vector3(18, 2.2, 21), Vector3(28, 2.4, 14.5)], [Vector3(15.5, 2.0, 18.5), Vector3(8, 1.8, 22.6)],
+				[Vector3(38, 2.0, -3), Vector3(52, 4.5, -12)], [Vector3(-26, 1.8, -5), Vector3(-15, 2.4, -10)], [Vector3(109.5, 1.9, -1.5), Vector3(120, 3.2, 3.5)], [Vector3(0, 60, 1), Vector3(0, 0, 0)],
+				[Vector3(-6, 1.9, 84), Vector3(2, 4, 112)], [Vector3(-40, 1.8, 71.5), Vector3(-10, 5, 84)], [Vector3(-32, 1.8, 33), Vector3(-48, 3.5, 46)], [Vector3(141, 1.8, -13), Vector3(147, 2.2, 6)],
+				[Vector3(40, 1.7, 33), Vector3(52, 3, 45)], [Vector3(-74, 1.8, 20), Vector3(-80, 4, 60)], [Vector3(21.5, 19.2, -10.5), Vector3(12, 18.5, -21)], [Vector3(38, 1.8, 8), Vector3(44, 2.4, 22)]]
 			game.hud.visible = false
 			for i in 4:
-				var v: Array = at[i + (4 if only == "views2" else 0)]
+				var v: Array = at[i + ["views", "views2", "views3", "views4", "views5", "views6"].find(only) * 4]
 				game.story.shot(v[0], v[1], Vector3.ZERO, 62.0)
 				p.global_position = v[0] + Vector3(0, -1.5, 0) + (v[0] - v[1]).normalized() * Vector3(4, 0, 4)
 				await _wait(0.8)
-				await _shot("v%s%d" % ["" if only == "views" else "b", i])
+				await _shot("v%s%d" % [only.trim_prefix("views"), i])
 		"scenes":
 			game.story.step = 2
 			game.story.face(game.story.jade, 0.5)

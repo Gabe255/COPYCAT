@@ -143,10 +143,15 @@ SIGNS = {  # name: (x, y, w, h) in pixels
     "deli": (0, 0, 1024, 192), "laundry": (1024, 0, 1024, 192), "records": (0, 192, 1024, 192), "pizza": (1024, 192, 1024, 192),
     "kicks": (0, 384, 1024, 192), "garage": (1024, 384, 1024, 192), "barber": (0, 576, 1024, 192), "arcade": (1024, 576, 1024, 192),
     "westbrook": (0, 768, 1024, 256), "open": (1024, 768, 256, 128), "atm": (1280, 768, 256, 128), "street1": (1536, 768, 512, 96), "street2": (1536, 864, 512, 96), "slice": (1024, 896, 256, 128), "late": (1280, 896, 256, 128),
-    "mural": (0, 1024, 1024, 512), "billboard": (1024, 1024, 1024, 512), "poster0": (0, 1536, 256, 384), "poster1": (256, 1536, 256, 384), "poster2": (512, 1536, 256, 384), "poster3": (768, 1536, 256, 384),
+    "mural": (0, 1024, 1024, 512), "billboard": (1024, 1024, 1024, 512), "be": (0, 1920, 1024, 128), "poster0": (0, 1536, 256, 384), "poster1": (256, 1536, 256, 384), "poster2": (512, 1536, 256, 384), "poster3": (768, 1536, 256, 384),
     "shop0": (1024, 1536, 512, 256), "shop1": (1536, 1536, 512, 256), "shop2": (1024, 1792, 512, 256), "shop3": (1536, 1792, 512, 256)}
 
 
+ART = {"faces": (0, 0, 1536, 640), "plan": (0, 640, 1024, 384), "art0": (1536, 0, 256, 384), "art1": (1792, 0, 256, 384), "art2": (1536, 384, 256, 384), "art3": (1792, 384, 256, 384)}      # painted things that need light to be seen
+VICE = {  # Miami's sheet, 2048 x 1024
+    "azul": (0, 0, 1024, 192), "paloma": (1024, 0, 1024, 192), "coraline": (0, 192, 1024, 192), "flamingo": (1024, 192, 1024, 192), "tide": (0, 384, 1024, 192), "seahorse": (1024, 384, 1024, 192),
+    "conch": (0, 576, 768, 144), "surf": (768, 576, 768, 144), "gelato": (0, 720, 768, 144), "bodega": (768, 720, 768, 144), "moth": (0, 864, 768, 144), "marina": (768, 864, 768, 144),
+    "bird": (1536, 576, 256, 448), "horse": (1792, 576, 256, 448)}
 MARKS = {  # second sheet, 2048 x 1024
     "lantern": (0, 0, 1024, 192), "cinema": (1024, 0, 1024, 192), "showing": (0, 192, 1024, 128), "noodle": (1024, 192, 1024, 192), "pawn": (0, 320, 1024, 192), "diner": (1024, 384, 1024, 192), "pier": (0, 512, 1024, 192), "florist": (1024, 576, 1024, 192),
     "hotel": (0, 704, 160, 320), "banner": (160, 704, 192, 320), "paint0": (352, 704, 192, 256), "paint1": (544, 704, 192, 256), "paint2": (736, 704, 192, 256), "paint3": (928, 768, 256, 192), "staff": (1184, 768, 256, 96), "exit": (1184, 864, 256, 96),
@@ -258,6 +263,7 @@ def signs():
             d.rectangle((0, 0, w, 10), fill=(255, 250, 236))
         board(f"shop{i}", (0, 0, 0), go)
     for i in range(4): shop(i)
+    board("be", (0, 0, 0), lambda im, d, w, h: put(im, "be somebody else", "script", (40, 8, w - 80, h - 18), (255, 90, 170), 6))
     sheet.save(OUT + "signs.png", optimize=True)
 
 
@@ -305,6 +311,103 @@ def marks():
     sheet.save(OUT + "marks.png", optimize=True)
 
 
+def art():
+    sheet = Image.new("RGB", (2048, 1024), (90, 80, 90)); q = np.random.default_rng(12)
+    def board(name, bg, draw):
+        x, y, w, h = ART[name]; im = Image.new("RGB", (w * 2, h * 2), bg); draw(im, ImageDraw.Draw(im), w * 2, h * 2); sheet.paste(im.resize((w, h), Image.LANCZOS), (x, y))
+    ink, cream = (34, 20, 48), (248, 234, 208)
+    def head(d, cx, cy, s, skin, hair, coat, look, k):
+        """A face in two flat tones; look = which way it faces, k = haircut."""
+        shade = tuple(int(c * .74) for c in skin)
+        d.polygon([(cx - s * 1.25, cy + s * 2.1), (cx - s * .95, cy + s * 1.18), (cx - s * .3, cy + s * .95), (cx + s * .3, cy + s * .95), (cx + s * .95, cy + s * 1.18), (cx + s * 1.25, cy + s * 2.1)], fill=coat)
+        d.polygon([(cx - s * .30, cy + s * .5), (cx + s * .30, cy + s * .5), (cx + s * .34, cy + s * 1.05), (cx, cy + s * 1.3), (cx - s * .34, cy + s * 1.05)], fill=shade)
+        if k in (1, 3): d.rounded_rectangle((cx - s * .98, cy - s * .95, cx + s * .98, cy + s * (1.15 if k == 1 else .75)), int(s * .8), fill=hair)
+        f = [(cx - s * .72, cy - s * .55), (cx + s * .72, cy - s * .55), (cx + s * .74, cy + s * .15), (cx + s * .46, cy + s * .68), (cx + s * .16, cy + s * .90), (cx - s * .16, cy + s * .90), (cx - s * .46, cy + s * .68), (cx - s * .74, cy + s * .15)]
+        d.polygon(f, fill=skin); d.polygon([(x, y) for x, y in f if (x - cx) * look >= 0] + [(cx - look * s * .05, cy + s * .8), (cx + look * s * .16, cy + s * .1), (cx + look * s * .06, cy - s * .5)], fill=shade) if look else None
+        if k == 0: [d.ellipse((cx + np.cos(a) * s * .72 - s * .34, cy - s * .52 + np.sin(a) * s * .5 - s * .34, cx + np.cos(a) * s * .72 + s * .34, cy - s * .52 + np.sin(a) * s * .5 + s * .34), fill=hair) for a in np.linspace(np.pi, 2 * np.pi, 9)]
+        elif k == 2: d.pieslice((cx - s * .86, cy - s * 1.22, cx + s * .86, cy + s * .30), 180, 360, fill=hair); d.rounded_rectangle((cx - s * .92, cy - s * .60, cx + s * .92, cy - s * .32), int(s * .12), fill=tuple(int(c * .7) for c in hair))
+        else: d.pieslice((cx - s * .90, cy - s * 1.15, cx + s * .90, cy + s * .35), 180, 360, fill=hair); d.polygon([(cx - s * .8, cy - s * .5), (cx + s * .1, cy - s * .5), (cx - s * .7, cy - s * .05)], fill=hair)
+        for e in (-1, 1):
+            x = cx + e * s * .34; d.polygon([(x - s * .20, cy - s * .02), (x, cy - s * .13), (x + s * .20, cy - s * .02), (x, cy + s * .07)], fill=cream); d.ellipse((x - s * .08 + look * s * .05, cy - s * .10, x + s * .08 + look * s * .05, cy + s * .06), fill=ink)
+            d.line([(x - s * .22, cy - s * .24 - e * s * .02), (x + s * .22, cy - s * .24 + e * s * .02)], fill=hair if k != 2 else ink, width=int(s * .09))
+        d.line([(cx + look * s * .06, cy), (cx + look * s * .14, cy + s * .30), (cx - look * s * .02, cy + s * .33)], fill=tuple(int(c * .55) for c in skin), width=int(s * .05)); d.arc((cx - s * .22, cy + s * .36, cx + s * .22, cy + s * .62), 20, 160, fill=(120, 40, 50), width=int(s * .07))
+    def faces(im, d, w, h):
+        y, x = np.mgrid[0:h, 0:w] / h; a = np.zeros((h, w, 3)); a[:] = (52, 30, 92)
+        for k, c in enumerate(((94, 44, 140), (206, 70, 110), (246, 150, 80), (40, 160, 160))): a[y + .18 * np.sin(x * 2.1 + k) + .05 * np.sin(x * 6 + k * 2) > .30 + k * .20] = c
+        im.paste(Image.fromarray(a.astype(np.uint8))); d = ImageDraw.Draw(im)
+        for r_ in range(9, 0, -1): d.ellipse((w * .5 - r_ * 92, h * .42 - r_ * 92, w * .5 + r_ * 92, h * .42 + r_ * 92), fill=(250, 206, 110) if r_ % 2 else (240, 120, 96))
+        for cx, s, skin, hair, coat, look, k in ((.10, 200, (206, 146, 108), (70, 36, 28), (40, 110, 120), 1, 1), (.90, 200, (236, 190, 150), (226, 170, 70), (120, 40, 70), -1, 3), (.29, 236, (122, 74, 52), (26, 18, 30), (214, 60, 60), 1, 3), (.71, 236, (150, 98, 70), (28, 60, 74), (60, 60, 130), -1, 2)):
+            head(d, cx * w, h * .52, s, skin, hair, coat, look, k)
+        s = 300; cx, cy = w * .5, h * .50; m = Image.new("L", im.size, 0); ImageDraw.Draw(m).polygon([(0, 0), (cx + 40, 0), (cx - 40, h), (0, h)], fill=255); b = im.copy()      # the middle one is two people at once
+        head(ImageDraw.Draw(im), cx, cy, s, (112, 68, 48), (20, 14, 26), (112, 58, 190), 0, 0); head(ImageDraw.Draw(b), cx, cy, s, (232, 182, 146), (200, 70, 50), (30, 150, 146), 0, 3); im.paste(b, (0, 0), m); d = ImageDraw.Draw(im)
+        d.line([(cx + 40, 0), (cx - 40, h)], fill=cream, width=12)
+        for o, f in ((10, ink), (0, cream)): put(im, "EVERYBODY HAS A FACE", "marker", (w * .14 + o, h * .80 + o, w * .72, h * .17), f)
+        g = np.asarray(im, float) * (.80 + .28 * cloud(1024, seed=8, start=6)[np.arange(h) % 1024][:, np.arange(w) % 1024])[..., None]; im.paste(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)))
+    board("faces", ink, faces)
+    def plan(im, d, w, h):
+        g = np.array((176, 124, 78.)) * (.78 + .4 * q.random((h // 4, w // 4)))[..., None]; im.paste(Image.fromarray(np.clip(g, 0, 255).astype(np.uint8)).resize((w, h))); d = ImageDraw.Draw(im); pins = []
+        def paper(cx, cy, pw, ph, turn, draw, bg=(238, 230, 212)):
+            t = Image.new("RGBA", (pw, ph), bg + (255,)); draw(t, ImageDraw.Draw(t), pw, ph); t = t.rotate(turn, expand=True, resample=Image.BICUBIC); sh = Image.new("RGBA", t.size, (30, 14, 10, 130)); sh.putalpha(t.split()[3].point(lambda v: v // 2))
+            im.paste(sh, (int(cx - t.width / 2 + 10), int(cy - t.height / 2 + 12)), sh); im.paste(t, (int(cx - t.width / 2), int(cy - t.height / 2)), t); pins.append((cx, cy - ph * .42))
+        def floor(t, d, w, h):
+            b = (60, 90, 150)
+            for r_ in ((.06, .08, .94, .92), (.06, .08, .55, .92), (.55, .08, .94, .34), (.55, .34, .78, .66), (.78, .34, .94, .66), (.55, .66, .94, .92)): d.rectangle([r_[0] * w, r_[1] * h, r_[2] * w, r_[3] * h], outline=b, width=6)
+            d.line([(w * .02, h * .5), (w * .3, h * .5), (w * .5, h * .78), (w * .68, h * .78), (w * .68, h * .55)], fill=(210, 40, 40), width=9); d.line([(w * .62, h * .43), (w * .74, h * .57)], fill=(210, 40, 40), width=10); d.line([(w * .74, h * .43), (w * .62, h * .57)], fill=(210, 40, 40), width=10)
+        paper(w * .5, h * .5, 720, 500, 1.5, floor, (222, 232, 244))
+        for cx, cy, a, args in ((.12, .30, 5, ((206, 146, 108), (70, 36, 28), (50, 50, 60), 0, 1)), (.27, .70, -6, ((236, 190, 150), (90, 60, 40), (40, 40, 52), 1, 2)), (.76, .28, -4, ((150, 98, 70), (28, 24, 34), (46, 46, 60), -1, 0)), (.90, .68, 6, ((224, 176, 140), (150, 150, 160), (120, 40, 60), 0, 3))):
+            paper(cx * w, cy * h, 240, 290, a, lambda t, d, w_, h_, g=args: (d.rectangle((16, 16, w_ - 17, h_ - 60), fill=(120, 150, 160)), head(d, w_ / 2, h_ * .36, 62, *g), d.rectangle((0, h_ - 58, w_, h_), fill=(244, 240, 230)), d.line([(40, h_ - 30), (w_ - 40, h_ - 30)], fill=(60, 60, 80), width=5)))
+        for cx, cy, a, t_, c in ((.10, .76, -5, "WHO IS HE?", (250, 226, 110)), (.30, .20, 4, "3 GUARDS", (250, 226, 110)), (.74, .78, -3, "BACK DOOR", (150, 226, 214)), (.93, .20, 5, "THE CAT", (246, 160, 170))): paper(cx * w, cy * h, 210, 130, a, lambda t, d, w_, h_, s_=t_: put(t.convert("RGB"), s_, "marker", (10, 10, 10, 10), ink) if False else d.text((w_ / 2, h_ / 2), s_, font=font("marker", 31), fill=ink, anchor="mm"), c)
+        for a, b in ((1, 0), (2, 0), (3, 0), (4, 0), (1, 5), (3, 8), (4, 8), (2, 6)): d.line([pins[a], pins[b]], fill=(206, 30, 40), width=7)
+        for x, y in pins: d.ellipse((x - 13, y - 13, x + 13, y + 13), fill=(230, 60, 60)); d.ellipse((x - 7, y - 9, x - 1, y - 3), fill=(255, 190, 180))
+    board("plan", ink, plan)
+    P = [("NIGHT LAPS", "RING ROAD, NO REFUNDS", (24, 36, 74), (255, 120, 90)), ("VESPER GT", "GOES. STOPS, MOSTLY.", (190, 52, 44), (250, 234, 204)), ("THE LONG CON", "A FILM IN FOUR FACES", (232, 176, 70), (44, 24, 52)), ("EAT NOODLES", "THINK LATER", (30, 118, 110), (252, 226, 150))]
+    for i, (t, s, bg, fg) in enumerate(P):
+        def go(im, d, w, h):
+            put(im, t, "bungee", (30, 40, w - 60, 90), fg); put(im, s, "bebas", (36, h - 90, w - 72, 50), fg); cy = h * .52
+            if i == 0: [d.arc((w * .5 - r_, cy - r_ * .8, w * .5 + r_, cy + r_ * .8), 200 - r_ * .1, 520, fill=fg, width=16) for r_ in (90, 140, 190)]
+            elif i == 1: d.polygon([(50, cy + 40), (70, cy - 10), (190, cy - 30), (250, cy - 90), (360, cy - 90), (420, cy - 26), (468, cy - 6), (470, cy + 40)], fill=fg); [d.ellipse((x - 42, cy, x + 42, cy + 84), fill=ink) for x in (140, 384)]; [d.ellipse((x - 20, cy + 22, x + 20, cy + 62), fill=fg) for x in (140, 384)]
+            elif i == 2: [d.pieslice((w * .5 - 150 + k * 18, cy - 170, w * .5 + 60 + k * 30, cy + 170), 90, 270, fill=(fg, (200, 70, 70), (40, 130, 130), (250, 240, 214))[k]) for k in range(4)]
+            else: d.pieslice((90, cy - 150, w - 90, cy + 170), 0, 180, fill=fg); [d.arc((130 + k * 40, cy - 90, 230 + k * 40, cy + 30), 180, 360, fill=fg, width=10) for k in range(4)]; d.line([(w * .62, cy - 20), (w * .86, cy - 190)], fill=fg, width=12); d.line([(w * .70, cy - 20), (w * .92, cy - 180)], fill=fg, width=12)
+        board(f"art{i}", bg, go)
+    sheet.save(OUT + "art.png", optimize=True)
+
+
+def vice():
+    """Neon script and deco capitals for Miami, and its two animals."""
+    sheet = Image.new("RGB", (2048, 1024), (16, 12, 24)); pink, aqua, gold, mint, coral = (255, 70, 160), (60, 225, 240), (255, 190, 90), (120, 255, 190), (255, 120, 90)
+    def board(name, bg, text, k, fill, line, sub=None, glow=6):
+        x, y, w, h = VICE[name]; im = Image.new("RGB", (w, h), bg); d = ImageDraw.Draw(im)
+        for i in range(3): d.rounded_rectangle((8 + i * 9, 8 + i * 9, w - 9 - i * 9, h - 9 - i * 9), 26 - i * 7, outline=tuple(int(c * (1 - i * .3)) for c in line), width=3)
+        put(im, text, k, (56, 34, w - 112, h - (94 if sub else 68)), fill, glow)
+        if sub: put(im, sub, "bebas", (70, h - 58, w - 140, 28), line)
+        sheet.paste(im, (x, y))
+    board("azul", (10, 28, 52), "AZUL", "monoton", aqua, aqua, "HOTEL . OCEAN VIEW . MOSTLY"); board("paloma", (48, 14, 40), "Paloma", "script", pink, gold); board("coraline", (52, 24, 22), "CORALINE", "monoton", coral, gold, "SINCE FOREVER")
+    board("flamingo", (44, 10, 40), "FLAMINGO", "monoton", pink, aqua, "HOTEL . BAR . VALET"); board("tide", (8, 38, 40), "the Tide", "script", mint, mint); board("seahorse", (12, 20, 46), "Seahorse Motel", "script", aqua, pink, "POOL . COLOR TV . NO QUESTIONS")
+    board("conch", (50, 22, 20), "CONCH SHACK", "bungee", gold, coral); board("surf", (10, 34, 52), "Big Drip Surf", "marker", aqua, gold); board("gelato", (46, 20, 44), "Nonna's Gelato", "script", (255, 210, 225), mint)
+    board("bodega", (14, 36, 26), "BODEGA OCHO", "bungee", (255, 235, 130), mint); board("moth", (22, 8, 36), "NIGHT MOTH", "monoton", (190, 110, 255), pink); board("marina", (10, 24, 46), "BAYSIDE MARINA", "bebas", (230, 245, 255), aqua)
+    def animal(name, col, strokes, w_=11):
+        x, y, w, h = VICE[name]; im = Image.new("RGB", (w, h), (16, 12, 24)); a = np.zeros((h, w, 3)); core = Image.new("RGB", (w, h)); d = ImageDraw.Draw(core)
+        for c, p in strokes:
+            t = np.linspace(0, 1, 90)[:, None]; p = np.array(p, float); n = len(p); k = np.clip((t * (n - 1)).astype(int), 0, n - 2); f = t * (n - 1) - k; q = lambda i: p[np.clip(k[:, 0] + i, 0, n - 1)]
+            c0, c1, c2, c3 = q(-1), q(0), q(1), q(2); s = .5 * ((2 * c1) + (-c0 + c2) * f + (2 * c0 - 5 * c1 + 4 * c2 - c3) * f ** 2 + (-c0 + 3 * c1 - 3 * c2 + c3) * f ** 3); d.line([tuple(v) for v in s], fill=c or col, width=w_, joint="curve")
+        for r_, s in ((7, 1.3), (22, 1.1)): a += np.asarray(core.filter(ImageFilter.GaussianBlur(r_)), float) * s
+        a += np.asarray(im, float) + np.asarray(core, float) * .8; sheet.paste(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)), (x, y))
+    animal("bird", pink, [(None, [(92, 92), (70, 70), (92, 46), (122, 56), (124, 92), (100, 140), (96, 186), (130, 214), (190, 210), (226, 172), (196, 176), (160, 160), (120, 186), (112, 240), (150, 268), (200, 246), (226, 172)]),
+        (gold, [(74, 72), (50, 84), (46, 108)]), (None, [(148, 266), (150, 340), (148, 420), (118, 424)]), (None, [(170, 262), (184, 306), (152, 344)])])
+    animal("horse", aqua, [(None, [(54, 118), (96, 96), (112, 56), (150, 44), (184, 74), (182, 124), (156, 160), (184, 208), (186, 268), (152, 320), (114, 350), (108, 394), (146, 410), (164, 380), (142, 364)]),
+        (None, [(54, 118), (72, 134), (112, 130), (120, 170), (104, 226), (118, 290), (114, 350)]), (pink, [(186, 206), (224, 220), (216, 256), (188, 262)]), (gold, [(112, 56), (120, 24), (140, 46), (158, 22), (168, 56)])])
+    sheet.save(OUT + "vice.png", optimize=True)
+    # sand with ripples and footprints' worth of lumps; a palm leaf, which is mostly gaps
+    c = cloud(seed=40, start=5); y, x = np.mgrid[0:S, 0:S] / S; w = .5 + .5 * np.sin((y * 14 + cloud(seed=41, start=2) * 2.4) * 6.283)
+    save("sand", tint((214, 190, 158), (.82 + .16 * c + .05 * w * cloud(seed=42, start=3)) * (1 + .16 * (cloud(seed=43, start=128, octaves=2) - .5))))
+    save("grass", tint((92, 130, 70), (.66 + .30 * cloud(seed=44, start=6)) * (.72 + .56 * cloud(seed=45, start=64, octaves=3))))
+    im = Image.new("RGBA", (512, 128), (70, 120, 70, 0)); d = ImageDraw.Draw(im); d.line((0, 64, 505, 64), fill=(128, 142, 84, 255), width=5)
+    for i in range(62):
+        x_ = 10 + i * 8; l = 60 * np.sin(min(1, (i + 5) / 22) * 1.57) * (1 - (i / 64) ** 3) * R.uniform(.88, 1.0); g_ = R.uniform(.72, 1.1)
+        for s in (-1, 1): d.polygon([(x_ - 3, 64), (x_ + 4, 64), (x_ + 26, 64 + s * l)], fill=(int(84 * g_), int(142 * g_), int(84 * g_), 255))
+    im.save(OUT + "frond.png", optimize=True)
+
+
 def skyline():
     """Far towers with lit windows, tiles sideways."""
     n = (1024, 512); im = np.zeros((n[1], n[0], 3)); im[:] = (22, 20, 38)
@@ -316,6 +419,33 @@ def skyline():
     save("towers", im)
 
 
+def lobby():
+    """What you see through a hotel's front windows: brass, palms, a desk, a lift, people waiting to be somebody."""
+    W, H = 2048, 512; im = Image.new("RGB", (W * 2, H * 2), (246, 196, 150)); d = ImageDraw.Draw(im); q = np.random.default_rng(77); P = lambda *v: [(int(a * 2), int(b * 2)) for a, b in zip(v[::2], v[1::2])]; R = lambda a, b, c, e, f: d.rectangle(P(a, b, c, e), fill=f); E = lambda a, b, c, e, f: d.ellipse(P(a, b, c, e), fill=f)
+    wall, dark, gold, teal, pink, cream = (240, 178, 140), (92, 40, 58), (255, 206, 110), (38, 122, 128), (232, 98, 128), (255, 236, 208)
+    for i in range(0, W, 64): R(i, 0, i + 32, 380, tuple(int(c * .95) for c in wall))
+    R(0, 0, W, 26, cream); R(0, 26, W, 34, gold); R(0, 372, W, H, (214, 176, 168)); R(0, 372, W, 384, dark)
+    for _ in range(900): x, y = q.uniform(0, W), q.uniform(388, H); s = q.uniform(1, 3.4); E(x, y, x + s * 2, y + s, [(160, 90, 100), cream, teal, (190, 140, 130)][int(q.integers(0, 4))])
+    for x in range(120, W, 256):                                              # sunbursts of brass with a lamp in each
+        for k in range(9): a = np.pi + k * np.pi / 8; d.line(P(x, 120, x + np.cos(a) * 58, 120 + np.sin(a) * 58), fill=gold, width=8)
+        E(x - 24, 96, x + 24, 132, (255, 246, 214))
+    for x in (330, 1370):                                                     # the desk, keys behind it
+        R(x - 120, 150, x + 120, 290, dark)
+        for i in range(8):
+            for j in range(4): a, b = x - 110 + i * 28, 158 + j * 32; R(a, b, a + 22, b + 24, (58, 24, 40)); (q.random() < .7) and R(a + 9, b + 5, a + 13, b + 18, gold)
+        R(x - 170, 296, x + 170, 400, teal); R(x - 180, 286, x + 180, 300, cream); [R(x - 160 + i * 34, 306, x - 156 + i * 34, 396, gold) for i in range(10)]; E(x + 96, 238, x + 150, 268, (255, 240, 190)); R(x + 121, 264, x + 126, 290, gold)
+    for x in (760, 1800):                                                     # the lift
+        R(x - 72, 120, x + 72, 380, gold); R(x - 60, 134, x - 2, 380, (196, 150, 96)); R(x + 2, 134, x + 60, 380, (180, 136, 88)); d.pieslice(P(x - 40, 60, x + 40, 140), 180, 360, fill=dark); d.line(P(x, 100, x + 22, 74), fill=gold, width=7)
+    for x, c in ((560, pink), (1010, teal), (1590, pink)): d.rounded_rectangle(P(x - 90, 300, x + 90, 372), 30, fill=c); d.rounded_rectangle(P(x - 104, 340, x + 104, 398), 24, fill=tuple(int(v * .82) for v in c)); [R(x + a, 396, x + a + 7, 410, dark) for a in (-90, 82)]
+    for x in (186, 648, 900, 1130, 1500, 1690, 1960):                         # palms in pots
+        R(x - 20, 352, x + 20, 402, dark)
+        for k in range(9):
+            a = np.pi * (1.02 + .12 * k); L = q.uniform(74, 118); pts = [(x, 350)] + [(x + np.cos(a) * L * t, 350 + np.sin(a) * L * t * 1.25 + 74 * t * t * abs(np.cos(a))) for t in (.3, .6, 1)]; d.line([(int(u * 2), int(v * 2)) for u, v in pts], fill=(40, int(q.uniform(96, 142)), 78), width=22, joint="curve")
+    for x, c in ((470, (60, 60, 110)), (980, (240, 240, 240)), (1230, (190, 60, 90)), (1290, (40, 90, 100)), (1880, (230, 190, 90))):           # guests
+        k = q.uniform(.94, 1.06); skin = [(92, 54, 44), (214, 160, 124), (140, 88, 64)][int(q.integers(0, 3))]; d.rounded_rectangle(P(x - 21, 404 - 128 * k, x + 21, 404 - 50), 20, fill=c); R(x - 17, 350, x - 2, 408, (44, 34, 56)); R(x + 2, 350, x + 17, 408, (44, 34, 56)); E(x - 14, 404 - 162 * k, x + 14, 404 - 128 * k, skin); d.pieslice(P(x - 16, 404 - 166 * k, x + 16, 404 - 134 * k), 180, 360, fill=(36, 22, 30))
+    save("lobby", np.asarray(im.resize((W, H), Image.LANCZOS)))
+
+
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    surfaces(); windows(); signs(); marks(); skyline()
+    surfaces(); windows(); signs(); marks(); art(); vice(); lobby(); skyline()

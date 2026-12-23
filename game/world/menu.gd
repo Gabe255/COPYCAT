@@ -265,17 +265,18 @@ func _draw() -> void:
 
 func _draw_map(w: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.94))
-	var world := Rect2(-92, -76, 248, 206)
+	var world: Rect2 = City.at("map")
 	var s := minf((w - 330.0) / world.size.x, (size.y - 60.0) / world.size.y)
 	var o := Vector2(30, 30) - world.position * s
 	draw_set_transform(o, 0.0, Vector2(s, s))
 	draw_rect(world, Color(0.10, 0.09, 0.15))
-	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.16, 0.13, 0.22)]]:
-		for r: Array in Hud.plan[part[0]]:
+	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.52, 0.42, 0.34)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.16, 0.13, 0.22)], ["pool", Color(0.15, 0.55, 0.62)], ["boat", Color(0.80, 0.78, 0.86)]]:
+		for r: Array in Hud.plan.get(part[0], []):
 			draw_rect(Rect2(r[0], r[1], r[2], r[3]).intersection(world), part[1])
-	var hs: Array = Hud.plan.house
-	draw_rect(Rect2(hs[0], -hs[3], hs[2] - hs[0], hs[3] - hs[1]), Color(0.62, 0.40, 0.16))
-	draw_rect(Rect2(8, 9, 20, 16), Color(0.12, 0.50, 0.48))
+	if Hud.plan.has("house"):
+		var hs: Array = Hud.plan.house
+		draw_rect(Rect2(hs[0], -hs[3], hs[2] - hs[0], hs[3] - hs[1]), Color(0.62, 0.40, 0.16))
+	draw_rect(City.at("base"), Color(0.12, 0.50, 0.48))
 	draw_set_transform(Vector2.ZERO)
 	var spot := func(p: Vector3) -> Vector2: return o + Vector2(p.x, p.z) * s
 	for l in game.loot:
@@ -285,7 +286,7 @@ func _draw_map(w: float) -> void:
 	for q in game.people:
 		if q.law():
 			draw_circle(spot.call(q.global_position), 4.5, Hud.RED if q.mood == Person.CHASE else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25))
-	for n: Array in [[Vector3(18, 0, 17), "Dre's"], [Vector3(123, 0, 0), "Lantern House"], [Vector3(0, 0, 104), "Pier"], [Vector3(-80, 0, -11), "Cinema"], [Side.START, "Race"]]:
+	for n: Array in City.at("names") + [[City.at("start"), "Race"]]:
 		game.hud._text_on(self, spot.call(n[0]) + Vector2(-80, 6), n[1], 21, Color.WHITE, Hud.HAND, 160)
 	if game.hud.mark != Vector3.INF:
 		var c: Vector2 = spot.call(game.hud.mark)
@@ -297,8 +298,8 @@ func _draw_map(w: float) -> void:
 	draw_circle(me, 15.0, Color(0, 0, 0, 0.5))
 	draw_colored_polygon(PackedVector2Array([me + nose, me + nose.rotated(2.5) * 0.8, me - nose * 0.25, me + nose.rotated(-2.5) * 0.8]), Color.WHITE)
 	var x := w - 280.0
-	draw_string(Hud.MARKER, Vector2(x, 84), "Westbrook", HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color.WHITE)
-	var say := [["$%d" % game.money, Hud.GOLD], ["Stickers %d / %d" % [game.side.found.size(), Side.STICKERS.size()], Color(0.78, 0.60, 1.0)], ["Best lap %.1f s" % game.side.best if game.side.best > 0.0 else "Jade's lap: not yet", Color(1.0, 0.45, 0.45)],
+	draw_string(Hud.MARKER, Vector2(x, 84), City.at("name"), HORIZONTAL_ALIGNMENT_LEFT, -1, 42, Color.WHITE)
+	var say := [["$%d" % game.money, Hud.GOLD], ["Stickers %d / %d" % [game.side.found.size(), City.at("stickers").size()], Color(0.78, 0.60, 1.0)], ["Best lap %.1f s" % game.side.best if game.side.best > 0.0 else "Jade's lap: not yet", Color(1.0, 0.45, 0.45)],
 		["Dre wants a %s" % Car.KINDS[game.side.wanted()].name if game.side.wanted() else "Dre's list: done", Color(1.0, 0.65, 0.35)]]
 	for i in say.size():
 		game.hud._text_on(self, Vector2(x, 140 + i * 40), say[i][0], 28, say[i][1])

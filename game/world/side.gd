@@ -44,11 +44,11 @@ func _ready() -> void:
 		for v: Vector2 in [Vector2.ZERO, Vector2.from_angle(i * PI / 5.0 + PI / 2.0) * (0.26 if i % 2 == 0 else 0.11), Vector2.from_angle((i + 1) * PI / 5.0 + PI / 2.0) * (0.11 if i % 2 == 0 else 0.26)]:
 			st.add_vertex(Vector3(v.x, v.y, 0.0))
 	var star := st.commit()
-	for i in STICKERS.size():
+	for i in City.at("stickers").size():
 		var m := MeshInstance3D.new()
 		m.mesh = star
 		m.material_override = _glow(Color(1.0, 0.80, 0.22) if i % 2 else Color(0.78, 0.50, 1.0))
-		m.position = STICKERS[i]
+		m.position = City.at("stickers")[i]
 		m.visible = false
 		add_child(m)
 		_stars.append(m)
@@ -90,11 +90,11 @@ func _peel(i: int) -> void:
 	found[str(i)] = true
 	_stars[i].visible = false
 	Sound.play("sticker")
-	game.note("Sticker %d / %d" % [found.size(), STICKERS.size()], "face", "Lex was here")
-	if found.size() == STICKERS.size() / 2:
+	game.note("Sticker %d / %d" % [found.size(), _stars.size()], "face", "Lex was here")
+	if found.size() == _stars.size() / 2:
 		game.money += 400
 		game.talk("half", true, true)
-	elif found.size() == STICKERS.size():
+	elif found.size() == _stars.size():
 		game.own["long"] = true
 		game.money += 1000
 		game.talk("all", true, true)
@@ -107,9 +107,9 @@ func offer(c: Car) -> Dictionary:
 	if not _open or game.story.on or c.fit <= 0.0 or game.heat > 0:
 		return {}
 	var at := c.global_position
-	if gate < 0 and at.distance_to(START) < 7.0:
+	if gate < 0 and at.distance_to(City.at("start")) < 7.0:
 		return {"kind": "use", "verb": "RACE", "name": "Jade's lap", "worth": 0, "node": c, "secs": 0.3, "do": _race}
-	if at.distance_to(Story.KERB) < 6.5 and c.tag == "":
+	if at.distance_to(City.at("kerb")) < 6.5 and c.tag == "":
 		return {"kind": "use", "verb": "SELL", "name": Car.KINDS[c.kind].name + " to Dre", "worth": _price(c), "node": c, "secs": 0.7, "do": _sell.bind(c)}
 	return {}
 
@@ -141,7 +141,7 @@ func _sell(c: Car) -> void:
 
 
 func par() -> float:
-	return maxf(52.0 - 3.0 * wins, 40.0)
+	return maxf(City.at("lap") - 3.0 * wins, City.at("lap") - 12.0)
 
 
 func _race() -> void:
@@ -155,12 +155,13 @@ func _race() -> void:
 func _place() -> void:
 	for i in 2:
 		var g := gate + i
-		_rings[i].visible = g < GATES.size()
-		if g < GATES.size():
-			var before := GATES[g - 1] if g > 0 else START
-			_rings[i].position = GATES[g] + Vector3(0, 1.6, 0)
-			_rings[i].rotation.y = atan2(GATES[g].x - before.x, GATES[g].z - before.z)
-	game.hud.mark = GATES[gate]
+		var gates: Array = City.at("gates")
+		_rings[i].visible = g < gates.size()
+		if g < gates.size():
+			var before: Vector3 = gates[g - 1] if g > 0 else City.at("start")
+			_rings[i].position = gates[g] + Vector3(0, 1.6, 0)
+			_rings[i].rotation.y = atan2(gates[g].x - before.x, gates[g].z - before.z)
+	game.hud.mark = City.at("gates")[gate]
 	game.hud.tone_of_mark = Color(0.25, 0.95, 1.0)
 
 
@@ -204,11 +205,12 @@ func _physics_process(dt: float) -> void:
 		return
 	if was < 0.0:
 		Sound.play("horn", -8.0)
-	game.hud.goal = "%.1f s   gate %d / %d   beat %d s" % [time, gate + 1, GATES.size(), par()]
-	if Vector2(p.global_position.x - GATES[gate].x, p.global_position.z - GATES[gate].z).length() < 6.5:
+	game.hud.goal = "%.1f s   gate %d / %d   beat %d s" % [time, gate + 1, City.at("gates").size(), par()]
+	var to: Vector3 = City.at("gates")[gate]
+	if Vector2(p.global_position.x - to.x, p.global_position.z - to.z).length() < 6.5:
 		gate += 1
 		Sound.play("sticker", -6.0, 1.0 + 0.03 * gate)
-		if gate >= GATES.size():
+		if gate >= City.at("gates").size():
 			_end(time <= par())
 		else:
 			_place()

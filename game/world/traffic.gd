@@ -1,7 +1,6 @@
 class_name Traffic extends Node3D
 ## The roads and everyone on them. Nine crossings, twelve streets; traffic keeps right, police cut corners.
 
-const CROSS: Array[Vector3] = [Vector3(-79, 0, -65), Vector3(0, 0, -65), Vector3(79, 0, -65), Vector3(-79, 0, 0), Vector3(0, 0, 0), Vector3(79, 0, 0), Vector3(-79, 0, 65), Vector3(0, 0, 65), Vector3(79, 0, 65)]
 const ROADS := {0: [1, 3], 1: [0, 2, 4], 2: [1, 5], 3: [0, 4, 6], 4: [1, 3, 5, 7], 5: [2, 4, 8], 6: [3, 7], 7: [6, 4, 8], 8: [7, 5]}
 const LANE := 2.2
 const MOUTH := 9.0                 # how far from the middle of a crossing a turn starts
@@ -9,24 +8,25 @@ const CRUISE := 8.6
 ## along the kerb: where, which way it points (0 east, PI west, PI/2 north, -PI/2 south), what
 const PARKED := [[-52.0, 4.0, 0.0, "sedan"], [-26.0, 4.0, 0.0, "van"], [34.0, 4.0, 0.0, "sedan"], [62.0, 4.0, 0.0, "sports"], [-38.0, -4.0, PI, "sedan"], [21.0, -4.0, PI, "taxi"], [50.0, -4.0, PI, "sedan"],
 	[82.9, -40.0, PI / 2, "sedan"], [82.9, 32.0, PI / 2, "sports"], [-82.9, 26.0, -PI / 2, "sedan"], [-82.9, -36.0, -PI / 2, "van"], [30.0, 68.9, 0.0, "sedan"], [-34.0, 68.9, 0.0, "sports"], [58.0, 61.1, PI, "van"],
-	[36.0, -27.4, 0.0, "van"], [-36.0, 30.0, PI / 2, "sedan"], [146.0, 11.0, PI / 2, "van"], [-60.0, 28.0, 0.0, "sedan"]]
+	[36.0, -27.4, 0.0, "van", 0.15], [-36.0, 30.0, PI / 2, "sedan", 0.15], [146.0, 11.0, PI / 2, "van", 0.15], [-60.0, 28.0, 0.0, "sedan", 0.15]]
 
 var game: Game
 var cars: Array[Car] = []
+var cross := PackedVector3Array(City.at("cross"))          # the nine crossings
 var _hold := {}                    # crossing -> who is in it
 var _way := AStar3D.new()
 var _next_cop := 0.0
 
 
 func _ready() -> void:
-	for i in CROSS.size():
-		_way.add_point(i, CROSS[i])
+	for i in cross.size():
+		_way.add_point(i, cross[i])
 	for a: int in ROADS:
 		for b: int in ROADS[a]:
 			_way.connect_points(a, b)
-	for p: Array in PARKED:
+	for p: Array in City.at("parked"):
 		var c := make(p[3], Vector3(p[0], 0.0, p[1]), p[2])
-		c.global_position.y = 0.15 if absf(p[0]) < 70.0 and absf(p[1]) > 20.0 and absf(p[1]) < 58.0 or p[0] > 88.0 else 0.0
+		c.global_position.y = p[4] if p.size() > 4 else 0.0
 	var n := 0
 	for a: int in ROADS:
 		for b: int in ROADS[a]:
@@ -63,7 +63,7 @@ func join(c: Car, a: int, b: int, on: float) -> void:
 	c.pace = CRUISE * 0.6
 	c.lamps(true)
 	c.global_position = _lane(a, b, MOUTH + on)
-	c.rotation.y = _yaw(CROSS[b] - CROSS[a])
+	c.rotation.y = _yaw(cross[b] - cross[a])
 	c.reset_physics_interpolation()
 
 
@@ -77,8 +77,8 @@ static func _yaw(d: Vector3) -> float:
 
 
 func _lane(a: int, b: int, on: float) -> Vector3:
-	var d := (CROSS[b] - CROSS[a]).normalized()
-	return CROSS[a] + d * on + Vector3(-d.z, 0, d.x) * LANE
+	var d := (cross[b] - cross[a]).normalized()
+	return cross[a] + d * on + Vector3(-d.z, 0, d.x) * LANE
 
 
 ## How much open road is in front of this car.
@@ -109,7 +109,7 @@ func keep_lane(c: Car, dt: float) -> void:
 	var far := c.global_position.distance_to(game.player.global_position)
 	if (c._tick + c.get_index()) % (3 if far < 60.0 else 10) == 0:
 		c._clear = _open(c, 13.0)
-	var long := CROSS[a].distance_to(CROSS[b]) - MOUTH * 2.0
+	var long := cross[a].distance_to(cross[b]) - MOUTH * 2.0
 	var want := CRUISE * (1.12 if c.kind == "taxi" else 1.0)
 	if c.turning:
 		want = 5.0
@@ -118,7 +118,7 @@ func keep_lane(c: Car, dt: float) -> void:
 		want = minf(want, sqrt(25.0 + 2.0 * 5.0 * maxf(left, 0.0)))
 		var owner: Variant = _hold.get(b)
 		if left < 7.0:
-			if is_instance_valid(owner) and owner != c and (owner as Car).global_position.distance_to(CROSS[b]) < MOUTH + 2.0 and (owner as Car).mode == Car.TRAFFIC:
+			if is_instance_valid(owner) and owner != c and (owner as Car).global_position.distance_to(cross[b]) < MOUTH + 2.0 and (owner as Car).mode == Car.TRAFFIC:
 				want = minf(want, maxf(left - 0.5, 0.0) * 1.4)
 			else:
 				_hold[b] = c
@@ -143,8 +143,8 @@ func keep_lane(c: Car, dt: float) -> void:
 	if c.turning:
 		var p0 := _lane(a, b, MOUTH + long)
 		var p2 := _lane(b, c.next, MOUTH)
-		var d0 := (CROSS[b] - CROSS[a]).normalized()
-		var d2 := (CROSS[c.next] - CROSS[b]).normalized()
+		var d0 := (cross[b] - cross[a]).normalized()
+		var d2 := (cross[c.next] - cross[b]).normalized()
 		var p1 := (p0 + p2) * 0.5
 		if absf(d0.dot(d2)) < 0.5:
 			p1 = p0 + d0 * (p2 - p0).dot(d0)
@@ -161,7 +161,7 @@ func keep_lane(c: Car, dt: float) -> void:
 			c.along = 0.0
 	else:
 		at = _lane(a, b, MOUTH + c.along)
-		to = CROSS[b] - CROSS[a]
+		to = cross[b] - cross[a]
 	var yaw := _yaw(to)
 	c.steer = clampf(-wrapf(yaw - c.rotation.y, -PI, PI) * 5.0, -1.0, 1.0)
 	c._turned = lerpf(c._turned, c.steer, 0.2)
@@ -190,8 +190,8 @@ func rejoin(c: Car, _dt: float) -> void:
 	var pick := Vector3i(0, 1, 0)
 	for a: int in ROADS:
 		for b: int in ROADS[a]:
-			var d := (CROSS[b] - CROSS[a]).normalized()
-			var on := clampf((c.global_position - CROSS[a]).dot(d) - MOUTH, 0.0, CROSS[a].distance_to(CROSS[b]) - MOUTH * 2.0)
+			var d := (cross[b] - cross[a]).normalized()
+			var on := clampf((c.global_position - cross[a]).dot(d) - MOUTH, 0.0, cross[a].distance_to(cross[b]) - MOUTH * 2.0)
 			var off := _lane(a, b, MOUTH + on).distance_to(c.global_position) + (3.0 if d.dot(c.fwd()) < 0.3 else 0.0)
 			if off < best:
 				best = off
@@ -235,7 +235,7 @@ func pursue(c: Car, _dt: float) -> void:
 	c.siren = game.heat > 0
 	if game.heat == 0:
 		var home := 4 if c.global_position.x < 40.0 else 5
-		_aim(c, CROSS[home], 9.0)
+		_aim(c, cross[home], 9.0)
 		if not c.on_screen() and c.global_position.distance_to(p.global_position) > 45.0:
 			remove(c)
 		return
@@ -251,12 +251,12 @@ func pursue(c: Car, _dt: float) -> void:
 	var at := to
 	if far > 26.0 or _wall(c.global_position, to):
 		var way := _way.get_id_path(_way.get_closest_point(c.global_position), _way.get_closest_point(to))
-		if way.size() > 1 and c.global_position.distance_to(CROSS[way[1]]) < CROSS[way[0]].distance_to(CROSS[way[1]]) + 4.0:
+		if way.size() > 1 and c.global_position.distance_to(cross[way[1]]) < cross[way[0]].distance_to(cross[way[1]]) + 4.0:
 			way.remove_at(0)
 		if way.size() > 0:
-			at = CROSS[way[0]]
+			at = cross[way[0]]
 			if c.global_position.distance_to(at) < 9.0:
-				at = CROSS[way[1]] if way.size() > 1 else to
+				at = cross[way[1]] if way.size() > 1 else to
 	elif p.car:
 		at = to + p.car.velocity * clampf(far / 26.0, 0.0, 0.7)            # where he is about to be
 	_aim(c, at, 24.0 if p.car else 17.0)
@@ -293,13 +293,13 @@ func _physics_process(dt: float) -> void:
 		_next_cop = 5.0
 		var best := -1
 		var far := 999.0
-		for i in CROSS.size():
-			var d := CROSS[i].distance_to(game.player.global_position)
-			if d > 48.0 and d < far and not game.player.cam.is_position_in_frustum(CROSS[i] + Vector3(0, 1, 0)):
+		for i in cross.size():
+			var d := cross[i].distance_to(game.player.global_position)
+			if d > 48.0 and d < far and not game.player.cam.is_position_in_frustum(cross[i] + Vector3(0, 1, 0)):
 				best = i
 				far = d
-		if best >= 0 and not cars.any(func(o: Car) -> bool: return o.global_position.distance_to(CROSS[best]) < 7.0):
-			var c := make("police", CROSS[best], _yaw(game.player.global_position - CROSS[best]))
+		if best >= 0 and not cars.any(func(o: Car) -> bool: return o.global_position.distance_to(cross[best]) < 7.0):
+			var c := make("police", cross[best], _yaw(game.player.global_position - cross[best]))
 			c.driver = "officer"
 			c.mode = Car.POLICE
 			c.lamps(true)

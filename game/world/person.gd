@@ -296,7 +296,7 @@ func _run_from(from: Vector3) -> void:
 	var best := Vector3.ZERO
 	var most := -999.0
 	for i in 5:
-		var s: Vector2 = SPOTS.pick_random()
+		var s: Vector2 = City.at("spots").pick_random()
 		var at := Vector3(s.x, 0.15, s.y)
 		var good := minf(at.distance_to(from), 60.0) - at.distance_to(global_position) * 0.6
 		if good > most:
@@ -481,9 +481,9 @@ func _stroll(dt: float) -> float:
 		_wait -= dt
 		if _wait <= 0.0:
 			_wait = randf_range(1.5, 6.0)
-			var s: Vector2 = SPOTS.pick_random()
+			var s: Vector2 = City.at("spots").pick_random()
 			for i in 3:                                  # mostly somewhere nearby; nobody crosses town every five minutes
-				var o: Vector2 = SPOTS.pick_random()
+				var o: Vector2 = City.at("spots").pick_random()
 				if o.distance_squared_to(Vector2(global_position.x, global_position.z)) < s.distance_squared_to(Vector2(global_position.x, global_position.z)):
 					s = o
 			_go(Vector3(s.x + randf_range(-1.5, 1.5), 0.15, s.y + randf_range(-0.8, 0.8)))

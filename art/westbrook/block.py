@@ -211,13 +211,12 @@ def garage():
     # inside
     a0, a1, b0, b1, h = x0 + t, x1 - t, y0 + t, y1 - t, 6.6; z = CURB
     K.quad("concrete", (a0, b0, z), (a1 - a0, 0, 0), (0, b1 - b0 + t, 0), col=(.92, .90, .90)); K.quad("roof", (a0, b1, h), (a1 - a0, 0, 0), (0, b0 - b1, 0), col=(.9, .8, .75))
-    K.quad("brick_white", (a0, b0, 0), N * (b1 - b0), Z * h); K.quad("brick_white", (a1, b1, 0), S_ * (b1 - b0), Z * h); K.quad("brick_white", (a1, b0, 0), W * (a1 - a0), Z * h)
-    K.wall("brick_white", (a0, b1, 0), E * (a1 - a0), h, (1, 1, 1), [(10.9 + 0 - .25 - 0 + .0 - (a0 - 8) + .0, 0, 6.2, 4.1) if False else (11.0 - a0, 0, 6.2, 4.1), (23.3 - a0, 0, 1.3, 2.5)])
+    K.quad("brick_white", (a0, b0, 0), N * (b1 - b0), Z * h, seg=.55); K.quad("brick_white", (a1, b1, 0), S_ * (b1 - b0), Z * h, seg=.55); K.quad("brick_white", (a1, b0, 0), W * (a1 - a0), Z * h, seg=.55)
+    K.wall("brick_white", (a0, b1, 0), E * (a1 - a0), h, (1, 1, 1), [(10.9 + 0 - .25 - 0 + .0 - (a0 - 8) + .0, 0, 6.2, 4.1) if False else (11.0 - a0, 0, 6.2, 4.1), (23.3 - a0, 0, 1.3, 2.5)], seg=.55)
     for x in np.arange(a0 + 1.5, a1, 3.2): K.box("metal", (x, (b0 + b1) / 2, h - .35), (.16, b1 - b0, .3), col=(.42, .24, .20), bottom=True)
     lift = (14.0, -15.6)
     for s in (-1, 1): K.box("metal", (lift[0] + s * 1.45, lift[1], z), (.3, .4, 3.0), col=(.78, .30, .14)); K.box("metal", (lift[0] + s * .95, lift[1], z + 1.35), (.9, .16, .1), col=(.25, .25, .3), bottom=True)
-    n0 = len(K.parts); car(lift[0], lift[1], np.pi / 2, (.62, .16, .30))
-    K.parts[n0:] = [(m, v + Z * 1.45, u, f, c) for m, v, u, f, c in K.parts[n0:]]
+    K.box("col", (lift[0], lift[1], z + 1.6), (1.8, 4.1, 1.1), bottom=True)                                       # the car itself is a real one: world/westbrook.gd
     K.box("metal", (9.2, -16, z), (1.0, 6.0, .92), col=(.52, .20, .16), top_mat="wood"); K.quad("wood", (a0 + .02, -19, 1.5), N * 6, Z * 1.6, col=(.7, .62, .56))
     for i in range(16): yy = -18.7 + i * .36; hh = r.uniform(.3, .8); K.box("metal", (a0 + .07, yy, 2.9 - hh), (.05, .07, hh), col=(.8, .8, .84), bottom=True); K.box("plain", (a0 + .08, yy, 2.55 - hh), (.06, .1, .34), col=[(.78, .2, .14), (.16, .34, .6), (.9, .66, .14)][i % 3], bottom=True)
     for i, (x, y) in enumerate(((10.6, -11), (10.6, -11), (10.6, -11), (17.9, -12.3), (17.9, -12.3))): zz = z + (i % 3) * .24; K.tube("plain", (x, y, zz), (x, y, zz + .23), .36, n=16, col=(.05, .05, .06))
@@ -243,7 +242,7 @@ def garage():
     K.tube("metal", (25.4, -23.9, 1.9), (27.4, -23.9, 1.9), .025, n=6); [K.tube("metal", (x, -23.9, z), (x, -23.9, 1.9), .025, n=6) for x in (25.4, 27.4)]
     for i in range(9): K.box("plain", (25.6 + i * .2, -23.9, 1.05), (.10, .5, .78), col=[(.30, .14, .42), (.88, .82, .70), (.12, .11, .14), (.52, .24, .62), (.2, .24, .34)][i % 5], bottom=True)
     K.box("wood", (19.4, -24.2, z), (4.0, .8, .9), col=(.5, .6, .62), top_mat="concrete"); K.box("metal", (22.0, -24.1, z), (.85, .85, 1.95), col=(.92, .62, .46)); K.box("wood", (19.4, -24.45, 2.0), (4.0, .4, .8), col=(.5, .6, .62), bottom=True)
-    for x, y in ((14, -12.2), (23.3, -16), (18.5, -21.5), (10.5, -20.5)): K.tube("plain", (x, y, h), (x, y, 4.6), .012, n=4, col=(.05, .05, .05), cap=False); K.tube("metal", (x, y, 4.35), (x, y, 4.65), .42, .10, n=16, col=(.14, .24, .24)); K.tube("glow", (x, y, 4.42), (x, y, 4.36), .16, .12, n=10, col=(1, .86, .62)); K.light((x, y, 4.1), (1, .80, .55), 210, .16)
+    for x, y in ((14, -12.2), (23.3, -16), (18.5, -21.5), (10.5, -20.5)): K.tube("plain", (x, y, h), (x, y, 4.6), .012, n=4, col=(.05, .05, .05), cap=False); K.tube("metal", (x, y, 4.35), (x, y, 4.65), .42, .10, n=16, col=(.14, .24, .24)); K.tube("glow", (x, y, 4.42), (x, y, 4.36), .16, .12, n=10, col=(1, .86, .62)); K.light((x, y, 4.1), (1, .80, .55), 135, .16)
 
 
 def court():
