@@ -2,9 +2,10 @@ name: Publish COPYCAT web
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, fix/multitouch-reliability]
     paths:
       - '.github/workflows/publish-web.yml'
+      - 'game/**'
 permissions:
   contents: read
   pages: write
@@ -48,6 +49,25 @@ jobs:
           test -s site/index.wasm
           test -s site/index.pck
           touch site/.nojekyll
+      - name: Verify multitouch regression
+        run: godot --headless --path game --script res://tests/touch_regression.gd
+      - name: Add release version and update notice
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          site = pathlib.Path("site")
+          version = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          (site / "version.json").write_text(json.dumps({"version": version}))
+          (site / "web_updates.js").write_text(pathlib.Path("game/web_updates.js").read_text())
+          html = site / "index.html"
+          contents = html.read_text()
+          assert "</head>" in contents and "</body>" in contents
+          contents = contents.replace("</head>", '<meta name="copycat-version" content="' + version + '"></head>', 1)
+          contents = contents.replace("</body>", '<script src="web_updates.js"></script></body>', 1)
+          html.write_text(contents)
+          PY
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload web build
