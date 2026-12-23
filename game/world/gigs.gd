@@ -17,6 +17,8 @@ var givers: Array[Person] = []
 var on := ""                       # the kind of job he is on
 var left := INF                    # seconds
 var _quit := false
+var _clap := 0.0
+var _paid := {}                    # who has tipped him tonight
 var _held: Array[Person] = []      # people asked to stand still for it
 
 
@@ -32,6 +34,29 @@ func _ready() -> void:
 		var i := givers.size() - 1
 		_settle(q, d[3] + out * 1.15, out.cross(Vector3.UP))
 		game.uses.append({"verb": "WORK", "name": "for %s" % q.face_name, "node": q, "near": 2.1, "secs": 0.15, "do": take.bind(i), "when": open.bind(i)})
+
+
+## He is dancing in the street. People stop for it, and once each they pay for it.
+func busk(dt: float) -> void:
+	_clap -= dt
+	if _clap > 0.0 or game.heat > 0:
+		return
+	_clap = 1.3
+	var p := game.player
+	for q in game.people:
+		if _paid.has(q) or not q.visible or not q.hears_out(p) or q.global_position.distance_to(p.global_position) > 7.5:
+			continue
+		_paid[q] = true
+		q.listen(p.global_position, 7.0)
+		if q.law():
+			q.say(["Move along. ...After this song.", "I didn't see any of that. Do the spin."].pick_random())
+			return
+		var tip := randi_range(2, 7)
+		game.money += tip
+		game.note("$%d" % tip, "gold", "tip")
+		Sound.play("coin", -6.0, randf_range(0.95, 1.1))
+		q.say(["Okayyy!", "He's got it!", "Somebody film this!", "My cousin does that. Worse.", "Again! Do it again!", "Is this for charity? Here."].pick_random())
+		return
 
 
 ## Next to the door, wherever there is no plant or crate.

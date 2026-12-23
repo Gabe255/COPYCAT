@@ -95,6 +95,7 @@ func _list() -> void:
 			_row("Put them all back", _as_new)
 			_row("Back", _back)
 		"phone":
+			_row("Dance", func() -> void: close(); game.player.dance(), "Right here", Callable(), "People tip if you are any good. You are any good.")
 			for m in game.life.inbox.filter(_new):
 				_row(game.friends.who[m.sender].face_name + " texted", func() -> void: game.friends.accept(m); close(), "Say yes", Callable(), m.text)
 			for id: String in game.friends.who:
@@ -424,7 +425,7 @@ func _draw_controls(w: float, inn: float) -> void:
 	var pad := touch.pad or not Input.get_connected_joypads().is_empty() and not touch.active
 	var all: Array = [["Move", "left stick"], ["Look", "right stick"]] if pad else [["Move", "W A S D"], ["Look", "mouse"]]
 	if touch.active and not pad:
-		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold anywhere"]]
+		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold anywhere"], ["Dance", "Phone, then Dance"]]
 	else:
 		for a: Array in [["run", "Run"], ["jump", "Jump, climb, vault"], ["sneak", "Sneak"], ["act", "Take, talk, get in"], ["copy", "Copy a face"], ["aim", "Aim"], ["fire", "Punch, shoot"], ["swap", "Holster  (hold: all guns)"], ["map", "Map"]]:
 			all.append([a[1], Player.called(a[0], pad)])

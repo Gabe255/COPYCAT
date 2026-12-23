@@ -94,7 +94,7 @@ func _ready() -> void:
 	var on: bool = Save.prefs.subs
 	var tap := InputEventScreenTouch.new()
 	tap.pressed = true
-	tap.position = g.menu._boxes[7].get_center() if g.menu._boxes.size() > 7 else Vector2.ZERO
+	tap.position = g.menu._boxes[g.menu.rows.find_custom(func(r: Dictionary) -> bool: return r.text == "Subtitles")].get_center()
 	await get_tree().create_timer(0.2, true).timeout
 	g.menu._ready_at = 0                              # the test runs faster than the clock on the wall
 	g.menu._input(tap)

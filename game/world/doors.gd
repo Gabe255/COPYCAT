@@ -50,6 +50,7 @@ func go_in(d: Array) -> void:
 		game.note("Nobody's asleep in there yet" if d[1] == "flat" else "Closed", "low", "try after dark" if d[1] == "flat" else "opens at %s" % Day.clock(Day.OPEN[d[1]][0] * 60))
 		return
 	moving = true
+	game.player.body.play("touch", 0.6)
 	Sound.play("door", -8.0)
 	if d[1] != "flat":
 		Sound.play("bell", -14.0)

@@ -9,13 +9,16 @@ const GRAVITY := 15.0
 const STEP := 0.32        # tallest curb or ledge he walks straight up
 const KEYS := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "run": [KEY_SHIFT], "jump": [KEY_SPACE],
 	"sneak": [KEY_C, KEY_CTRL], "act": [KEY_E], "copy": [KEY_F], "face1": [KEY_1], "face2": [KEY_2], "face3": [KEY_3], "face4": [KEY_4],
-	"throw": [KEY_G], "swap": [KEY_Q], "reload": [KEY_R], "gas": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "drift": [KEY_SPACE], "horn": [KEY_H], "fire": [], "aim": [], "pause": [KEY_ESCAPE, KEY_P], "map": [KEY_M, KEY_TAB]}
+	"throw": [KEY_G], "dance": [KEY_B], "swap": [KEY_Q], "reload": [KEY_R], "gas": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "drift": [KEY_SPACE], "horn": [KEY_H], "fire": [], "aim": [], "pause": [KEY_ESCAPE, KEY_P], "map": [KEY_M, KEY_TAB]}
 const MOUSE := {"fire": MOUSE_BUTTON_LEFT, "aim": MOUSE_BUTTON_RIGHT}
 const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "forward": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0], "fire": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "aim": [JOY_AXIS_TRIGGER_LEFT, 1.0], "gas": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "brake": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
 const PAD := {"run": [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_SHOULDER], "jump": [JOY_BUTTON_A], "sneak": [JOY_BUTTON_B], "act": [JOY_BUTTON_X], "copy": [JOY_BUTTON_Y],
 	"face1": [JOY_BUTTON_DPAD_UP], "face2": [JOY_BUTTON_DPAD_LEFT], "face3": [JOY_BUTTON_DPAD_DOWN], "face4": [JOY_BUTTON_DPAD_RIGHT],
-	"swap": [JOY_BUTTON_LEFT_SHOULDER], "throw": [JOY_BUTTON_RIGHT_SHOULDER], "drift": [JOY_BUTTON_A], "horn": [JOY_BUTTON_B], "pause": [JOY_BUTTON_START], "map": [JOY_BUTTON_BACK]}
+	"swap": [JOY_BUTTON_LEFT_SHOULDER], "throw": [JOY_BUTTON_RIGHT_SHOULDER], "drift": [JOY_BUTTON_A], "horn": [JOY_BUTTON_B], "dance": [JOY_BUTTON_RIGHT_STICK], "pause": [JOY_BUTTON_START], "map": [JOY_BUTTON_BACK]}
 
+const DANCES := [Avatar.GROOVE, Avatar.BOUNCE, Avatar.SWAY]
+var dancing := -1                  # which of those, because he felt like it
+var _boarding: Tween               # on his way into a car
 var pose := Avatar.STAND           # what a story scene has him doing
 var yaw := 0.0
 var pitch := -0.19
@@ -91,7 +94,7 @@ static func bind_keys() -> void:
 
 
 ## The buttons he may move about, and which of them can never share: on foot, at the wheel.
-const MOVABLE := [{"act": "Take, open, drive", "copy": "Copy a face", "run": "Run", "jump": "Jump", "sneak": "Sneak", "throw": "Toss a coin", "swap": "Guns", "reload": "Reload"}, {"drift": "Handbrake", "horn": "Horn"}]
+const MOVABLE := [{"act": "Take, open, drive", "copy": "Copy a face", "run": "Run", "jump": "Jump", "sneak": "Sneak", "throw": "Toss a coin", "swap": "Guns", "reload": "Reload", "dance": "Dance"}, {"drift": "Handbrake", "horn": "Horn"}]
 const PAD_NAMES := ["A", "B", "X", "Y", "Back", "Home", "Start", "L3", "R3", "L1", "R1", "Up", "Down", "Left", "Right"]
 const SONY := ["Cross", "Circle", "Square", "Triangle", "Share", "PS", "Options"]
 ## Buttons in the order every browser lists them. A handheld's own pad is one no browser has a name for, so the engine takes
@@ -275,7 +278,7 @@ func _ride(dt: float) -> void:
 	_time += dt
 	cam.global_transform = Transform3D(turn * Basis.from_euler(_jolt() + Vector3(sin(_time * 31.0), cos(_time * 27.0), 0.0) * 0.0016 * _fast), pivot + back * _room)
 	cam.fov = lerpf(62.0, 82.0, _fast)
-	body.visible = false
+	body.visible = _boarding != null and _boarding.is_running()
 
 
 func _jolt() -> Vector3:
@@ -298,6 +301,13 @@ func can_see(at: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.5, 0), at, 1)).is_empty()
 
 
+## Because the night is good. Again for a different one; walking stops it.
+func dance() -> void:
+	gun.draw("")
+	sneaking = false
+	dancing = (dancing + 1) % DANCES.size()
+
+
 func get_in(c: Car) -> void:
 	game.shadows.let_go()
 	car = c
@@ -310,7 +320,20 @@ func get_in(c: Car) -> void:
 	_run_on = false
 	_box.disabled = true
 	collision_layer = 0
-	body.visible = false
+	dancing = -1
+	var from := global_position - c.global_position
+	if game.scene or from.length() > 4.5:
+		body.visible = false
+	else:                                                 # round to the door and down into the seat; the pedals wait for him
+		var at := c.door(1.0) - c.global_position
+		if from.distance_squared_to(c.door(-1.0) - c.global_position) < from.distance_squared_to(at):
+			at = c.door(-1.0) - c.global_position
+		body.rotation.y = atan2(-at.x, -at.z)
+		body.play("enter", 0.62)
+		_boarding = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+		_boarding.tween_property(body, "position", at * 0.92, 0.18).from(from)
+		_boarding.tween_property(body, "position", at * 0.22 + Vector3(0, 0.12, 0), 0.34).set_trans(Tween.TRANS_SINE)
+		_boarding.tween_callback(func() -> void: body.visible = false; body.position = Vector3.ZERO)
 	velocity = Vector3.ZERO
 	_idle_look = 9.0
 	Sound.play("door")
@@ -338,7 +361,13 @@ func get_out() -> void:
 	_box.disabled = false
 	collision_layer = 4
 	body.rotation.y = c.rotation.y + PI / 2.0
+	if _boarding:
+		_boarding.kill()
 	body.visible = true
+	body.position = Vector3.ZERO
+	if not game.scene and c.velocity.length() < 4.0:
+		body.play("leave", 0.5)
+		create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(body, "position", Vector3.ZERO, 0.3).from((c.global_position - out) * Vector3(0.6, 0, 0.6))
 	Fx.beams = Projection(Vector4.ZERO, Vector4.ZERO, Vector4.ZERO, Vector4.ZERO)
 	Sound.play("door", -8.0)
 
@@ -350,6 +379,9 @@ func hurt(by: float, push := Vector3.ZERO) -> void:
 	_hurt = 0.0
 	shake(0.12)
 	velocity += push
+	dancing = -1
+	if not body.playing("roll"):
+		body.play("stagger", 0.42)
 	Sound.play("thud", -4.0)
 	if health <= 0.0:
 		body.down = true
@@ -361,7 +393,7 @@ func _drive(dt: float) -> void:
 	var s := Input.get_axis("left", "right")
 	if absf(touch.stick.x) > 0.06:
 		s = signf(touch.stick.x) * pow(absf(touch.stick.x), 1.4)
-	var busy := game.out_of_play()
+	var busy := game.out_of_play() or _boarding and _boarding.is_running()
 	car.steer = 0.0 if busy else clampf(s, -1.0, 1.0)
 	car.gas = 0.0 if busy else Input.get_action_strength("gas") - Input.get_action_strength("brake")
 	car.brake = busy or Input.is_action_pressed("drift")
@@ -438,7 +470,13 @@ func _physics_process(dt: float) -> void:
 	body.sneaking = sneaking
 	# stand still on the dance floor and he dances: one more face in the crowd
 	_still = _still + dt if want.length() < 0.1 and not slow and not sneaking and game.party.on_floor(global_position) and thief.torn == 0.0 else 0.0
-	body.act = pose if game.scene else Avatar.GROOVE if _still > 0.7 else Avatar.STAND
+	if Input.is_action_just_pressed("dance") and not game.out_of_play():
+		dance()
+	if want.length() > 0.1 or not is_on_floor() or sneaking or gun.now or thief.fighting > 0.0 or game.out_of_play():
+		dancing = -1
+	if dancing >= 0:
+		game.gigs.busk(dt)
+	body.act = pose if game.scene else DANCES[dancing] if dancing >= 0 else Avatar.GROOVE if _still > 0.7 else Avatar.STAND
 	if gun.aiming:
 		_run_on = false
 	var top := 1.5 if towing else (lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length())) if gun.light() and not Input.is_action_pressed("aim") else 2.5) if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
