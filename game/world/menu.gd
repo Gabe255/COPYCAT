@@ -101,6 +101,7 @@ func _play(fresh: bool) -> void:
 func _quit() -> void:
 	Save.store(game)
 	get_tree().paused = false
+	City.go("westbrook")                                                  # the first screen is always that roof
 	get_tree().reload_current_scene()
 
 
@@ -286,7 +287,7 @@ func _draw_map(w: float) -> void:
 	for q in game.people:
 		if q.law():
 			draw_circle(spot.call(q.global_position), 4.5, Hud.RED if q.mood == Person.CHASE else Color(0.35, 0.60, 1.0) if q.cop else Color(0.85, 0.55, 0.25))
-	for n: Array in City.at("names") + [[City.at("start"), "Race"]]:
+	for n: Array in City.at("names") + [[City.at("start"), "Race"]] + ([[City.at("airport"), "Airport cab"]] if game.story.step > 6 else []):
 		game.hud._text_on(self, spot.call(n[0]) + Vector2(-80, 6), n[1], 21, Color.WHITE, Hud.HAND, 160)
 	if game.hud.mark != Vector3.INF:
 		var c: Vector2 = spot.call(game.hud.mark)

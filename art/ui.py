@@ -54,10 +54,15 @@ def cards():
     for who, (tone, sheet, spots, w, h) in CREW.items():
         im = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), f"../assets/references/characters/{sheet}.png")).convert("RGB"); f = im.width / 1000
         for k, (x, y) in enumerate(spots):
-            q = im.crop([round(v * f) for v in (x, y, x + w, y + h)]).resize((276, round(276 * h / w)), Image.LANCZOS); a = np.asarray(q, float); H, W = a.shape[0] + 24, 300; o, i = torn(H, W, 4, 5.0)
-            b = np.tile(np.array(tone, float), (H, W, 1)) * (1 + noise(H, W, 6)[..., None] * .10); m = np.zeros((H, W)); b2 = b.copy(); b2[12:-12, 12:-12] = a; m[12:-12, 12:-12] = 1
-            y_, x_ = np.mgrid[0:H, 0:W]; m = step(-.8, 1.2, np.minimum.reduce([x_ - 13, W - 14 - x_, y_ - 13, H - 14 - y_]) + noise(H, W, 4) * 3 + noise(H, W, 1.2) * 1.5) * m
-            save(f"{who}_{k}", b * (1 - m[..., None]) + b2 * m[..., None], step(-.6, .9, o))
+            slip(f"{who}_{k}", im.crop([round(v * f) for v in (x, y, x + w, y + h)]).resize((276, round(276 * h / w)), Image.LANCZOS), tone)
+
+
+def slip(name, q, tone):
+    """A picture torn out and stuck on a slip of somebody's own colour."""
+    a = np.asarray(q, float); H, W = a.shape[0] + 24, 300; o, i = torn(H, W, 4, 5.0)
+    b = np.tile(np.array(tone, float), (H, W, 1)) * (1 + noise(H, W, 6)[..., None] * .10); m = np.zeros((H, W)); b2 = b.copy(); b2[12:-12, 12:-12] = a; m[12:-12, 12:-12] = 1
+    y_, x_ = np.mgrid[0:H, 0:W]; m = step(-.8, 1.2, np.minimum.reduce([x_ - 13, W - 14 - x_, y_ - 13, H - 14 - y_]) + noise(H, W, 4) * 3 + noise(H, W, 1.2) * 1.5) * m
+    save(name, b * (1 - m[..., None]) + b2 * m[..., None], step(-.6, .9, o))
 
 
 def mirror():
@@ -79,4 +84,4 @@ def faces():
 
 
 paper("night", 160, 420, (21, 16, 29), (104, 72, 178), 7.0); paper("talk", 128, 256, (34, 25, 50), (142, 104, 226), 7.0); paper("shout", 128, 256, (255, 214, 74), (226, 132, 24))
-brush("brush", 96, 420, .75); brush("wide", 190, 900, 1.0); panel(); faces(); cards(); mirror()
+brush("brush", 96, 420, .75); brush("wide", 190, 900, 1.0); panel(); faces(); cards(); mirror(); slip("vincent_0", Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "vincent.png")).convert("RGB").resize((276, 276), Image.LANCZOS), (150, 134, 214))

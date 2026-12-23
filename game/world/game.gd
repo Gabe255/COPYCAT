@@ -18,6 +18,8 @@ var scene := false                 # a story moment has the camera
 var own := {}                      # what he has bought
 static var alive := true           # tests keep everybody where they were put
 
+signal flew                        # landed somewhere else, when a test is running the show
+
 var player := Player.new()
 var party := Party.new()
 var traffic := Traffic.new()
@@ -36,7 +38,7 @@ var cool := 0.0                    # seconds since an officer last had him in si
 var last_known := Vector3.ZERO     # where the police last saw him, wherever he really is
 var pickups: Array[Dictionary] = []
 var hud := Hud.new()
-var house := Lantern.new()
+var house: House = Mirage.new() if City.now == "miami" else Lantern.new()
 var story := Story.new()
 var side := Side.new()
 var menu := Menu.new()
@@ -60,7 +62,7 @@ func _ready() -> void:
 	add_child(ways)
 	Sound.ready(self)
 	Fx.ready(self)
-	player.position = Vector3(15.5, 17.5, -11.6)
+	player.position = Vector3(15.5, 17.5, -11.6) if City.now == "westbrook" else City.at("home")
 	player.game = self
 	add_child(player)
 	player.add_child(StreetLight.new())
@@ -98,7 +100,12 @@ func _ready() -> void:
 	layer.add_child(menu)
 	get_window().size_changed.connect(_fit)
 	_fit()
-	if intro:
+	if City.landed:
+		start(false)
+		if City.bags:                                                 # straight off the plane, in the middle of a story
+			player.thief.faces.assign(City.bags.faces)
+			City.bags = {}
+	elif intro:
 		title = true
 		menu.open("title")
 
@@ -108,6 +115,13 @@ func start(fresh: bool) -> void:
 	title = false
 	if fresh:
 		return
+	var there := Save.city()
+	if there != City.now and not City.landed:                                             # he was somewhere else when he stopped
+		City.go(there)
+		City.landed = true
+		get_tree().reload_current_scene.call_deferred()
+		return
+	City.landed = false
 	film = 0.0
 	_crane.queue_free()
 	player.global_position = City.at("home")
@@ -115,6 +129,23 @@ func start(fresh: bool) -> void:
 	player.face(0.0)
 	player.cam.make_current()
 	Save.fetch(self)
+
+
+## Bags packed, faces kept, and the whole crew in the cheap seats.
+func fly(to: String) -> void:
+	scene = true
+	player.thief.become(0, true)
+	hud.flight = 0.0
+	Sound.play("clear")
+	Save.store(self, to)
+	await get_tree().create_timer(4.4).timeout
+	City.bags = {"faces": player.thief.faces.duplicate(true)}
+	City.go(to)
+	City.landed = true
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene()
+	else:                                                             # a test is holding the ticket
+		flew.emit()
 
 
 func _fit() -> void:          # very sharp screens draw the 3D a little smaller to stay smooth
@@ -161,12 +192,13 @@ func _put(l: Array) -> Dictionary:
 
 
 func _people() -> void:
-	var guys := range(GUYS.size())
-	var ladies := range(LADIES.size())
-	guys.shuffle()
-	ladies.shuffle()
-	for i in GUYS.size():
-		_deck.append_array([["people/guy", guys[i], GUYS[guys[i]]], ["people/lady", ladies[i], LADIES[ladies[i]]]])
+	var sorts: Array = City.at("deck")
+	var order := sorts.map(func(d: Array) -> Array: return range(d[1].size()))
+	for o: Array in order:
+		o.shuffle()
+	for i in sorts[0][1].size():
+		for k in 2:
+			_deck.append([sorts[k][0], order[k][i], sorts[k][1][order[k][i]]])
 	for i in 15:                                                    # nobody on the street shares a face; the party up top repeats some
 		var keeper: Array = City.at("loot")[i] if i < City.at("loot").size() else []
 		var q := stranger()
@@ -347,6 +379,8 @@ func trouble_at(at: Vector3) -> void:                                  # no face
 
 
 func changed_face(old: String, seen: bool, first: bool) -> void:
+	if scene:                                                         # the story changed it for him
+		return
 	hud.became(player.thief.faces[player.thief.now], first)
 	if seen and heat == 0:
 		accuse(player.thief.look(), player.global_position)

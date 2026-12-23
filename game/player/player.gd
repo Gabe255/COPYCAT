@@ -16,6 +16,7 @@ const PAD := {"run": [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_SHOULDER], "jump":
 	"face1": [JOY_BUTTON_DPAD_UP], "face2": [JOY_BUTTON_DPAD_LEFT], "face3": [JOY_BUTTON_DPAD_DOWN], "face4": [JOY_BUTTON_DPAD_RIGHT],
 	"swap": [JOY_BUTTON_LEFT_SHOULDER], "drift": [JOY_BUTTON_A], "horn": [JOY_BUTTON_B], "pause": [JOY_BUTTON_START], "map": [JOY_BUTTON_BACK]}
 
+var pose := Avatar.STAND           # what a story scene has him doing
 var yaw := 0.0
 var pitch := -0.12
 var spawn := Vector3.ZERO
@@ -347,7 +348,7 @@ func _physics_process(dt: float) -> void:
 	body.sneaking = sneaking
 	# stand still on the dance floor and he dances: one more face in the crowd
 	_still = _still + dt if want.length() < 0.1 and not slow and not sneaking and game.party.on_floor(global_position) and thief.torn == 0.0 else 0.0
-	body.act = Avatar.GROOVE if _still > 0.7 else Avatar.STAND
+	body.act = pose if game.scene else Avatar.GROOVE if _still > 0.7 else Avatar.STAND
 	if gun.aiming:
 		_run_on = false
 	var top := 2.5 if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))

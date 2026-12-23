@@ -24,11 +24,16 @@ static func _write(at: String, d: Dictionary) -> void:
 	DirAccess.rename_absolute(at + ".new", at)
 
 
-static func store(game: Game) -> void:
+static func city() -> String:
+	var there: String = _read(AT).get("city", "westbrook") if Game.intro else City.now
+	return there if City.ALL.has(there) else "westbrook"
+
+
+static func store(game: Game, there := City.now) -> void:
 	if not Game.intro:                                                    # tests leave his save alone
 		return
 	var g := game.player.gun
-	_write(AT, {"money": game.money, "step": game.story.step, "own": game.own, "spare": g.spare, "clip": g.clip, "side": game.side.keep(), "said": game._said.keys()})
+	_write(AT, {"city": there, "money": game.money, "step": game.story.step, "own": game.own, "spare": g.spare, "clip": g.clip, "side": game.side.keep(), "said": game._said.keys()})
 
 
 static func fetch(game: Game) -> void:

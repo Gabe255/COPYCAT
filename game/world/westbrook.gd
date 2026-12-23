@@ -1,4 +1,4 @@
-extends Node3D
+class_name Westbrook extends Node3D
 ## Westbrook block. The geometry and its light come from art/westbrook; this dresses it and makes it solid.
 
 const DIR := "res://assets/westbrook/"                                 # paint is shared; light and shape belong to each city
@@ -111,13 +111,13 @@ func _steam() -> void:
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		m.vertex_color_use_as_albedo = true
-		m.albedo_texture = _puff()
+		m.albedo_texture = puff()
 		p.mesh.material = m
 		p.visibility_range_end = 70.0
 		add_child(p)
 
 
-static func _puff() -> GradientTexture2D:
+static func puff() -> GradientTexture2D:
 	var g := GradientTexture2D.new()
 	g.width = 64
 	g.height = 64

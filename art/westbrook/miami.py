@@ -368,6 +368,9 @@ def yacht():
     K.box("plain", (YX, 11.4, b + 5.3), (4.2, 1.1, .3), col=white, bottom=True); K.tube("plain", (X(-.9), 11.4, b + 5.6), (X(-.9), 11.4, b + 6.4), .5, .3, n=14, col=white); K.box("plain", (X(1.0), 11.4, b + 5.7), (1.8, .2, .18), .3, white, bottom=True); K.box("glow", (YX, 11.4, b + 7.0), (.16, .16, .22), col=(1.6, .3, .3)); K.tube("metal", (YX, 11.4, b + 5.6), (YX, 11.4, b + 7.0), .04, n=5, col=white)
     sofa(X(-3.6), -5, -1.57, (.95, .78, .80)); sofa(X(3.6), -5, 1.57, (.95, .78, .80)); sofa(X(-3.6), 2, -1.57, (.95, .78, .80)); sofa(X(3.6), 2, 1.57, (.95, .78, .80))
     for i in range(16): K.quad("glow", (X(-2 + (i % 4)), -4 + (i // 4), b + .012), (.94, 0, 0), (0, .94, 0), (0, 0, 1, 1), a_([PINK, AQUA, VIOLET, GOLD][(i + i // 4) % 4]) * .8)      # somebody asked for a dance floor
+    K.box("plain", (YX, 6.45, b), (2.1, .66, 1.02), col=(.16, .14, .24)); K.box("plain", (YX, 6.45, b + 1.02), (2.2, .74, .05), col=(.9, .86, .9)); [K.tube("plain", (X(q), 6.5, b + 1.07), (X(q), 6.5, b + 1.10), .23, n=20, col=(.08, .08, .11)) for q in (-.62, .62)]      # the music
+    for i in range(7): K.box("glow", (X(-.84 + i * .28), 6.10, b + .14), (.17, .02, [.34, .58, .46, .72, .50, .62, .30][i]), col=a_([PINK, AQUA, VIOLET][i % 3]) * 1.2)
+    for q in (-2.25, 2.25): K.box("plain", (X(q), 6.7, b), (.86, .72, 1.75), col=(.12, .11, .16)); [K.tube("plain", (X(q), 6.35, b + h), (X(q), 6.31, b + h), r, n=18, col=(.30, .28, .36)) for h, r in ((.5, .30), (1.25, .24))]
     K.light((YX, -2, b + 2.8), (1, .62, .72), 130, .8); K.light((YX, 5.5, b + 2.4), AQUA, 120, .6)
     for s in (-1, 1): bulbs((X(s * 2.6), 10.4, b + 4.4), (X(s * 5.0), -28.5, YZ + 3.2), 1.2, (WARM, PINK, AQUA), 31, 120); K.tube("metal", (X(s * 5.0), -28.5, YZ), (X(s * 5.0), -28.5, YZ + 3.3), .04, n=6, col=WHITE)
     lounger(X(-2), 22.5, 1.57, WHITE, YZ); lounger(X(1.2), 22.5, 1.57, WHITE, YZ); K.light((YX, 22, YZ + 2.2), WARM, 120, .4)

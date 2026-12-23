@@ -1,5 +1,5 @@
 class_name Party extends Node3D
-## The roof party Miles starts in: who is there, what they are doing, and the lights that move with the music.
+## The party every city has going on: a roof in Westbrook, the top of a very big boat in Miami.
 
 const TOP := 17.49                                          # the dance floor
 const FLOOR := Rect2(12.5, -19.9, 6.0, 6.0)
@@ -12,21 +12,30 @@ const GUESTS := [
 	[Vector2(10.6, -16.6), Vector2(10.4, -17.8), Avatar.TALK, 17.43], [Vector2(9.8, -17.7), Vector2(10.6, -17.0), Avatar.CUP, 17.43], [Vector2(11.1, -17.8), Vector2(10.3, -17.0), Avatar.CUP, 17.43],
 	[Vector2(10.4, -13.7), Vector2(11.4, -14.2), Avatar.CUP, 17.43], [Vector2(11.4, -14.3), Vector2(10.4, -13.7), Avatar.TALK, 17.43],
 	[Vector2(20.3, -18.8), Vector2(21.3, -19.2), Avatar.TALK, 17.43], [Vector2(21.4, -19.2), Vector2(20.3, -18.8), Avatar.CUP, 17.43], [Vector2(19.8, -11.8), Vector2(15.5, -17.0), Avatar.CUP, 17.43]]
+const DECK := 4.47                                          # the same, on the boat
+const ABOARD := [
+	[Vector2(-90.0, -7.3), Vector2(-90.0, 0.0), Avatar.DECKS, 4.47], [Vector2(-92.9, -1.4), Vector2(-90.0, 2.0), Avatar.CUP, 4.47], [Vector2(-87.1, -0.6), Vector2(-90.0, 2.0), Avatar.BOUNCE, 4.47], [Vector2(-87.0, 7.4), Vector2(-88.0, 7.8), Avatar.TALK, 4.47], [Vector2(-88.0, 7.8), Vector2(-87.0, 7.4), Avatar.CUP, 4.47],
+	[Vector2(-93.6, -2.6), Vector2(-90.0, -2.4), Avatar.SIT, 4.47], [Vector2(-86.4, 5.4), Vector2(-90.0, 5.0), Avatar.SIT, 4.47], [Vector2(-88.2, 14.0), Vector2(-89.2, 14.4), Avatar.CUP, 1.22], [Vector2(-89.2, 14.4), Vector2(-88.2, 14.0), Avatar.TALK, 1.22], [Vector2(-92.4, 20.8), Vector2(-91.6, 21.6), Avatar.CUP, 1.22],
+	[Vector2(-91.6, 21.7), Vector2(-92.4, 20.8), Avatar.CUP, 1.22], [Vector2(-94.2, 23.0), Vector2(-90.0, 23.0), Avatar.SIT, 1.22], [Vector2(-85.8, 19.0), Vector2(-90.0, 19.2), Avatar.SIT, 1.22], [Vector2(-90.6, 3.6), Vector2(-91.4, 4.4), Avatar.CUP, 1.22], [Vector2(-91.5, 4.5), Vector2(-90.6, 3.6), Avatar.TALK, 1.22]]
+const ON_WATER := ["Is that a REAL seahorse?", "I own a boat. A smaller boat.", "Mr. Cross remembered my NAME.", "Nobody's ever seen him take those gloves off.", "What does MIRR even make?", "The shrimp has its own security.", "He sent a plane. For my DOG.", "I came with somebody. I forget who.", "This is a very good boat."]
 const CHAT := ["This is my SONG!", "DJ's going OFF tonight!", "Who even lives here?", "Best roof in Westbrook.", "Somebody's grandma is dancing better than you.", "I'm never leaving this party.", "Louder!", "My feet hurt. Worth it."]
 
 var game: Game
 var guests: Array[Person] = []
+var aboard := false
 var _beams: Array[MeshInstance3D] = []
 var _on := true
 var _chat := 9.0
 
 
 func _ready() -> void:
-	var places := GUESTS.duplicate()
-	for r in RINGS.size():                                   # circles of three, dancing with each other
+	aboard = City.now == "miami"
+	var places := (ABOARD if aboard else GUESTS).duplicate()
+	var rings: Array = [Vector2(-91.1, 1.0), Vector2(-88.9, 3.0)] if aboard else RINGS
+	for r in rings.size():                                   # circles of three, dancing with each other
 		for k in 3:
-			var out := Vector2.from_angle(TAU * k / 3.0 + r * 0.9) * 0.72
-			places.append([RINGS[r] + out, RINGS[r], [Avatar.GROOVE, Avatar.SWAY, Avatar.BOUNCE][(r + k) % 3], TOP])
+			var out: Vector2 = rings[r] + Vector2.from_angle(TAU * k / 3.0 + r * 0.9) * 0.72
+			places.append([out, rings[r], [Avatar.GROOVE, Avatar.SWAY, Avatar.BOUNCE][(r + k) % 3], DECK if aboard else TOP])
 	for g: Array in places:
 		var q := game.stranger()
 		var to: Vector2 = g[1] - g[0]
@@ -39,6 +48,10 @@ func _ready() -> void:
 		if g[2] == Avatar.CUP:
 			q.body.hold_cup([Color(0.9, 0.2, 0.3), Color(0.1, 0.7, 0.7), Color(0.95, 0.7, 0.2)].pick_random())
 		guests.append(q)
+		if aboard:
+			game.house.roles[q.look()] = "guest"
+	if aboard:
+		return
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.05
 	cone.bottom_radius = 1.25
@@ -59,16 +72,20 @@ func _ready() -> void:
 
 
 func on_floor(at: Vector3) -> bool:
+	if aboard:
+		return absf(at.y - DECK) < 0.4 and Rect2(-92, 0, 4, 4).has_point(Vector2(at.x, at.z))
 	return absf(at.y - TOP) < 0.4 and FLOOR.has_point(Vector2(at.x, at.z))
 
 
 ## 1 in the middle of it, 0 out on the street.
 func closeness(at: Vector3) -> float:
-	return clampf(1.0 - (at.distance_to(Vector3(15.5, TOP, -17.0)) - 9.0) / 22.0, 0.0, 1.0)
+	return clampf(1.0 - (at.distance_to(Vector3(-90.0, DECK, 2.0) if aboard else Vector3(15.5, TOP, -17.0)) - 9.0) / 22.0, 0.0, 1.0)
 
 
 func _process(dt: float) -> void:
 	var on := game.player.global_position.y > 9.0            # nobody can see the roof from the street, so it rests
+	if aboard:
+		on = game.player.global_position.x < -30.0
 	if on != _on:
 		_on = on
 		for q in guests:
@@ -77,7 +94,9 @@ func _process(dt: float) -> void:
 			q.set_physics_process(on)
 		for b in _beams:
 			b.visible = on
-	if not on:
+	if on:
+		_chatter(dt)
+	if not on or aboard:
 		return
 	var beat := Sound.beat
 	var spots := Projection()
@@ -92,9 +111,12 @@ func _process(dt: float) -> void:
 		_beams[i].global_transform = Transform3D(Basis(x, up, x.cross(up).normalized()), lamp - up * 0.5)
 		(_beams[i].material_override as ShaderMaterial).set_shader_parameter("power", power)
 	RenderingServer.global_shader_parameter_set("party", spots)
+
+
+func _chatter(dt: float) -> void:
 	_chat -= dt
 	if _chat <= 0.0 and game.heat == 0:
 		_chat = randf_range(6.0, 11.0)
 		var near := guests.filter(func(q: Person) -> bool: return q.global_position.distance_to(game.player.global_position) < 6.5 and q.says == "")
 		if near:
-			(near.pick_random() as Person).say(CHAT.pick_random() if randf() < 0.75 or game.player.thief.now > 0 else ["Miles! You made it!", "Yo, Miles! Get in here!"].pick_random(), 2.8)
+			(near.pick_random() as Person).say((ON_WATER if aboard else CHAT).pick_random() if randf() < 0.75 or game.player.thief.now > 0 or aboard else ["Miles! You made it!", "Yo, Miles! Get in here!"].pick_random(), 2.8)

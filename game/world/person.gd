@@ -7,6 +7,7 @@ const SPOTS: Array[Vector2] = [Vector2(-60, -7), Vector2(-44, -7), Vector2(-30, 
 var game: Game
 var cop := false
 var face_name := ""
+var gloves := false                # nothing of him to touch
 var post := Vector3.INF            # stall keepers and party guests stay here
 var guest := false                 # at the party: stays put, watches nobody's stall
 var facing := 0.0                  # which way the post looks

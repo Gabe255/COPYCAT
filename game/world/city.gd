@@ -3,17 +3,20 @@ class_name City
 
 static var now: String = OS.get_environment("CITY") if OS.has_environment("CITY") else "westbrook"
 static var landed := false         # the plane is on the ground: skip the title
+static var bags := {}              # what he had on him when he got on it
 
 const ALL := {
 	"westbrook": {
-		"name": "Westbrook", "scene": "res://world/westbrook.tscn", "home": Vector3(19.2, 0.2, 13.4), "drop": Vector3(23.3, 0.58, 16.6), "kerb": Vector3(22.6, 0.1, 6.2), "airport": Vector3(29.6, 0.3, 7.6),
+		"name": "Westbrook", "scene": "res://world/westbrook.tscn", "home": Vector3(19.2, 0.2, 13.4), "deck": [["people/guy", Game.GUYS], ["people/lady", Game.LADIES]], "crew": [[Vector3(19.4, 0.2, 11.6), Vector3(10.8, 0.2, 14.2), Vector3(12.4, 0.2, 22.5)], [0.2, 1.1, 2.7], [Avatar.STAND, Avatar.STAND, Avatar.TALK]], "calm": "night", "party": "party",
+		"drop": Vector3(23.3, 0.58, 16.6), "kerb": Vector3(22.6, 0.1, 6.2), "airport": Vector3(29.6, 0.3, 7.6),
 		"cross": [Vector3(-79, 0, -65), Vector3(0, 0, -65), Vector3(79, 0, -65), Vector3(-79, 0, 0), Vector3(0, 0, 0), Vector3(79, 0, 0), Vector3(-79, 0, 65), Vector3(0, 0, 65), Vector3(79, 0, 65)],
 		"parked": Traffic.PARKED, "spots": Person.SPOTS, "loot": Game.LOOT, "stickers": Side.STICKERS, "gates": Side.GATES, "start": Side.START, "lap": 52.0,
 		"sea": [Vector4(28, 245, 900, 330)], "low": -1.5, "steam": [Vector3(2.2, 0.0, -1.6), Vector3(-16, 0, 2.2), Vector3(24, 0, -2.4), Vector3(-40, 0, -1.5), Vector3(0.6, 0, -24), Vector3(79, 0, 20), Vector3(-79, 0, -30)],
 		"walk": AABB(Vector3(-88, -1, -75), Vector3(241, 20.5, 199)), "eye": Vector3(-20, 3.0, 0.5), "map": Rect2(-92, -76, 248, 206), "base": Rect2(8, 9, 20, 16),
 		"names": [[Vector3(18, 0, 17), "Dre's"], [Vector3(123, 0, 0), "Lantern House"], [Vector3(0, 0, 104), "Pier"], [Vector3(-80, 0, -11), "Cinema"]]},
 	"miami": {
-		"name": "Miami", "scene": "res://world/miami.tscn", "home": Vector3(20.0, 0.2, 25.6), "drop": Vector3(30.4, 0.58, 25.0), "kerb": Vector3(8.0, 0.1, 42.4), "airport": Vector3(7.2, 0.3, 36.0),
+		"name": "Miami", "scene": "res://world/miami.tscn", "home": Vector3(20.0, 0.2, 25.6), "deck": [["people/shore", ["Santi", "Brody", "Curtis", "Javi", "Chad", "Mr. Ortega", "Tito", "Lars", "Beto"]], ["people/sun", ["Marisol", "Bianca", "Skye", "Roxy", "Lucia", "Daphne", "Imelda", "Saoirse", "Noor"]]], "crew": [[Vector3(22.5, 0.15, 26.9), Vector3(31.4, 0.15, 24.0), Vector3(14.2, 0.15, 27.4)], [0.0, 2.2, 0.4], [Avatar.CUP, Avatar.STAND, Avatar.TALK]], "calm": "coast", "party": "gala",
+		"drop": Vector3(30.4, 0.58, 25.0), "kerb": Vector3(8.0, 0.1, 42.4), "airport": Vector3(7.2, 0.3, 36.0),
 		"cross": [Vector3(-60, 0, -65), Vector3(0, 0, -65), Vector3(60, 0, -65), Vector3(-60, 0, 0), Vector3(0, 0, 0), Vector3(60, 0, 0), Vector3(-60, 0, 65), Vector3(0, 0, 65), Vector3(60, 0, 65)],
 		"parked": [[56.1, -34.0, -PI / 2, "sports"], [56.1, -46.0, -PI / 2, "sedan"], [56.1, 33.0, -PI / 2, "sedan"], [56.1, 47.0, -PI / 2, "sports"], [63.9, -22.0, PI / 2, "sedan"], [63.9, 28.0, PI / 2, "sports"], [63.9, 50.0, PI / 2, "van"],
 			[24.0, 3.9, 0.0, "sedan"], [40.0, 3.9, 0.0, "taxi"], [30.0, -3.9, PI, "sedan"], [-24.0, 3.9, 0.0, "van"], [-40.0, -3.9, PI, "sports"], [-56.1, 24.0, -PI / 2, "sedan"], [-63.9, -30.0, PI / 2, "sedan"], [3.9, -30.0, PI / 2, "sedan"], [-3.9, 40.0, -PI / 2, "taxi"], [19.0, 45.6, PI / 2, "sedan", 0.15]],

@@ -1,5 +1,5 @@
 extends Node3D
-## Act One from the first line to the credits, doing each thing a player would do, without the walking in between.
+## The story from the first line on, doing each thing a player would do, without the walking in between.
 ## FROM=n starts at that job, TO=n stops after it.
 
 var game: Game
@@ -12,24 +12,29 @@ func _ready() -> void:
 	seed(4)
 	Game.intro = false
 	Game.alive = false
-	game = load("res://world/game.tscn").instantiate()
-	add_child(game)
-	p = game.player
-	await _wait(0.5)
 	var from := int(OS.get_environment("FROM"))
-	var last := int(OS.get_environment("TO")) if OS.get_environment("TO") else 5
+	City.go("miami" if from > 6 else "westbrook")
+	await _open()
+	var last := int(OS.get_environment("TO")) if OS.get_environment("TO") else Story.JOBS.size() - 1
 	if from > 1:
 		p.gun.give("pistol", 30)
-		await _put(Vector3(15, 0.2, 5))
+		await _put(City.at("home"))
 	game.story.begin(from)
 	for n in range(from, last + 1):
 		await call("_play%d" % n)
 		var t := 0.0
 		while game.story.step == n and t < 12.0:
 			t += await _tick()
-		_ok(game.story.step == n + 1 or n == 5 and game.story.step == 99, "job %d done: %s ($%d)" % [n, Story.JOBS[n][0], game.money])
+		_ok(game.story.step == n + 1 or n == Story.JOBS.size() - 1 and game.story.step == 99, "job %d done: %s ($%d)" % [n, Story.JOBS[n][0], game.money])
 	print("RESULT ", "PASS" if fails == 0 else "FAIL %d" % fails)
 	get_tree().quit(fails)
+
+
+func _open() -> void:
+	game = load("res://world/game.tscn").instantiate()
+	add_child(game)
+	p = game.player
+	await _wait(0.5)
 
 
 func _play0() -> void:
@@ -140,6 +145,86 @@ func _play5() -> void:
 	await _put(Vector3(17, 17.6, -14))
 	var t := 0.0
 	while game.story.step == 5 and t < 40.0:
+		t += await _tick()
+
+
+func _play6() -> void:
+	if City.now == "westbrook":
+		await _offered()
+		await game.flew
+		_ok(City.now == "miami", "landed in %s" % City.now)
+		game.queue_free()
+		await get_tree().process_frame
+		await _open()
+		game.story.begin(6)
+	await _goal("new car")
+	var car: Car = game.traffic.cars.filter(func(c: Car) -> bool: return c.tag == "job")[0]
+	await _put(car.door(1.0) + Vector3(0, 0.2, 0))
+	await _hold("act", 0.8)
+	_ok(p.car == car and game.heat == 0, "Jade's new car, and nobody minds")
+	for i in 3:
+		await _goal("%d / 3" % i)
+		await _put(Story.VIEWS[i][0] + Vector3(0, 0.1, 0))
+	await _goal("fire")
+	await _put(Story.FIRE + Vector3(-4.0, 0.3, 2.0))
+
+
+func _play7() -> void:
+	await _offered()
+	await _goal("Copy Paco")
+	var paco: Person = game.people.filter(func(q: Person) -> bool: return q.face_name == "Paco")[0]
+	await _put(paco.global_position + Vector3(0.6, 0.1, 0.3))
+	await _tap("copy")
+	for i in 3:
+		await _goal("Be Paco")
+		await _put(Story.FLAMINGO + Vector3(0, 0.1, 0))
+		await _goal("gave you the keys")
+		var car: Car = game.traffic.cars.filter(func(c: Car) -> bool: return c.tag == "job" and c.fit > 0.0)[-1]
+		_ok(car.global_position.distance_to(Vector3(56.2, 0, 16.6)) < 1.0, "a %s pulls up (%s)" % [car.kind, car.global_position.snappedf(0.1)])
+		await _put(car.door(-1.0) + Vector3(0, 0.2, 0))
+		await _hold("act", 0.8)
+		_ok(p.car == car and game.heat == 0, "handed over, heat %d" % game.heat)
+		if i == 2:
+			await _wait(21.0)
+			_ok(game.heat >= 2, "the last one is missed, heat %d" % game.heat)
+			game._calm()
+		car.global_position = City.at("kerb")
+		car.velocity = Vector3.ZERO
+		await _wait(0.5)
+		_ok(p.car == null, "parked %d" % (i + 1))
+
+
+func _play8() -> void:
+	await _offered()
+	var h := game.house as Mirage
+	await _goal("Copy one")
+	var q: Person = game.people.filter(func(x: Person) -> bool: return x.global_position.distance_to(Vector3(-73.7, 0.4, 0.0)) < 2.0)[0]
+	_ok(not h.allowed("miles/miles_body", Mirage.GATE), "not with his own face")
+	await _put(q.global_position + Vector3(0.6, 0.1, 0.3))
+	await _tap("copy")
+	await _wait(0.8)
+	_ok(h.allowed(p.thief.look(), Mirage.GATE), "%s is on the list" % q.face_name)
+	await _goal("ramp")
+	await _put(Mirage.GATE + Vector3(-0.8, 0.1, 0.0))
+	await _goal("steward")
+	_ok(game.heat == 0 and h.alarm <= 0.0, "aboard, and nobody blinks")
+	_ok(not h.allowed(p.thief.look(), Vector3(-87.2, 1.3, -9.0)), "the galley is for staff")
+	var teo: Person = h._staff.filter(func(x: Person) -> bool: return x.face_name == "Teo")[0]
+	p.thief.faces.append({"look": teo.look(), "who": teo.body.who, "skin": teo.body.skin, "name": "Teo"})
+	p.thief.become(p.thief.faces.size() - 1)
+	await _wait(0.8)
+	await _put(Vector3(-87.2, 1.3, -9.0))
+	await _goal("study")
+	await _put(Mirage.STAND + Vector3(0.2, 0.1, 1.0))
+	await _hold("act", 1.2)
+	await _goal("Walk out")
+	_ok(p.thief.now == 0 and game.heat == 0 and h.allowed(p.thief.look(), Mirage.STAND), "himself again, and free to go (face %d, heat %d, room %s, fell %s)" % [p.thief.now, game.heat, h.room(p.global_position), game.story.fell])
+	_ok(h.vincent.gloves, "gloves on")
+	await _put(Vector3(-72.0, 0.4, 0.0))
+	await _goal("motel")
+	await _put(City.at("home"))
+	var t := 0.0
+	while game.story.step == 8 and t < 30.0:
 		t += await _tick()
 
 

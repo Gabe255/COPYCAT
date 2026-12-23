@@ -149,7 +149,28 @@ def heist():                           # tiptoe: plucked strings, a clock, and a
     return flt(song(p), 7500)
 
 
-LOUD = dict(drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
+def coast():                           # Miami with the sun gone down: a slow bass, a clave, and a guitar that lives two doors away
+    p = []; clave = (0, .75, 1.5, 2.5, 3.0); tune = {0: 76, 1: 79, 1.75: 81, 2.5: 79, 3.25: 76}; answer = {.5: 83, 1.25: 81, 2: 79, 3: 74}
+    def pluck(m, s, g=1.0): t = T(s); f = hz(m); return sum(np.sin(2 * np.pi * f * k * t) * np.exp(-t * (3 + 2.2 * k)) / k for k in (1, 2, 3, 4)) * g * np.minimum((s - t) * 30, 1)
+    for b, (root, ch) in enumerate(CHORDS):
+        o = b * 4; p += [(o + k, bass(root + n, BEAT * .8, .25), .28) for k, n in ((0, 0), (1.5, 7), (2, 12), (3, 7))] + [(o, kick(), .5), (o + 2, kick(), .42), (o + 3.5, kick(), .22)] + [(o + 2, clap(), .16)]
+        p += [(o + k, tick(), .13) for k in clave] + [(o + k * .25, hat(.02 if k % 4 != 3 else .05), .04) for k in range(16)]
+        for k in (.5, 1.25, 2.5, 3.25): p += [(o + k + i * .015, pluck(m, BEAT * .7), .055) for i, m in enumerate(ch)]
+        for m in ch: t = T(BEAT * 4.2); p.append((o, flt(sum(saw(hz(m) * d, t) for d in (.995, 1, 1.005)), 1100) * np.minimum(t * 1.5, 1) * np.minimum((BEAT * 4.2 - t) * 5, 1), .018))
+        for k, m in (tune if b % 2 == 0 else answer).items(): p += [(o + k, pluck(m, BEAT * 1.6), .085), (o + k + .75, pluck(m, BEAT * 1.2), .028)] if b % 4 != 3 else []
+    return np.tanh(flt(song(p), 8500) * 1.05)
+
+
+def gala():                            # what rich people dance to: brushed drums, a walking bass, somebody very good at the piano
+    p = []; walk = (0, 4, 7, 9, 12, 9, 7, 4)
+    for b, (root, ch) in enumerate(CHORDS):
+        o = b * 4; p += [(o + k, bass(root + walk[(k + 4 * (b % 2)) % 8], BEAT * .8, .15), .30) for k in range(4)] + [(o + k, kick(), .46) for k in range(4)] + [(o + k + .5, hat(.06), .09) for k in range(4)] + [(o + k, clap(), .17) for k in (1, 3)] + [(o + k + .66, hat(.02), .05) for k in range(4)]
+        for k in (0, 1.66, 3): p += [(o + k + i * .01, keys(m, BEAT * .8, 1.4), .075) for i, m in enumerate(ch)]
+        run = [ch[(b + i * (1 if b % 2 else 3)) % 4] + 12 + (12 if i % 5 == 4 else 0) for i in range(6)]; p += [(o + 1 + i * .5 + (.16 if i % 2 else 0), keys(m, BEAT * .7, 1.8), .070) for i, m in enumerate(run)] if b % 4 != 0 else []
+    return np.tanh(flt(song(p), 9500) * 1.05)
+
+
+LOUD = dict(coast=coast, gala=gala, drive=drive, heist=heist, engine=engine, skid=skid, siren=siren, rain=rain, horn=horn, crash=crash, dead=dead, shot=shot, boom=boom, zap=zap, empty=empty, reload=reload, thud=thud, door=door, glass=glass, alarm=alarm, sticker=sticker, win=win, tick=tick, train=train, panic=panic)
 SOUNDS = LOUD | dict(night=night, party=party, chase=chase, shift=shift, whistle=whistle, step=step, take=take, cash=cash, caught=caught, clear=lambda: seq((64, 69, 71, 76), .11, .7))
 for name, f in SOUNDS.items():
     if len(sys.argv) > 2 and name not in sys.argv[2:]: continue

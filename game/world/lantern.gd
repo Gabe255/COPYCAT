@@ -1,4 +1,4 @@
-class_name Lantern extends Node3D
+class_name Lantern extends House
 ## The Lantern House: who works there, who may stand in which room, and the one door that only opens for Vivian Lark.
 
 const ROLES := {"people/suit_0": "guard", "people/suit_1": "guard", "people/suit_2": "guard", "people/suit_3": "staff", "people/suit_4": "staff", "people/blazer_1": "staff", "people/blazer_2": "staff", "people/blazer_0": "boss"}
@@ -8,14 +8,8 @@ const ROOMS := [[Rect2(124.0, -4.0, 7.5, 8.0), "Cat Room", ["boss"]], [Rect2(131
 const DOOR := Vector3(131.5, 0.3, 0.0)
 const LARK := "people/blazer_0"
 
-var game: Game
 var vivian: Person
 var cat: Dictionary
-var dark := 0.0                    # seconds the lights stay off
-var alarm := 0.0
-var extra: Array = []              # rooms a job adds somewhere else
-var loud := false                  # somebody raised a hand at him in here tonight
-var _staff: Array[Person] = []
 var _panels: Array[MeshInstance3D] = []
 var _ring: MeshInstance3D
 var _wall := StaticBody3D.new()
@@ -24,15 +18,19 @@ var _nag := 0.0
 
 
 func _ready() -> void:
+	roles = ROLES.duplicate()
+	rooms = ROOMS
+	centre = Vector3(127, 0.3, 0)
+	box = AABB(Vector3(107, -5, -19), Vector3(46, 11, 38))
 	var F := 0.30
-	vivian = _hire("people/blazer", 0, "Vivian Lark", [[Vector3(115.5, F, 2.2), -1.2, 30.0], [Vector3(129.6, F, 7.4), 0.4, 22.0], [Vector3(146.0, F, 6.0), 1.2, 24.0], [Vector3(121.2, F, -1.8), -PI / 2.0, 14.0]])
-	_hire("people/suit", 0, "Bruno", [[Vector3(122.9, F, -10.4), -PI / 2.0, 99.0]])
-	_hire("people/suit", 1, "Castle", [[Vector3(111.0, F, -8.5), 0.6, 9.0], [Vector3(111.0, F, 8.5), 2.2, 9.0], [Vector3(121.0, F, 9.5), -PI / 2.0, 7.0]])
-	_hire("people/suit", 2, "Mr. Pike", [[Vector3(134.4, F, 0.0), -PI / 2.0, 12.0], [Vector3(129.0, F, 9.0), 0.0, 9.0], [Vector3(134.4, F, -6.5), 0.0, 6.0], [Vector3(145.0, F, -9.0), 1.0, 10.0]])
-	_hire("people/suit", 3, "Desmond", [[Vector3(112.5, F, -3.0), PI / 2.0, 8.0], [Vector3(117.5, F, 6.5), PI, 8.0], [Vector3(126.2, F, -9.6), PI, 9.0]])
-	_hire("people/blazer", 1, "Noelle", [[Vector3(118.0, F, -7.0), 0.4, 9.0], [Vector3(113.0, F, 5.0), 1.0, 9.0], [Vector3(131.0, F, -10.6), 0.0, 8.0]])
-	_hire("people/suit", 4, "Kip", [[Vector3(148.5, F, -12.0), -0.6, 16.0], [Vector3(133.0, F, -8.0), 0.0, 10.0]])
-	_hire("people/blazer", 2, "Ginger", [[Vector3(126.4, F, -6.4), 0.0, 14.0], [Vector3(121.5, F, -5.0), -PI / 2.0, 11.0]])
+	vivian = hire("people/blazer", 0, "Vivian Lark", [[Vector3(115.5, F, 2.2), -1.2, 30.0], [Vector3(129.6, F, 7.4), 0.4, 22.0], [Vector3(146.0, F, 6.0), 1.2, 24.0], [Vector3(121.2, F, -1.8), -PI / 2.0, 14.0]])
+	hire("people/suit", 0, "Bruno", [[Vector3(122.9, F, -10.4), -PI / 2.0, 99.0]])
+	hire("people/suit", 1, "Castle", [[Vector3(111.0, F, -8.5), 0.6, 9.0], [Vector3(111.0, F, 8.5), 2.2, 9.0], [Vector3(121.0, F, 9.5), -PI / 2.0, 7.0]])
+	hire("people/suit", 2, "Mr. Pike", [[Vector3(134.4, F, 0.0), -PI / 2.0, 12.0], [Vector3(129.0, F, 9.0), 0.0, 9.0], [Vector3(134.4, F, -6.5), 0.0, 6.0], [Vector3(145.0, F, -9.0), 1.0, 10.0]])
+	hire("people/suit", 3, "Desmond", [[Vector3(112.5, F, -3.0), PI / 2.0, 8.0], [Vector3(117.5, F, 6.5), PI, 8.0], [Vector3(126.2, F, -9.6), PI, 9.0]])
+	hire("people/blazer", 1, "Noelle", [[Vector3(118.0, F, -7.0), 0.4, 9.0], [Vector3(113.0, F, 5.0), 1.0, 9.0], [Vector3(131.0, F, -10.6), 0.0, 8.0]])
+	hire("people/suit", 4, "Kip", [[Vector3(148.5, F, -12.0), -0.6, 16.0], [Vector3(133.0, F, -8.0), 0.0, 10.0]])
+	hire("people/blazer", 2, "Ginger", [[Vector3(126.4, F, -6.4), 0.0, 14.0], [Vector3(121.5, F, -5.0), -PI / 2.0, 11.0]])
 	for g: Array in [[Vector3(117.0, F, 1.0), -1.9, Avatar.CUP], [Vector3(116.2, F, 3.6), 0.6, Avatar.TALK], [Vector3(121.9, F, 1.6), PI / 2.0, Avatar.STAND], [Vector3(112.0, F, -5.6), 0.9, Avatar.CUP], [Vector3(112.8, F, -4.9), -2.2, Avatar.TALK], [Vector3(119.6, F, 9.2), 0.0, Avatar.CUP]]:
 		var q := game.stranger()                     # money, come to look at other money
 		q.guest = true
@@ -64,21 +62,6 @@ func _ready() -> void:
 	game.uses.append({"verb": "PULL", "name": "the fuse", "node": box, "near": 1.7, "secs": 1.3, "do": _blackout, "when": func() -> bool: return dark <= 0.0})
 
 
-func _hire(who: String, n: int, named: String, beat: Array) -> Person:
-	var q := game._person(who, n, named)
-	q.role = ROLES[q.look()]
-	q.guard = q.role == "guard"
-	q.home = Vector3(127, 0.3, 0)
-	q.leash = 36.0
-	q.round = beat
-	q.position = beat[0][0]
-	q.facing = beat[0][1]
-	q.wallet *= 2
-	add_child(q)
-	_staff.append(q)
-	return q
-
-
 func _make_door() -> void:
 	for side: float in [-1.0, 1.0]:
 		var m := Motor.piece("crate", Color(0.42, 0.32, 0.20))
@@ -107,27 +90,6 @@ func _make_door() -> void:
 	add_child(_wall)
 
 
-## The name of the room this is, or nothing outside.
-func room(at: Vector3) -> String:
-	for r: Array in extra:
-		if r[0].has_point(Vector2(at.x, at.z)):
-			return r[1]
-	if absf(at.x - 130.0) > 23.0 or absf(at.z) > 19.0 or at.y > 6.0:
-		return ""
-	for r: Array in ROOMS:
-		if r[0].has_point(Vector2(at.x, at.z)):
-			return r[1]
-	return ""
-
-
-func allowed(look: String, at: Vector3) -> bool:
-	var here := room(at)
-	for r: Array in ROOMS + extra:
-		if r[1] == here and r[2]:
-			return ROLES.get(look, "guard" if "officer" in look else "") in r[2]
-	return true
-
-
 ## A new night: the cat is back on its stand and nobody remembers anything.
 func reset() -> void:
 	cat.there = true
@@ -140,11 +102,6 @@ func reset() -> void:
 func copied(q: Person) -> void:
 	if q == vivian:
 		game.talk("got_her", true, true)
-
-
-func trouble(at: Vector3) -> void:
-	if room(at) != "" and alarm <= 0.0:
-		loud = true
 
 
 func _blackout() -> void:
@@ -177,17 +134,7 @@ func _taken() -> void:
 
 func _physics_process(dt: float) -> void:
 	var p := game.player
-	var near := p.global_position.distance_to(Vector3(127, 0, 0)) < 75.0
-	for q in _staff:                                              # nobody works while nobody is watching
-		q.process_mode = Node.PROCESS_MODE_INHERIT if near else Node.PROCESS_MODE_DISABLED
-		q.visible = near
-	if not near and game.heat == 0:
-		loud = false
-	if alarm > 0.0:
-		alarm -= dt
-		if alarm <= 0.0 or not near:
-			alarm = 0.0
-			Sound.alarm(false)
+	rest(dt)
 	dark = maxf(dark - dt, 0.0)
 	RenderingServer.global_shader_parameter_set("dim", smoothstep(0.0, 0.4, dark) * smoothstep(26.0, 25.8, dark))
 	_nag -= dt

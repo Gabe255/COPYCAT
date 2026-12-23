@@ -10,7 +10,7 @@ const PANEL := preload("res://assets/ui/panel.png")
 enum { CALM, SMIRK, LAUGH, THINK, SHOCK, FOCUS }          # everybody's faces, in this order
 ## who is on the line: their name, their colour, how many faces
 const CREW := {"kai": ["Kai", Color(0.10, 0.62, 0.58), 6], "jade": ["Jade", Color(0.80, 0.14, 0.17), 6], "dre": ["Dre", Color(0.88, 0.42, 0.08), 6], "lex": ["Lex", Color(0.55, 0.32, 0.88), 6],
-	"elena": ["Det. Cruz", Color(0.52, 0.12, 0.23), 6], "miles": ["Miles", Color(0.44, 0.20, 0.78), 6], "guest": ["???", Color(0.55, 0.58, 0.68), 1]}
+	"elena": ["Det. Cruz", Color(0.52, 0.12, 0.23), 6], "miles": ["Miles", Color(0.44, 0.20, 0.78), 6], "guest": ["???", Color(0.55, 0.58, 0.68), 1], "vincent": ["Vincent", Color(0.52, 0.46, 0.80), 1]}
 const INK := Color(0.07, 0.05, 0.10, 0.72)
 const VIOLET := Color(0.66, 0.40, 1.0)
 const CYAN := Color(0.22, 0.88, 1.0)
@@ -39,6 +39,8 @@ var _title: Array = []
 var skip := false                  # he has heard enough of this line
 var _flash := 0.0
 var _credits := -1.0
+var flight := -1.0                 # seconds into a plane ride
+var _snaps: Array = []             # photographs still drying: picture, words, seconds
 var _voice := AudioStreamPlayer.new()
 var _line := RichTextLabel.new()
 var _papers := {}
@@ -62,9 +64,9 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for q in game.people:
-		_faces[q.look().get_file()] = load("res://assets/faces/%s.png" % q.look().get_file())
-	for named: String in ["miles_body", "suit_0", "suit_1", "suit_2", "blazer_3"]:
-		_faces[named] = load("res://assets/faces/%s.png" % named)
+		_pic(q.look().get_file())
+	for named: String in ["miles_body", "suit_0", "suit_1", "suit_2", "suit_7", "blazer_3"]:
+		_pic(named)
 	_split.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_split.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_split.material = ShaderMaterial.new()
@@ -104,6 +106,12 @@ func _ready() -> void:
 	var small := (_papers.night as StyleBoxTexture).duplicate() as StyleBoxTexture
 	small.set_texture_margin_all(17)
 	_papers.tag = small
+
+
+func _pic(named: String) -> Texture2D:
+	if not _faces.has(named):
+		_faces[named] = load("res://assets/faces/%s.png" % named)
+	return _faces[named]
 
 
 func talk(id: String, story := false) -> void:
@@ -197,6 +205,11 @@ func _process(dt: float) -> void:
 	_flash = move_toward(_flash, 0.0, dt * 1.4)
 	if _credits >= 0.0:
 		_credits += dt
+	if flight >= 0.0:
+		flight += dt
+	for n: Array in _snaps:
+		n[2] += dt
+	_snaps = _snaps.filter(func(n: Array) -> bool: return n[2] < 4.2)
 	_slow = maxf(_slow - dt, 0.0)
 	Engine.time_scale = 0.35 if _slow > 0.0 else 1.0
 	_talk_for = maxf(_talk_for - dt, 0.0)
@@ -222,7 +235,7 @@ func _process(dt: float) -> void:
 	(_split.material as ShaderMaterial).set_shader_parameter("pull", pull)
 	var touch := game.player.touch
 	touch.labels.act = t.target.get("verb", "")
-	touch.whose = _faces[t.touching.look().get_file()] if t.touching else null
+	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
 	touch.visible = game.film <= 0.0 and not game.title and not game.scene
 	_map.visible = touch.visible
 	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on, "aim": game.player.gun.aiming}
@@ -287,6 +300,10 @@ func _draw() -> void:
 	if game.title:
 		_line.visible = false
 		return
+	if flight >= 0.0:
+		_line.visible = false
+		_draw_flight(w)
+		return
 	if game.scene:                                                       # like a film: nothing on the glass but the words
 		draw_rect(Rect2(0, 0, w, 64), Color.BLACK)
 		draw_rect(Rect2(0, size.y - 64, w, 65), Color.BLACK)
@@ -326,7 +343,7 @@ func _draw() -> void:
 		if i < t.faces.size():
 			var f: Dictionary = t.faces[i]
 			var key: String = (f.look as String).get_file()
-			draw_texture_rect(_faces[key], Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color.WHITE if on else Color(0.72, 0.70, 0.80))
+			draw_texture_rect(_pic(key), Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), false, Color.WHITE if on else Color(0.72, 0.70, 0.80))
 			if game.is_hot(f.look):
 				draw_arc(c, r + 1.0, 0.0, TAU, 40, RED, 3.0, true)
 				_painted(c + Vector2(r + (42 if on else 28), 20 if on else 2), "HOT", 15, RED)
@@ -370,6 +387,7 @@ func _draw() -> void:
 			_text(at + Vector2(-200, 50), n[3], 25, Color(1, 1, 1, a * smoothstep(0.12, 0.3, n[2])), HORIZONTAL_ALIGNMENT_CENTER, 400)
 	_draw_card(w)
 	_draw_title(w)
+	_draw_snaps(w)
 	_draw_talk(w)
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(1, 1, 1, _flash))
@@ -418,6 +436,60 @@ func _draw_credits(w: float) -> void:
 		y += l[1] * 1.3
 		if l[0] and y > 90.0 and y < size.y - 70.0:
 			_text(Vector2(0, y), l[0], l[1], Color(1, 1, 1, smoothstep(90.0, 150.0, y) * smoothstep(size.y - 70.0, size.y - 130.0, y)), HORIZONTAL_ALIGNMENT_CENTER, w, l[2])
+
+
+## A picture of now, on paper, with a line under it.
+func snap(words: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	var im := get_viewport().get_texture().get_image()
+	var tall := int(im.get_height() * 0.76)
+	im = im.get_region(Rect2i((im.get_width() - tall * 5 / 4) / 2, (im.get_height() - tall) / 2, tall * 5 / 4, tall))
+	im.resize(500, 400, Image.INTERPOLATE_BILINEAR)
+	_snaps.append([ImageTexture.create_from_image(im), words, 0.0])
+
+
+func _draw_snaps(w: float) -> void:
+	for n: Array in _snaps:
+		var a := smoothstep(4.2, 3.8, n[2])
+		draw_set_transform(Vector2(w - 250.0, 270.0 - 600.0 * (1.0 - _slap(n[2], 0.35))), 0.07)
+		draw_rect(Rect2(-172, -142, 352, 318), Color(0, 0, 0, 0.35 * a))
+		draw_rect(Rect2(-176, -148, 352, 318), Color(0.97, 0.95, 0.91, a))
+		draw_texture_rect(n[0], Rect2(-160, -132, 320, 256), false, Color(1, 1, 1, a).lerp(Color(0.25, 0.2, 0.2, a), smoothstep(0.9, 0.0, n[2])))
+		draw_string(HAND, Vector2(-160, 156), n[1], HORIZONTAL_ALIGNMENT_CENTER, 320, 30, Color(0.16, 0.12, 0.2, a))
+		draw_set_transform(Vector2.ZERO)
+
+
+## Between cities: evening outside, and a small plane drawing a line from one name to the other.
+func _draw_flight(w: float) -> void:
+	var h := size.y
+	var a := smoothstep(0.0, 0.5, flight)
+	draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w, 0), Vector2(w, h), Vector2(0, h)]), PackedColorArray([Color(0.07, 0.05, 0.17, a), Color(0.12, 0.06, 0.24, a), Color(0.98, 0.46, 0.42, a), Color(0.55, 0.20, 0.46, a)]))
+	draw_circle(Vector2(w * 0.74, h * 0.80), 92.0, Color(1.0, 0.80, 0.52, a))
+	for i in 9:                                                          # clouds going by underneath
+		var x := fposmod(i * 337.0 - flight * (60.0 + 16.0 * (i % 4)), w + 520.0) - 260.0
+		var y := h * (0.80 + 0.03 * (i % 6))
+		for k in 5:
+			draw_circle(Vector2(x + k * 44.0, y + 14.0 * absf(k - 2)), 46.0 - 9.0 * absf(k - 2), Color(0.30 + 0.05 * (i % 3), 0.14, 0.36, a))
+		draw_rect(Rect2(x - 40, y + 20, 256, h), Color(0.30 + 0.05 * (i % 3), 0.14, 0.36, a))
+	var from := Vector2(w * 0.20, h * 0.50)
+	var to := Vector2(w * 0.80, h * 0.44)
+	var way := func(u: float) -> Vector2: return from.lerp(to, u) + Vector2(0, -170.0 * sin(u * PI))
+	var u := smoothstep(0.4, 3.9, flight)
+	for i in 60:
+		if i % 2 == 0 and i / 60.0 < u:
+			draw_line(way.call(i / 60.0), way.call((i + 1) / 60.0), Color(1, 1, 1, a), 5.0, true)
+	var here: Vector2 = way.call(u)
+	draw_set_transform(here, (way.call(minf(u + 0.01, 1.01)) as Vector2 - here).angle(), Vector2(1.6, 1.6))
+	draw_colored_polygon(PackedVector2Array([Vector2(30, 0), Vector2(20, -5), Vector2(6, -5), Vector2(-10, -30), Vector2(-18, -30), Vector2(-8, -5), Vector2(-22, -4), Vector2(-30, -13), Vector2(-35, -13), Vector2(-31, 0),
+		Vector2(-35, 13), Vector2(-30, 13), Vector2(-22, 4), Vector2(-8, 5), Vector2(-18, 30), Vector2(-10, 30), Vector2(6, 5), Vector2(20, 5)]), Color(1, 1, 1, a))
+	draw_set_transform(Vector2.ZERO)
+	for c: Array in [[from, City.at("name"), VIOLET], [to, City.ALL["miami" if City.now == "westbrook" else "westbrook"].name, Color(0.95, 0.30, 0.50)]]:
+		draw_circle(c[0], 9.0, Color(1, 1, 1, a))
+		_painted(c[0] + Vector2(0, 56), c[1], 40, Color(c[2], a), -0.04, 1.0, Color(1, 1, 1, a))
+	_text(Vector2(0, h - 46), "Five seats, none of them together.", 30, Color(1, 1, 1, a * smoothstep(0.8, 1.4, flight)), HORIZONTAL_ALIGNMENT_CENTER, w)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, smoothstep(3.9, 4.35, flight)))
 
 
 func _draw_title(w: float) -> void:
@@ -502,7 +574,7 @@ func _draw_card(w: float) -> void:
 	var grow := 1.0 + 0.7 * (1.0 - _slap(_card_t - 0.08, 0.24))
 	draw_set_transform(c + Vector2(-172, 10), 0.06, Vector2(grow, grow))
 	draw_circle(Vector2.ZERO, 84.0, Color(1, 1, 1, a))
-	draw_texture_rect(_faces[_card.face], Rect2(-78, -78, 156, 156), false, Color(1, 1, 1, a))
+	draw_texture_rect(_pic(_card.face), Rect2(-78, -78, 156, 156), false, Color(1, 1, 1, a))
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -646,14 +718,18 @@ func _draw_map() -> void:
 	_map.draw_rect(Rect2(Vector2.ZERO, MAP.size), Color(0.15, 0.13, 0.20, 0.88))
 	_map.draw_set_transform_matrix(Transform2D(p.yaw, Vector2(PER_M, PER_M), 0.0, mid) * Transform2D(0.0, -me))
 	var near := Rect2(me - Vector2(55, 55), Vector2(110, 110))
-	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.07, 0.06, 0.10)]]:
-		for r: Array in plan[part[0]]:
+	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.42, 0.34, 0.30)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.07, 0.06, 0.10)]]:
+		for r: Array in plan.get(part[0], []):
 			var box := Rect2(r[0], r[1], r[2], r[3])
 			if near.intersects(box):
 				_map.draw_rect(box, part[1])
-	_map.draw_rect(Rect2(plan.house[0], -plan.house[3], plan.house[2] - plan.house[0], plan.house[3] - plan.house[1]), Color(0.42, 0.27, 0.12))
-	_map.draw_rect(Rect2(8, 9, 20, 16), Color(0.10, 0.34, 0.34))
-	_map.draw_rect(Rect2(28, 9, 24, 16), Color(0.24, 0.18, 0.34))
+	if plan.has("house"):
+		_map.draw_rect(Rect2(plan.house[0], -plan.house[3], plan.house[2] - plan.house[0], plan.house[3] - plan.house[1]), Color(0.42, 0.27, 0.12))
+		_map.draw_rect(Rect2(28, 9, 24, 16), Color(0.24, 0.18, 0.34))
+	_map.draw_rect(City.at("base"), Color(0.10, 0.34, 0.34))
+	for c: Array in [["pool", Color(0.14, 0.50, 0.58)], ["boat", Color(0.62, 0.60, 0.72)]]:
+		for r: Array in plan.get(c[0], []):
+			_map.draw_rect(Rect2(r[0], r[1], r[2], r[3]), c[1])
 	for q in game.people:
 		if q.law():
 			var at := Vector2(q.global_position.x, q.global_position.z)

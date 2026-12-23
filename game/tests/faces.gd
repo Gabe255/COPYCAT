@@ -21,12 +21,16 @@ func _ready() -> void:
 		looks.append(["people/officer", "_%d" % i])
 	for i in 12:
 		looks.append_array([["people/guy", "_%d" % i], ["people/lady", "_%d" % i]])
-	for i in 6:
+	for i in 9:
+		looks.append_array([["people/shore", "_%d" % i], ["people/sun", "_%d" % i]])
+	looks.append(["people/vincent", "_0"])
+	for i in [0, 1, 2, 3, 4, 5, 7]:
 		looks.append(["people/suit", "_%d" % i])
 	for i in 4:
 		looks.append(["people/blazer", "_%d" % i])
 	if OS.get_environment("ONLY") != "":
-		looks = looks.filter(func(l: Array) -> bool: return OS.get_environment("ONLY") in l[0])
+		looks = looks.filter(func(l: Array) -> bool: return (l[0] + l[1]).get_file() in OS.get_environment("ONLY").split(","))
+	await get_tree().create_timer(0.6).timeout
 	for l: Array in looks:
 		var a := Avatar.new()
 		a.who = l[0]
@@ -51,6 +55,16 @@ func _ready() -> void:
 				c.a = clampf(139.5 - Vector2(x - 139.5, y - 139.5).length(), 0.0, 1.0)
 				im.set_pixel(x, y, c)
 		im.save_png("res://assets/faces/%s.png" % (l[0] + l[1]).get_file())
+		if l[0] == "people/vincent":                                         # and one for when he talks, framed by art/ui.py
+			env.environment.background_color = Color(0.13, 0.11, 0.17)
+			cam.fov = 13.0
+			cam.position = Vector3(0.22, eyes - 0.02, 1.72)
+			cam.look_at(Vector3(0.0, eyes - 0.035, 0.0))
+			await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("res://../art/vincent.png")
+			cam.rotation = Vector3.ZERO
+			cam.fov = 16.0
 		a.queue_free()
 	if OS.get_environment("OUT") != "":
 		env.environment.background_color = Color(0.36, 0.33, 0.42)

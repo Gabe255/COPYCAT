@@ -30,9 +30,9 @@ static func ready(on: Node) -> void:
 		_spare.append(p)
 	for named: String in ["step", "take", "cash", "shift", "whistle", "caught", "clear", "horn", "crash", "dead", "shot", "boom", "zap", "empty", "reload", "thud", "door", "glass", "sticker", "win", "tick", "panic"]:
 		_all[named] = load("res://assets/sound/%s.ogg" % named)
-	_calm = _loop("night", -13.0)
+	_calm = _loop(City.at("calm"), -13.0)
 	_hunt = _loop("chase", -60.0)
-	_party = _loop("party", -60.0)
+	_party = _loop(City.at("party"), -60.0)
 	_crowd = _loop("crowd", -60.0)
 	_drive = _loop("drive", -60.0)
 	_heist = _loop("heist", -60.0)
@@ -49,7 +49,7 @@ static func _loop(named: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = load("res://assets/sound/%s.ogg" % named)
 	(p.stream as AudioStreamOggVorbis).loop = true
-	p.bus = "Music" if named in ["night", "chase", "party", "drive", "heist"] else "Sound"
+	p.bus = "Music" if named in ["night", "chase", "party", "drive", "heist", "coast", "gala"] else "Sound"
 	p.volume_db = db
 	_on.add_child(p)
 	p.play()

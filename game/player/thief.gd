@@ -158,6 +158,9 @@ func copy(q: Person) -> void:
 		return
 	player.body.reach = 1.0
 	player.turn_to(q.global_position)
+	if q.gloves:
+		game.note("Gloves", "low", "there is nothing of him to touch")
+		return
 	var n := -1
 	for i in faces.size():
 		if faces[i].look == q.look():

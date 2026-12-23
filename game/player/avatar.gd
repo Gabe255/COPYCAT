@@ -47,7 +47,7 @@ var skel: Skeleton3D
 var stride_phase := 0.0
 var steps := 0                   # counts footfalls, for sounds
 var sneaking := false
-enum { STAND, GROOVE, SWAY, BOUNCE, DECKS, TALK, CUP, HANDS, COWER }
+enum { STAND, GROOVE, SWAY, BOUNCE, DECKS, TALK, CUP, HANDS, COWER, SIT }
 var act := STAND                 # what he does when he is not going anywhere
 var _dance := 0.0
 var reach := 0.0                 # set to 1 to put a hand out and take it back
@@ -94,7 +94,7 @@ func wear(new_who: String, new_skin: String) -> void:
 	_mats.clear()
 	fresh = true
 	gun = null
-	scale = Vector3.ONE * {"jade/jade": 0.92, "people/lady": 0.93}.get(who, 1.0)
+	scale = Vector3.ONE * {"jade/jade": 0.92, "people/lady": 0.93, "people/sun": 0.93}.get(who, 1.0)
 	var body: Node3D = load("res://assets/%s.glb" % who).instantiate()
 	add_child(body)
 	skel = body.find_children("*", "Skeleton3D", true, false)[0]
@@ -259,17 +259,19 @@ func pose(amp: float) -> void:
 	var moving := d if act in [GROOVE, SWAY, BOUNCE] else 0.0
 	var groove := sin(Sound.beat * PI) * moving             # side to side, one side a beat
 	var dip := (0.5 + 0.5 * cos(Sound.beat * TAU)) * d      # knees give on the beat
-	sink -= dip * [0.0, 0.05, 0.035, 0.075, 0.018, 0.0, 0.0, 0.0, 0.0][act]
+	sink -= dip * [0.0, 0.05, 0.035, 0.075, 0.018, 0.0, 0.0, 0.0, 0.0, 0.0][act]
 	var lie := _down * _down if down else smoothstep(0.35, 1.0, _down)       # flat out, or on the way back up
 	var rise_up := 0.0 if down else sin(clampf(_down * 1.25, 0.0, 1.0) * PI)
 	if act == COWER:
 		sink -= 0.34 * d
+	elif act == SIT:
+		sink -= 0.43 * d
 	sink -= 0.36 * rise_up * (1.0 - lie)
 	var hip := 0.93 + sink
 	var yaw := -deg_to_rad(_mix(HIP_YAW)) * cos(wave) * go * amp + (0.16 if act == GROOVE else 0.08) * groove
 	var roll := deg_to_rad(_mix(HIP_ROLL)) * cos(wave - 1.25) * go * amp + 0.045 * shift + (0.10 if act == SWAY else 0.03) * groove
 	var push := _push * (1.0 - _air)
-	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16) + 0.62 * _low + (0.75 * d if act == COWER else 0.0) + 0.5 * rise_up * (1.0 - lie)
+	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16) + 0.62 * _low + (0.75 * d if act == COWER else 0.12 * d if act == SIT else 0.0) + 0.5 * rise_up * (1.0 - lie)
 	var bank := clampf(push.x * -0.020, -0.24, 0.24)
 	var rise := clampf(velocity.y / 5.0, -1.0, 1.0)
 
@@ -278,6 +280,8 @@ func pose(amp: float) -> void:
 		var q := fposmod(p + (0.0 if side > 0.0 else 0.5), 1.0)
 		var stand := Vector2(-0.027 + 0.035 * side * idle, 0.11)
 		stand.y += 0.05 * maxf(groove * side, 0.0)
+		if act == SIT:
+			stand = stand.lerp(Vector2(0.46 if side > 0.0 else 0.38, 0.11), d)
 		var foot := stand.lerp(_ankle(q, hip, amp), go)
 		var sole := _curve(PITCH, q) * amp * go
 		# solve hip and knee so the ankle is exactly there
@@ -321,6 +325,7 @@ func pose(amp: float) -> void:
 				TALK: arm = Vector3(0.40 + 0.28 * say, 1.35 + 0.35 * say, 0.12) if side < 0.0 else arm
 				HANDS: arm = Vector3(2.62 + 0.03 * sin(_t * 19.0), 0.75, 0.02)
 				COWER: arm = Vector3(2.30, 2.05, 0.30)
+				SIT: arm = Vector3(0.50 + 0.10 * say, 0.75 + 0.22 * say, 0.10)
 				CUP: arm = Vector3(lerpf(0.45, 1.05, _sip()), lerpf(1.35, 2.05, _sip()), 0.20) if side < 0.0 else arm
 			flex = lerpf(flex, arm.x, d)
 			bend = lerpf(bend, arm.y, d)

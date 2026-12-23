@@ -18,6 +18,7 @@ var gate := -1
 var _stars: Array[MeshInstance3D] = []
 var _rings: Array[MeshInstance3D] = []
 var _open := false
+var _all := {}                     # the same, for every city
 
 
 func busy() -> bool:
@@ -25,14 +26,18 @@ func busy() -> bool:
 
 
 func keep() -> Dictionary:
-	return {"found": found, "listed": listed, "best": best, "wins": wins}
+	_all[City.now] = {"found": found, "best": best, "wins": wins}
+	_all["listed"] = listed
+	return _all
 
 
 func restore(d: Dictionary) -> void:
-	found = d.get("found", {})
+	_all = {"westbrook": d.duplicate()} if d.has("found") else d      # from before there was a second city
 	listed = int(d.get("listed", 0))
-	best = d.get("best", 0.0)
-	wins = int(d.get("wins", 0))
+	var here: Dictionary = _all.get(City.now, {})
+	found = here.get("found", {})
+	best = here.get("best", 0.0)
+	wins = int(here.get("wins", 0))
 	for i in _stars.size():
 		_stars[i].visible = _open and not found.has(str(i))
 
@@ -66,6 +71,11 @@ func _ready() -> void:
 		m.visible = false
 		add_child(m)
 		_rings.append(m)
+	var cab := Node3D.new()
+	cab.position = City.at("airport")
+	add_child(cab)
+	var away: String = "miami" if City.now == "westbrook" else "westbrook"
+	game.uses.append({"verb": "FLY", "name": "to %s" % City.ALL[away].name, "node": cab, "near": 2.2, "secs": 0.6, "do": game.fly.bind(away), "when": func() -> bool: return game.story.step > 6 and not game.story.on and game.heat == 0 and game.player.thief.bag.is_empty()})
 	game.uses.append({"verb": "SHOP", "name": "with Dre", "node": game.story.dre, "near": 2.4, "secs": 0.15, "do": func() -> void: game.menu.open("shop"), "when": func() -> bool: return _open and game.player.thief.bag.is_empty() and not game.story.on})
 
 

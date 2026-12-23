@@ -18,12 +18,15 @@ func _ready() -> void:
 	cam.fov = 20.0
 	add_child(cam)
 	var all: Array[Avatar] = []
-	for k: Array in [["miles/miles", "_body"], ["people/officer", "_0"], ["people/officer", "_1"], ["people/officer", "_2"], ["people/guy", "_0"], ["people/guy", "_1"], ["people/guy", "_2"], ["people/lady", "_0"], ["people/lady", "_1"], ["people/lady", "_2"]]:
+	var all_of := [["miles/miles", "_body"], ["people/officer", "_0"], ["people/officer", "_1"], ["people/officer", "_2"], ["people/guy", "_0"], ["people/guy", "_1"], ["people/guy", "_2"], ["people/lady", "_0"], ["people/lady", "_1"], ["people/lady", "_2"]]
+	if OS.get_environment("WHO") != "":                                 # WHO=shore_0,sun_2
+		all_of = Array(OS.get_environment("WHO").split(",")).map(func(w: String) -> Array: return ["people/" + w.get_slice("_", 0), "_" + w.get_slice("_", 1)])
+	for k: Array in all_of:
 		var a := Avatar.new()
 		a.who = k[0]
 		a.skin = k[1]
 		a.position.x = (all.size() - 4.5) * 0.95
-		a.scale = Vector3.ONE * (0.93 if "lady" in a.who else 1.0)
+		a.scale = Vector3.ONE * (0.93 if "lady" in a.who or "sun" in a.who else 1.0)
 		add_child(a)
 		all.append(a)
 	for shot: Array in [["line", Vector3(0, 0.95, 13.0), Vector3(0, 0.93, 0), 0.0, 0.0], ["back", Vector3(0, 0.95, 13.0), Vector3(0, 0.93, 0), PI, 0.0], ["cop", Vector3(-3.0, 1.62, 2.6), Vector3(-2.95, 1.55, 0), 0.35, 0.0], ["guy", Vector3(-0.0, 1.62, 2.6), Vector3(0.0, 1.55, 0), 0.35, 0.0], ["lady", Vector3(2.9, 1.55, 2.6), Vector3(2.9, 1.48, 0), 0.35, 0.0], ["run", Vector3(0, 0.95, 13.0), Vector3(0, 0.93, 0), 0.9, 5.5]]:
