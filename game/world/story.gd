@@ -250,7 +250,10 @@ func _job4() -> bool:
 
 func _job5() -> bool:
 	var p := game.player
-	await scene(["card", "trap"], Vector3(18.6, 1.5, 11.0), Vector3(23.2, 0.7, 16.6))
+	_card()
+	await scene(["card"], Vector3(22.75, 1.0, 15.75), Vector3(23.12, 0.62, 16.42))
+	face(kai, 0.4)
+	await scene(["trap"])
 	var guest := _stranger(Vector3(0.0, 0.3, 103.0))
 	goal("The big wheel, end of the pier. Come as yourself", func() -> Vector3: return guest.global_position, Color(0.85, 0.88, 0.95))
 	if not await until(func() -> bool: return game.heat == 0 and p.thief.now == 0 and _near(guest.global_position, 2.5) and not p.car):
@@ -280,23 +283,26 @@ func _job5() -> bool:
 		return false
 	say(["clear"])
 	goal("Everybody's on the roof", func() -> Vector3: return ROOF, TONES.kai)
-	_stand([Vector3(14.9, 17.45, -11.5), Vector3(19.6, 17.45, -11.5), Vector3(16.6, 17.45, -11.2)], [0.5, -0.5, 0.0], [Avatar.CUP, Avatar.CUP, Avatar.TALK])
+	_stand([Vector3(15.3, 17.45, -12.0), Vector3(18.9, 17.45, -12.0), Vector3(16.5, 17.45, -11.8)], [0.35, -0.35, 0.05], [Avatar.CUP, Avatar.CUP, Avatar.TALK])
 	if not await until(func() -> bool: return _near(ROOF, 5.5) and not p.car):
 		return false
 	game.scene = true
-	p.global_position = Vector3(18.0, 17.45, -11.3)
+	p.global_position = Vector3(17.75, 17.45, -11.8)
 	p.reset_physics_interpolation()
 	p.body.rotation.y = 0.0
 	if p.thief.now > 0:
 		p.thief.become(0, true)
-	for v: Array in [["knew", Vector3(18.7, 19.1, -9.6), Vector3(17.6, 18.95, -11.4), Vector3(-0.05, 0, 0)], ["how", Vector3(15.8, 19.1, -9.4), Vector3(16.9, 18.95, -11.4), Vector3(0.05, 0, 0)],
-			["good_week", Vector3(18.4, 19.2, -9.7), Vector3(19.6, 18.95, -11.5), Vector3(0.04, 0, 0)], ["photo", Vector3(17.2, 19.0, -7.6), Vector3(17.2, 18.6, -11.4), Vector3(0, 0.02, -0.08)]]:
+	for v: Array in [["knew", Vector3(18.5, 19.1, -10.0), Vector3(17.3, 18.95, -11.9), Vector3(-0.05, 0, 0)], ["how", Vector3(15.7, 19.1, -9.9), Vector3(16.8, 18.95, -11.9), Vector3(0.05, 0, 0)],
+			["good_week", Vector3(18.0, 19.2, -10.1), Vector3(19.1, 18.95, -12.1), Vector3(0.04, 0, 0)], ["photo", Vector3(17.1, 19.0, -8.3), Vector3(17.1, 18.55, -11.9), Vector3(0, 0.02, -0.06)]]:
 		shot(v[1], v[2], v[3])
 		game.talk(v[0], false, true)
 		await hush()
 	Sound.play("tick")
 	game.hud.flash(1.0)
-	shot(Vector3(17.2, 18.8, -7.2), Vector3(17.2, 18.55, -11.4), Vector3.ZERO, 40.0)
+	dre.body.act = Avatar.HANDS
+	jade.body.act = Avatar.STAND
+	kai.body.act = Avatar.STAND
+	shot(Vector3(17.1, 18.9, -8.6), Vector3(17.1, 18.5, -11.9), Vector3.ZERO, 42.0)
 	await _wait(1.2)
 	game.hud.title("End of Act One", "somebody is counting your faces", Color(0.50, 0.24, 0.92))
 	await _wait(3.4)
@@ -439,6 +445,30 @@ func _gone(guest: Person) -> void:
 	shot(game.player.global_position + Vector3(0, 2.1, 0) + at.direction_to(game.player.global_position) * 2.6, at + Vector3(0, 1.0, 0), Vector3(0, 0.05, 0), 50.0)
 	await _wait(1.5)
 	cut()
+
+
+## What he left on Dre's table: black, with a mirror where the name should be.
+func _card() -> void:
+	var card := Node3D.new()
+	card.position = Vector3(23.12, 0.585, 16.42)
+	card.rotation.y = 0.5
+	var paper := BoxMesh.new()
+	paper.size = Vector3(0.19, 0.006, 0.115)
+	var glass := CylinderMesh.new()
+	glass.top_radius = 0.034
+	glass.bottom_radius = 0.034
+	glass.height = 0.008
+	for part: Array in [[paper, Color(0.03, 0.02, 0.05), 0.0], [glass, Color(0.86, 0.90, 1.0), 1.0]]:
+		var m := MeshInstance3D.new()
+		m.mesh = part[0]
+		var paint := StandardMaterial3D.new()
+		paint.albedo_color = part[1]
+		paint.emission_enabled = part[2] > 0.0
+		paint.emission = Color(0.55, 0.58, 0.75)
+		m.material_override = paint
+		card.add_child(m)
+	add_child(card)
+	_extras.append(card)
 
 
 func _stranger(at: Vector3) -> Person:

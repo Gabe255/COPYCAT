@@ -344,7 +344,10 @@ func _draw() -> void:
 	if t.bag:
 		_text(Vector2(w - 330, 92), "$%d in the bag" % t.worth(), 25, GOLD, HORIZONTAL_ALIGNMENT_RIGHT, 300)
 	if goal:
-		_text(Vector2(MAP.position.x + MAP.size.x + 20 + (0 if game.player.touch.pad else 40), 56), goal, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w * 0.5 - 420.0 if game.heat > 0 else 520.0)
+		if game.heat > 0:
+			_text(Vector2(w * 0.5 - 330, 136), goal, 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 660)
+		else:
+			_text(Vector2(MAP.position.x + MAP.size.x + 20 + (0 if game.player.touch.pad else 40), 56), goal, 28, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, w - 700.0)
 	# heat: how many eyes are open
 	if game.heat > 0:
 		for i in 5:

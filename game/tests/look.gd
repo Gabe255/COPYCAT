@@ -39,6 +39,16 @@ func _ready() -> void:
 			game.story.shot(Vector3(12.0, 2.6, 23.5), Vector3(22.5, 1.0, 14.5), Vector3.ZERO, 60.0)
 			await _wait(0.4)
 			await _shot("c_all")
+		"views", "views2":
+			var at := [[Vector3(-14, 1.7, 6.5), Vector3(14, 3.5, -8)], [Vector3(-66, 1.7, 7), Vector3(-88, 6, -4)], [Vector3(38, 1.7, -28), Vector3(30, 2.5, -40)], [Vector3(6, 1.7, 40), Vector3(-10, 5, 62)],
+				[Vector3(88, 1.7, 12), Vector3(110, 5, -2)], [Vector3(110.5, 1.7, 9), Vector3(121, 2.2, -8)], [Vector3(75, 1.7, -58), Vector3(40, 5, -70)], [Vector3(24.5, 1.8, 11), Vector3(12, 1.6, 23)]]
+			game.hud.visible = false
+			for i in 4:
+				var v: Array = at[i + (4 if only == "views2" else 0)]
+				game.story.shot(v[0], v[1], Vector3.ZERO, 62.0)
+				p.global_position = v[0] + Vector3(0, -1.5, 0) + (v[0] - v[1]).normalized() * Vector3(4, 0, 4)
+				await _wait(0.8)
+				await _shot("v%s%d" % ["" if only == "views" else "b", i])
 		"scenes":
 			game.story.step = 2
 			game.story.face(game.story.jade, 0.5)
@@ -74,15 +84,11 @@ func _ready() -> void:
 			p.global_position = Story.JOBS[5][3]
 			await _wait(0.6)
 			await _shot("r_card")
-			while game.scene:
-				game.hud.skip = true
-				await get_tree().process_frame
+			await _skip(game)
 			p.global_position = Vector3(0, 0.4, 101)
 			await _wait(1.5)
 			await _shot("r_wheel")
-			while game.scene:
-				game.hud.skip = true
-				await get_tree().process_frame
+			await _skip(game)
 			await _wait(0.9)
 			await _shot("r_chase")
 			var ride: Car = game.traffic.cars.filter(func(c: Car) -> bool: return c.tag == "job")[0]
@@ -93,6 +99,7 @@ func _ready() -> void:
 			p.get_out()
 			p.global_position = Vector3(17, 17.6, -14)
 			for n: String in ["knew", "how", "good_week", "photo"]:
+				get_viewport().disable_3d = true
 				while Lines.ALL[n][0] != game.hud._who or not game.scene:
 					await get_tree().process_frame
 				await _wait(0.7)
@@ -101,6 +108,13 @@ func _ready() -> void:
 			await _wait(2.6)
 			await _shot("r_photo2")
 	get_tree().quit()
+
+
+func _skip(game: Game) -> void:
+	get_viewport().disable_3d = true
+	while game.scene:
+		game.hud.skip = true
+		await get_tree().process_frame
 
 
 func _wait(secs: float) -> void:
