@@ -31,6 +31,14 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	game.player.touch.menu_requested.connect(_touch_menu)
+
+
+func _touch_menu(requested: String) -> void:
+	if page != "" or game.title or game.out_of_play() or get_tree().paused:
+		return
+	if requested in ["pause", "map"]:
+		open(requested)
 
 
 func open(to: String, back := "") -> void:
@@ -90,6 +98,7 @@ func _list() -> void:
 			_row("Phone", func() -> void: open("phone", "pause"), "%d new" % game.life.inbox.filter(_new).size() if game.life.inbox.any(_new) else "")
 			_row("Map", func() -> void: open("map", "pause"))
 			_row("Settings", func() -> void: open("settings", "pause"))
+			_row("Report a problem", _report_problem, "", Callable(), "Opens the public bug report page. No game data is sent automatically.")
 			_row("Save and quit", _quit)
 			_careful()
 		"settings":
@@ -215,6 +224,16 @@ func _draw_wall(inn: float) -> void:
 func _play(fresh: bool) -> void:
 	page = ""
 	game.start(fresh)
+
+
+func _report_problem() -> void:
+	var target := "https://github.com/Gabe255/COPYCAT/issues/new"
+	var heading := "COPYCAT bug report"
+	var description := "What happened?\n\nExpected behavior:\n\nDevice and browser (optional):\n\nBuild version (if known):\n"
+	var url := target + "?title=" + heading.uri_encode() + "&body=" + description.uri_encode()
+	var err := OS.shell_open(url)
+	if err != OK:
+		DisplayServer.clipboard_set(url)
 
 
 func _quit() -> void:
