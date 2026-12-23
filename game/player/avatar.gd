@@ -79,6 +79,8 @@ var _slung := 0.0                 # the bag goes on his back when the gun needs 
 var _aim := 0.0
 var _down := 0.0
 var _turn := 0.0
+var _spin := 0.0                  # how fast he is turning, and which way he faced a moment ago
+var _faced := 0.0
 var _low := 0.0
 static var speaker: Avatar       # whoever is talking in a scene; everyone near turns to them
 static var spoke: Avatar         # and who it was before
@@ -334,6 +336,10 @@ func _process(dt: float) -> void:
 	var flat := Vector3(velocity.x, 0.0, velocity.z) / scale.x
 	var speed := flat.length()
 	if dt > 0.0:
+		_spin = lerpf(_spin, absf(wrapf(global_rotation.y - _faced, -PI, PI)) / dt, 1.0 - exp(-10.0 * dt))
+		_faced = global_rotation.y
+		if grounded and speed < 0.6 and _spin > 0.8 and act == STAND and not down:
+			speed = minf(_spin * 0.24, 0.95)            # small steps on the spot, or his feet would slide round
 		var acc := (flat - _was) / dt
 		acc = acc.limit_length(14.0)
 		var here := global_basis.inverse() * acc

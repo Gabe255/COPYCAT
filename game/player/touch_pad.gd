@@ -106,7 +106,7 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	if not active:
 		if not driving:
-			_draw_copy(size - Vector2(104, 104), 60.0, "Y" if pad else "F")
+			_draw_copy(size - Vector2(104, 104), 60.0, Player.called("copy", pad))
 		return
 	var home := _home if _move_id >= 0 else Vector2(150.0, size.y - 128.0)
 	draw_circle(home, R, INK)

@@ -46,6 +46,8 @@ func _ready() -> void:
 		piece.add_child(body)
 	_water()
 	_shafts()
+	if FileAccess.file_exists(City.file("fronts.json")):
+		add_child(Clutter.new())
 	_steam()
 	if City.now == "westbrook":
 		_on_the_lift()

@@ -32,6 +32,20 @@ func _ready() -> void:
 	await _press("ui_down")
 	await _press("ui_accept")
 	_ok(game.menu.page == "settings", "settings")
+	game.menu.open("keys", "settings")
+	game.menu._ready_at = 0
+	game.menu.rows[0].act.call()
+	var key := InputEventKey.new()
+	key.physical_keycode = KEY_F                      # where COPY was
+	key.pressed = true
+	game.menu._input(key)
+	_ok(Player.called("act", false) == "F" and Player.called("copy", false) == "E" and Save.prefs.keys.size() == 2, "his own buttons: the two change places")
+	Save.load_prefs()
+	_ok(Player.called("act", false) == "F", "and they are remembered")
+	game.menu._as_new()
+	_ok(Player.called("act", false) == "E" and Player.called("copy", false) == "F", "and all put back")
+	game.menu.open("settings", "pause")
+	await _wait(0.2)
 	await _press("ui_right")
 	_ok(is_equal_approx(Player.look_speed, 1.1), "look speed %.1f" % Player.look_speed)
 	await _press("ui_cancel")

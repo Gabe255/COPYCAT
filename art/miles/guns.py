@@ -1,4 +1,4 @@
-"""The guns, and the things he hides in: blender -b -P guns.py -- out_folder [size] [samples] [guns|props]. Side profiles cut from plate, bevelled, then dirt, wear and grain baked into one picture.
+"""The guns, and the things he hides in: blender -b -P guns.py -- out_folder [size] [samples] [guns|props|street]. Side profiles cut from plate, bevelled, then dirt, wear and grain baked into one picture.
 Centimetres, the hand at the origin, barrel along +x, z up. Writes <set>.glb (one mesh each; vertex colour = roughness, metal, glow) and <set>.png."""
 import sys, math, random
 import bpy, bmesh
@@ -7,7 +7,8 @@ import numpy as np
 A = sys.argv[sys.argv.index("--") + 1:]; OUT, SIZE, SAMPLES, SET = A[0], int((A + [2048])[1]), int(A[2]) if len(A) > 2 else 24, A[3] if len(A) > 3 else "guns"; pi = math.pi
 #           paint, roughness, metal, glow, what the surface is made of
 MATS = dict(blue=((.050, .055, .070), .30, 1, 0, "metal"), steel=((.44, .45, .47), .24, 1, 0, "metal"), dark=((.022, .022, .026), .55, 0, 0, "grip"), poly=((.030, .031, .036), .62, 0, 0, "cast"), wood=((.235, .085, .032), .38, 0, 0, "wood"), pale=((.36, .19, .085), .42, 0, 0, "wood"),
-            brass=((.72, .46, .16), .25, 1, 0, "metal"), red=((.42, .030, .022), .45, 0, 0, "cast"), pink=((.80, .070, .24), .40, 0, 0, "cast"), sun=((.85, .42, .035), .42, 0, 0, "cast"), bore=((.004, .004, .005), .9, 0, 0, "cast"), glass=((.05, .16, .30), .04, 0, .35, "cast"), cyan=((.10, .85, 1.0), .3, 0, 1, "cast"), hot=((1., .16, .06), .3, 0, 1, "cast"), canvas=((.050, .046, .062), .85, 0, 0, "cloth"), strap=((.30, .10, .62), .70, 0, 0, "cloth"), note=((.30, .46, .27), .80, 0, 0, "cast"), rubber=((.055, .055, .065), .7, 0, 0, "cast"), sack=((.52, .45, .34), .85, 0, 0, "cloth"), towel=((.62, .60, .58), .9, 0, 0, "cloth"), aqua=((.10, .42, .44), .9, 0, 0, "cloth"), eye=((.88, .88, .84), .3, 0, .42, "cast"))
+            brass=((.72, .46, .16), .25, 1, 0, "metal"), red=((.42, .030, .022), .45, 0, 0, "cast"), pink=((.80, .070, .24), .40, 0, 0, "cast"), sun=((.85, .42, .035), .42, 0, 0, "cast"), bore=((.004, .004, .005), .9, 0, 0, "cast"), glass=((.05, .16, .30), .04, 0, .35, "cast"), cyan=((.10, .85, 1.0), .3, 0, 1, "cast"), hot=((1., .16, .06), .3, 0, 1, "cast"), canvas=((.050, .046, .062), .85, 0, 0, "cloth"), strap=((.30, .10, .62), .70, 0, 0, "cloth"), note=((.30, .46, .27), .80, 0, 0, "cast"), rubber=((.055, .055, .065), .7, 0, 0, "cast"), sack=((.52, .45, .34), .85, 0, 0, "cloth"), towel=((.62, .60, .58), .9, 0, 0, "cloth"), aqua=((.10, .42, .44), .9, 0, 0, "cloth"), eye=((.88, .88, .84), .3, 0, .42, "cast"),
+            bin=((.007, .007, .010), .20, 0, 0, "cast"), card=((.40, .245, .12), .85, 0, 0, "cast"), teal=((.030, .27, .30), .32, 0, 0, "cast"), leaf=((.075, .24, .085), .70, 0, 0, "cast"), lamp=((.95, .90, .74), .3, 0, .8, "cast"), rust=((.30, .085, .11), .92, 0, 0, "cloth"), stone=((.34, .32, .31), .8, 0, 0, "cast"), chalk=((.030, .040, .042), .9, 0, 0, "cast"))
 NAMES = list(MATS); parts = []
 
 
@@ -210,6 +211,115 @@ def eyes():
 def coin(): turn([(-.35, 0), (-.35, 2.3), (-.28, 2.5), (.28, 2.5), (.35, 2.3), (.35, 0)], "brass", 0, n=32); [turn([(s * .34, 0), (s * .34, 1.7), (s * .42, 1.7), (s * .42, 1.4), (s * .36, 1.35), (s * .36, 0)], "brass", 0, n=24) for s in (-1, 1)]
 
 
+# ---- what stands about on the pavement: feet at z 0, its back towards +y
+def bent(pts, r, c, n=8):
+    """Tube through corners."""
+    bm = bmesh.new(); P = [np.array(p, float) for p in pts]; rows = []
+    for i, p in enumerate(P):
+        d = P[min(i + 1, len(P) - 1)] - P[max(i - 1, 0)]; d /= np.linalg.norm(d); u = np.cross(d, [.13, .31, .94]); u /= np.linalg.norm(u); w = np.cross(d, u); rows.append([bm.verts.new(p + (u * math.cos(a) + w * math.sin(a)) * r) for a in np.arange(n) * 2 * pi / n])
+    for p, q in zip(rows, rows[1:]): [bm.faces.new((p[i], p[(i + 1) % n], q[(i + 1) % n], q[i])) for i in range(n)]
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1]); return solid(bm, c, 0)
+
+
+def vender():
+    """Cold drinks, warm light."""
+    hole = gone(block(-8, -39, 112, 62, 30, 108, "bore")); block(0, 0, 95, 96, 76, 178, "teal", 2.4, cuts=[hole]); block(0, 0, 4, 88, 66, 8, "bore", 1.); block(-8, -23.5, 112, 60, 1, 106, "lamp")
+    for k in range(5):
+        block(-8, -30, 62 + k * 21, 61, 14, 1.4, "steel", .2)
+        for i in range(6): turn([(0, 2.6), (.8, 3.3), (10.4, 3.3), (11.6, 2.5), (11.6, 0)], ("red", "sun", "aqua", "pink", "note", "brass")[(k * 5 + i * (1 + k % 2)) % 6], 62.7 + k * 21, -31, -33 + i * 10, 12, axis="z")
+    [block(x, -38.4, 112, 3, 1.6, 112, "steel", .5) for x in (-41, 25)]; [block(-8, -38.4, z, 69, 1.6, 3, "steel", .5) for z in (57, 167)]
+    block(0, -38.6, 176, 86, 1.4, 11, "hot", .4); block(-8, -38.4, 32, 60, 2, 22, "bore", 1.); block(-8, -39.4, 40, 60, 1, 3, "steel", .3); block(37, -38.6, 126, 13, 1.4, 34, "bore", .6); [block(33 + i % 3 * 4, -39.6, 134 - i // 3 * 5, 2.6, .9, 3.2, "lamp", .3) for i in range(12)]; block(37, -39, 98, 9, 1.4, 5, "steel", .4); block(37, -39.4, 148, 11, 1, 6, "cyan", .3)
+
+
+def sack_(x, y, r, h, c="bin", seed=0):
+    """A tied bag, sagging."""
+    q = random.Random(seed); k = [q.uniform(0, 6.3) for _ in range(5)]; bm = bmesh.new(); n = 44; rows = []
+    for t in np.linspace(0, 1, 19):
+        w = r * (math.sin(pi * min(t * .62 + .24, 1.)) ** .8 if t < .82 else .36 - (t - .82) * 1.3) if t < .93 else r * (.20 + (t - .93) * 2.); z = h * t * (1. if t < .93 else 1.05)
+        rows.append([bm.verts.new((x + (w * (1 + .10 * math.sin(3 * a + k[0] + t * 2) + .07 * math.sin(7 * a + k[1]) * (.4 + t) + .04 * math.sin(11 * a + k[2]))) * math.cos(a), y + (w * (1 + .10 * math.sin(3 * a + k[0] + t * 2) + .07 * math.sin(7 * a + k[1]) * (.4 + t))) * math.sin(a), max(z + 1.6 * math.sin(4 * a + k[3]) * t, 0))) for a in np.arange(n) * 2 * pi / n])
+    for p, q_ in zip(rows, rows[1:]): [bm.faces.new((p[i], p[(i + 1) % n], q_[(i + 1) % n], q_[i])) for i in range(n)]
+    bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1]); solid(bm, c, 0)
+
+
+def carton(x, y, z, a, b, h, turn_=0., open_=False):
+    c, s = math.cos(turn_), math.sin(turn_); before = len(parts); hole = gone(block(0, 0, h / 2 + 3, a - 2, b - 2, h, "bore")) if open_ else None
+    block(0, 0, h / 2, a, b, h, "card", .5, cuts=[hole] if hole else ())
+    if open_: [plate([(sx * a / 2, h), (sx * (a / 2 + 11), h - 9), (sx * (a / 2 + 11.4), h - 8.4), (sx * a / 2, h + .7)], b * .94, "card", .1) for sx in (-1, 1)]
+    else: block(0, 0, h + .1, 6, b + .3, .5, "sack", .1); block(0, -b / 2 - .1, h - 6, 6, .5, 12, "sack", .1)
+    block(a * .22, -b / 2 - .15, h * .4, a * .26, .4, h * .26, "towel", .05)
+    for o in [p[0] for p in parts[before:]] + ([hole] if hole else []): o.rotation_euler = (0, 0, turn_); o.location = (x, y, z)
+
+
+def bags():
+    for i, (x, y, r, h) in enumerate(((-52, 6, 30, 62), (2, 10, 34, 70), (54, 4, 29, 58), (-22, -28, 25, 46), (30, -30, 24, 44), (4, 4, 24, 104))): sack_(x, y, r, h, "bin" if i != 3 else "canvas", i) if i < 5 else None
+    carton(88, 14, 0, 38, 30, 28, .3, True)
+
+
+def boxes(): carton(-28, 6, 0, 62, 46, 44, .06); carton(34, 10, 0, 48, 40, 36, -.18); carton(-22, 8, 45, 46, 38, 32, .35); carton(36, 8, 37, 38, 34, 26, .12, True); carton(4, -34, 0, 34, 28, 22, .7)
+
+
+def crate_(x, y, z, c, a=0.):
+    before = len(parts); hole = gone(block(0, 0, 17, 29, 29, 30, "bore")); slots = [gone(block(sx, 0, 15, 5.4, 60, 9, "bore")) for sx in (-9, 0, 9)] + [gone(block(0, sy, 15, 60, 5.4, 9, "bore")) for sy in (-9, 0, 9)]
+    block(0, 0, 14, 32, 32, 28, c, .8, cuts=[hole] + slots); block(0, 0, 27, 34, 34, 2.4, c, .6, cuts=[hole]); block(0, 0, 2, 30, 30, 1.4, c, .3)
+    for o in [p[0] for p in parts[before:]] + [hole] + slots: o.rotation_euler = (0, 0, a); o.location = (x, y, z)
+
+
+def bottle(x, y, z, c): turn([(0, 2.6), (.5, 3.2), (13, 3.2), (17, 1.3), (22, 1.2), (22.4, 1.5), (23.4, 1.5), (23.4, 0)], c, z, y, x, 12, axis="z")
+
+
+def crates():
+    crate_(-20, 6, 0, "red", .05); crate_(-19, 7, 28.4, "strap", -.09); crate_(20, 8, 0, "teal", .12); [bottle(-19 + i % 3 * 8 - 8, 7 + i // 3 * 8 - 8, 31, ("note", "leaf", "pale")[i % 3]) for i in range(9) if i != 5]; [bottle(20 + i * 9 - 9, 10, 3, "leaf") for i in range(3)]; bottle(2, -20, 0, "note")
+
+
+def newsbox():
+    for x, c in ((-26, "red"), (26, "sun")):
+        hole = gone(block(x, -22, 84, 33, 12, 34, "bore")); block(x, 0, 74, 46, 38, 66, c, 2.2, cuts=[hole]); plate([(x - 23, 107), (x + 23, 107), (x + 20, 118), (x - 20, 118)], 38, c, 1.6); block(x, -16.5, 84, 32, .6, 33, "towel"); [block(x - 7 + (i % 2) * 14, -17, 96 - i // 2 * 5, 11, .5, 2, "bore") for i in range(8)]; block(x, -17.2, 98.5, 27, .6, 4, "bore")
+        block(x, -19.6, 60, 28, 1.6, 3, "steel", .4); block(x + 15, -19.6, 112, 6, 1.4, 6, "steel", .5); [turn([(0, 0), (0, 1.8), (43, 1.8), (43, 0)], "bore", 0, sy, x + sx, 10, axis="z") for sx in (-17, 17) for sy in (-13, 13)]; block(x, 0, 1, 44, 36, 2, "bore", .4)
+
+
+def couch():
+    """Free to a good home."""
+    c = "rust"; block(0, 6, 22, 196, 78, 26, c, 4., cuts=()); block(0, 38, 56, 190, 22, 60, c, 9.); [block(s * 92, 2, 40, 24, 88, 50, c, 9.) for s in (-1, 1)]; [parts[-1 - i][0].modifiers["edge"].__setattr__("segments", 4) for i in range(3)]
+    for i, x in enumerate((-54, 1, 55)): o = block(x, -4, 43 + (i == 1) * -2, 53, 66, 17, c, 6., lean=(0, .06, -.04)[i]); o.modifiers["edge"].segments = 4
+    for x in (-52, 2, 54): o = block(x, 24, 72, 52, 15, 42, c, 7.); o.modifiers["edge"].segments = 4
+    o = block(-60, 8, 66, 40, 13, 34, "sun", 6., lean=.35); o.modifiers["edge"].segments = 4; [block(x, y, 5, 7, 7, 10, "pale", .6) for x in (-88, 88) for y in (-28, 40)]; block(30, -36.5, 30, 34, .8, 24, "towel", .1); [block(30, -37.1, 36 - i * 7, (24, 18, 26)[i], .5, 2.4, "bore") for i in range(3)]
+
+
+def table():
+    turn([(72, 0), (72, 32), (73.6, 33), (75, 32.4), (75, 0)], "towel", 0, n=32, axis="z"); turn([(0, 22), (1.4, 22), (2.6, 4), (70, 2.4), (72, 9)], "bore", 0, n=20, axis="z"); turn([(75, 0), (75, 3.6), (84, 4.4), (84, 0)], "red", 0, 8, -10, 14, axis="z"); bottle(9, -6, 75, "leaf")
+    for s in (-1, 1):
+        x = s * 62; turn([(44, 0), (44, 19), (46.4, 19.6), (47.4, 18.6), (47.4, 0)], ("teal", "sun")[s > 0], 0, 0, x, 24, axis="z")
+        for a in (.8, 2.35, 3.93, 5.5): bent([(x + 13 * math.cos(a), 13 * math.sin(a), 45), (x + 19 * math.cos(a), 19 * math.sin(a), 0)], 1.1, "bore")
+        back = [(x + s * (17 + 5 * max(t - .3, 0)), 17 * math.cos(q), 46 + 40 * math.sin(q)) for q, t in ((q, q / pi) for q in np.linspace(0, pi, 15))]; bent(back, 1.3, "bore"); [bent([(x + s * 18, y, 47), (x + s * 20, y, 46 + 40 * (1 - (y / 17) ** 2) ** .5)], .8, "bore", 6) for y in (-8.5, 0, 8.5)]
+
+
+def planter():
+    turn([(0, 0), (0, 25), (4, 27), (38, 33), (40, 36), (47, 36), (47, 31), (41, 30), (41, 0)], "stone", 0, n=28, axis="z"); turn([(0, 0), (0, 29.6), (.6, 0)], "bore", 41, n=20, axis="z"); q = random.Random(7)
+    for i in range(74):
+        a = i * 2.4 + q.uniform(-.3, .3); up = q.uniform(.15, 1.25); L = q.uniform(30, 60); w = q.uniform(5, 8.5); d = np.array([math.cos(a) * math.cos(up), math.sin(a) * math.cos(up), math.sin(up)]); s = np.array([-math.sin(a), math.cos(a), 0]); bm = bmesh.new(); P = [np.array([0, 0, 42.]) + np.array([math.cos(a), math.sin(a), 0]) * 7 + d * L * t - np.array([0, 0, 24.]) * t * t for t in (.12, .45, .78, 1.)]; W_ = (1.2, w, w * .72, 0.)
+        up_ = np.cross(d, s) * -1.; up_ = up_ if up_[2] > 0 else -up_; rows = [[bm.verts.new(p + s * k * ww + up_ * lift) for k, lift in ((-1, 1.6), (0, 0), (1, 1.6))] for p, ww in zip(P[:3], W_)]; tip = bm.verts.new(P[3])
+        for a_, b_ in zip(rows, rows[1:]): [bm.faces.new((a_[j], a_[j + 1], b_[j + 1], b_[j])) for j in range(2)]
+        [bm.faces.new((rows[-1][j], rows[-1][j + 1], tip)) for j in range(2)]; g = bmesh.ops.duplicate(bm, geom=list(bm.faces)); bmesh.ops.translate(bm, vec=(0, 0, -.25), verts=[v for v in g["geom"] if isinstance(v, bmesh.types.BMVert)]); me = bpy.data.meshes.new("p")
+        dup = [f for f in g["geom"] if isinstance(f, bmesh.types.BMFace)]; first = [f for f in bm.faces if f not in dup]; bm.normal_update(); [f.normal_flip() for f in first if f.normal.z < 0]; [f.normal_flip() for f in dup if f.normal.z > 0]; bm.to_mesh(me); bm.free(); o = bpy.data.objects.new("p", me); bpy.context.scene.collection.objects.link(o); [me.materials.append(bpy.data.materials[m]) for m in NAMES]
+        for f in me.polygons: f.material_index = NAMES.index("leaf")
+        parts.append((o, ()))
+
+
+def board():
+    """What's on today."""
+    for s in (-1, 1):
+        o = [block(0, 0, 50, 58, 2.4, 100, "pale", .6), block(0, s * 1.5, 52, 48, .8, 80, "chalk", .1)]
+        if s < 0: o += [block(0, -2.0, 82, 36, .3, 4, "towel"), block(-6, -2.0, 72, 24, .3, 2.6, "sun"), block(4, -2.0, 64, 30, .3, 2.6, "towel"), plate([(9 * (1 if k % 2 == 0 else .42) * math.sin(k * pi / 5), 36 + 9 * (1 if k % 2 == 0 else .42) * math.cos(k * pi / 5)) for k in range(10)], .3, "pink", 0, -2.0), block(0, -2.0, 20, 40, .3, 2.6, "aqua")]
+        for q in o: q.rotation_euler = (s * .20, 0, 0); q.location = (0, s * 21, 0)
+
+
+def barrier():
+    for z in (52, 86): block(0, 0, z, 150, 3, 20, "towel", .5); [plate([(x - 9, z - 10.3), (x + 3, z - 10.3), (x + 11, z + 10.3), (x - 1, z + 10.3)], 3.5, "hot" if False else "sun", .1) for x in range(-60, 70, 27)]
+    for x in (-58, 58): [plate([(x - 2.4, 0), (x + 2.4, 0), (x + 2.4, 98), (x - 2.4, 98)], 3, "steel", .3, y) for y in (-3.6, 3.6)]; block(x, 0, 2, 7, 62, 4, "steel", .5)
+    [turn([(0, 0), (0, 6), (2, 6.6), (6, 6.6), (8, 6), (8, 0)], "hot", 98, 0, x, 18, axis="z") for x in (-58, 58)]
+    for x, y in ((98, -14), (-104, 6)): block(x, y, 1.6, 34, 34, 3.2, "bin", .8); turn([(3, 13), (66, 3), (68, 2.4), (68, 0)], "sun", 0, y, x, 22, axis="z"); turn([(28, 9.5), (44, 6.9), (44, 0)], "towel", 0, y, x, 22, axis="z")
+
+
 def paint(name):
     """Colour x dirt in the corners, bright metal on the edges, and grain."""
     (r, g, b), rough, metal, glow, kind = MATS[name]; m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = lambda k, **v: (lambda q: ([setattr(q, a, c) for a, c in v.items()], q)[1])(t.nodes.new("ShaderNode" + k)); L = t.links.new
@@ -218,7 +328,7 @@ def paint(name):
     def mix(f, a, b): q = N("Mix", data_type="RGBA"); [L(v, q.inputs[i]) if hasattr(v, "is_output") else setattr(q.inputs[i], "default_value", v if i == 0 else (*v, 1)) for i, v in ((0, f), (6, a), (7, b))]; return q.outputs[2]
     co = N("TexCoord").outputs["Object"]
     def noise(scale, detail=3., stretch=(1, 1, 1), warp=0.): s = N("Mapping"); s.inputs["Scale"].default_value = stretch; L(co, s.inputs[0]); q = N("TexNoise"); q.inputs["Scale"].default_value = scale; q.inputs["Detail"].default_value = detail; q.inputs["Distortion"].default_value = warp; L(s.outputs[0], q.inputs["Vector"]); return q.outputs["Fac"]
-    ao = N("AmbientOcclusion", samples=12); ao.inputs["Distance"].default_value = 1.4; dirt = math_("POWER", ao.outputs["AO"], 1.5); bev = N("Bevel", samples=8); bev.inputs["Radius"].default_value = .16; geo = N("NewGeometry"); dot = N("VectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["True Normal"], dot.inputs[1])
+    ao = N("AmbientOcclusion", samples=12); ao.inputs["Distance"].default_value = 16. if SET == "street" else 1.4; dirt = math_("POWER", ao.outputs["AO"], 1.5); bev = N("Bevel", samples=8); bev.inputs["Radius"].default_value = 1.1 if SET == "street" else .16; geo = N("NewGeometry"); dot = N("VectorMath", operation="DOT_PRODUCT"); L(bev.outputs[0], dot.inputs[0]); L(geo.outputs["True Normal"], dot.inputs[1])
     edge = math_("MULTIPLY", math_("SUBTRACT", 1., dot.outputs["Value"]), 9.); worn = math_("MULTIPLY", edge, math_("MULTIPLY", math_("SUBTRACT", noise(.9, 5.), .40), 4.2, True), True); base = (r, g, b)
     if kind == "wood":
         grain = noise(1.1, 6., (.16, 1.7, 1.7), 1.6); fine = noise(9., 2., (.08, 1, 1)); c = mix(math_("MULTIPLY", math_("SUBTRACT", grain, .34), 2.6, True), tuple(v * .30 for v in base), tuple(v * 1.45 for v in base)); c = mix(math_("MULTIPLY", math_("SUBTRACT", fine, .52), 2.2, True), c, tuple(v * .35 for v in base)); c = mix(math_("MULTIPLY", worn, .55), c, tuple(min(v * 2.6 + .05, 1) for v in base))
@@ -237,13 +347,13 @@ def paint(name):
 
 def main():
     sc = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; bpy.data.images.new("guns", SIZE, SIZE); [paint(n) for n in NAMES]; done = []
-    for f in dict(guns=(pistol, magnum, shotgun, smg, scope, popper, zapper, duffel), props=(lid, cart, towels, trunk, trunk_lid, eyes, coin))[SET]:
+    for f in dict(guns=(pistol, magnum, shotgun, smg, scope, popper, zapper, duffel), props=(lid, cart, towels, trunk, trunk_lid, eyes, coin), street=(vender, bags, boxes, crates, newsbox, couch, table, planter, board, barrier))[SET]:
         random.seed(3); parts.clear(); f(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); made = []
         for o, _ in parts: me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); q = bpy.data.objects.new("q", me); sc.collection.objects.link(q); made.append(q)
         for o in list(sc.collection.objects):
             if o not in made and o not in done: bpy.data.objects.remove(o)
         bpy.ops.object.select_all(action="DESELECT"); [q.select_set(True) for q in made]; bpy.context.view_layer.objects.active = made[0]; bpy.ops.object.join(); g = bpy.context.view_layer.objects.active; g.name = g.data.name = f.__name__; me = g.data
-        me.use_auto_smooth = True; me.auto_smooth_angle = math.radians(38); me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool)); m = g.modifiers.new("n", "WEIGHTED_NORMAL"); m.keep_sharp = True; m.weight = 90; g.location = (0, (80 if SET == "guns" else 300) * len(done), 0); done.append(g)
+        me.use_auto_smooth = True; me.auto_smooth_angle = math.radians(38); me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool)); m = g.modifiers.new("n", "WEIGHTED_NORMAL"); m.keep_sharp = True; m.weight = 90; g.location = (0, (80 if SET == "guns" else 400) * len(done), 0); done.append(g)
         slot = [NAMES.index(m.name) for m in me.materials]; idx = np.empty(len(me.polygons), int); me.polygons.foreach_get("material_index", idx); look = np.array([(*MATS[NAMES[slot[i]]][1:4], 1.) for i in range(len(slot))]); tot = np.empty(len(me.polygons), int); me.polygons.foreach_get("loop_total", tot); a = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER"); a.data.foreach_set("color_srgb", np.repeat(look[idx], tot, 0).astype("f4").ravel())
         me.calc_loop_triangles(); print(f.__name__, len(me.loop_triangles), flush=True)
     bpy.ops.object.select_all(action="DESELECT"); [g.select_set(True) for g in done]; bpy.context.view_layer.objects.active = done[0]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=0., area_weight=.5); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.0012, rotate=True); bpy.ops.object.mode_set(mode="OBJECT")

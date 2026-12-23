@@ -101,6 +101,9 @@ func _ready() -> void:
 	t = 0.0
 	while is_instance_valid(law) and law.global_position.distance_to(p.global_position) > 16.0 and t < 25.0 and not game.out_of_play():
 		t += await _tick()
+		for q in game.people:                                                # the ones who come running would have him first
+			if q.body.who == "people/officer" and q.global_position.distance_to(p.global_position) < 12.0:
+				q.global_position = Vector3(-60, 0.2, 100)
 	_ok(t < 25.0 and not game.out_of_play(), "and finds him (%.0f m in %.0f s)" % [gap, t])
 	p.get_out()
 	t = 0.0

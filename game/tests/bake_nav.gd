@@ -15,7 +15,8 @@ const WAYS := {
 
 func _ready() -> void:
 	add_child(load(City.at("scene")).instantiate())
-	await get_tree().physics_frame
+	for i in 6:                                                              # what stands on the pavement comes a moment after the pavement
+		await get_tree().physics_frame
 	var nav := NavigationMesh.new()
 	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	nav.cell_size = 0.15

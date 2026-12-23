@@ -3,7 +3,7 @@ class_name Motor
 
 static var _all: Node3D
 static var _worn: Array[Node3D] = []           # the ones with a picture for a surface
-const WORN := ["guns", "props"]
+const WORN := ["guns", "props", "street"]
 
 
 static func piece(named: String, coat := Color.WHITE) -> MeshInstance3D:

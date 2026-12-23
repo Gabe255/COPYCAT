@@ -1,8 +1,8 @@
 class_name Menu extends Control
 ## Title, pause, settings, Dre's shop and the big map. One list of rows, worked by keys, a controller or a finger.
 
-const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4", "wall": "", "phone": "", "car": "dre_1"}
-const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car"}
+const HERO := {"title": "", "pause": "miles_1", "settings": "kai_3", "shop": "dre_1", "guns": "dre_1", "ammo": "dre_1", "sure": "kai_4", "wall": "", "phone": "", "car": "dre_1", "keys": "kai_3"}
+const HEAD := {"pause": "Paused", "settings": "Settings", "shop": "Dre's back room", "guns": "The good drawer", "ammo": "Boxes of trouble", "sure": "Start over?", "wall": "The wall", "phone": "Phone", "car": "Your car", "keys": "Buttons"}
 const SHOP := ["shop", "guns", "ammo", "car"]
 const GEAR := [["vest", "Padded Vest", 500, "Hurts about half as much. Still hurts."], ["hands", "Quick Hands", 450, "Gloves. Everything lifts a lot faster."],
 	["soles", "Soft Soles", 400, "Sneak right behind them. I tested it on Kai."], ["long", "Long Shift", 800, "Hold somebody's face nearly twice as long."]]
@@ -17,6 +17,7 @@ var _boxes: Array[Rect2] = []
 var _art := {}
 var _ready_at := 0
 var _tint := 0                     # the colour on the brush
+var _asking := ""                  # the action waiting for a new button
 var _board: Texture2D = load("res://assets/ui/wall.png")
 
 
@@ -85,6 +86,14 @@ func _list() -> void:
 			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
 				var v: Variant = Save.prefs[s[0]]
 				_row(s[1], func() -> void: _turn(0, s[0]), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), "Turn this off if the game runs slowly." if s[0] == "shine" else "")
+			_row("Buttons", func() -> void: open("keys", "settings"))
+			_row("Back", _back)
+		"keys":
+			var pad := not Input.get_connected_joypads().is_empty()
+			for group: Dictionary in Player.MOVABLE:
+				for a: String in group:
+					_row(group[a], func() -> void: _asking = a; _list(), "press one..." if _asking == a else Player.called(a, pad), Callable(), "Choose a row, then press the button you want for it.")
+			_row("Put them all back", _as_new)
 			_row("Back", _back)
 		"phone":
 			for m in game.life.inbox.filter(_new):
@@ -221,6 +230,29 @@ func _buy(s: Array) -> void:
 	_list()
 
 
+## Every button where it was on the first day.
+func _as_new() -> void:
+	for a: String in Player.KEYS:
+		InputMap.erase_action(a)
+	Save.prefs.keys = {}
+	Player.bind_keys()
+	Save.store_prefs()
+	_list()
+
+
+## The next thing he presses is the button he wants.
+func _hear(e: InputEvent) -> void:
+	if not (e is InputEventKey or e is InputEventJoypadButton) or not e.pressed or e.is_echo():
+		return
+	get_viewport().set_input_as_handled()
+	if not e.is_action_pressed("pause"):
+		Player.rebind(_asking, e is InputEventJoypadButton, e.button_index if e is InputEventJoypadButton else e.physical_keycode)
+		Save.store_prefs()
+	_asking = ""
+	_ready_at = Time.get_ticks_msec() + 200
+	_list()
+
+
 func _pick() -> void:
 	if at < rows.size() and not rows[at].off and rows[at].act.is_valid():
 		Sound.play("tick", -10.0)
@@ -242,6 +274,10 @@ func _input(e: InputEvent) -> void:
 		return
 	if Time.get_ticks_msec() < _ready_at:
 		return
+	if _asking and not (e is InputEventMouse or e is InputEventScreenTouch):
+		_hear(e)
+		return
+	_asking = _asking if e is InputEventMouseMotion else ""
 	var tap := Vector2.INF
 	if e is InputEventScreenTouch and e.pressed:
 		tap = e.position
@@ -304,7 +340,7 @@ func _draw() -> void:
 		draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(w * 0.62, 0), Vector2(w * 0.34, size.y), Vector2(0, size.y)]), PackedColorArray([Color(0.05, 0.02, 0.09, 0.92), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.0), Color(0.05, 0.02, 0.09, 0.92)]))
 	else:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.86 * inn))
-	var tone: Color = {"shop": Color(0.88, 0.42, 0.08), "guns": Color(0.88, 0.42, 0.08), "ammo": Color(0.88, 0.42, 0.08), "settings": Color(0.10, 0.62, 0.58), "sure": Color(0.80, 0.14, 0.17), "wall": Heist.TONES[game.heist.way]}.get(page, Color(0.44, 0.20, 0.78))
+	var tone: Color = {"shop": Color(0.88, 0.42, 0.08), "guns": Color(0.88, 0.42, 0.08), "ammo": Color(0.88, 0.42, 0.08), "settings": Color(0.10, 0.62, 0.58), "keys": Color(0.10, 0.62, 0.58), "sure": Color(0.80, 0.14, 0.17), "wall": Heist.TONES[game.heist.way]}.get(page, Color(0.44, 0.20, 0.78))
 	var top := 96.0
 	if page == "title":
 		draw_set_transform(Vector2(70 - 60.0 * (1.0 - inn), 150), -0.05)

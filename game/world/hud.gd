@@ -477,7 +477,7 @@ func _draw_inside(r: Inside, w: float) -> void:
 		_painted(Vector2(c.x, size.y * 0.36), "HE'S REACHING!", 58, RED, -0.05, 1.0 + 0.12 * sin(_clock * 30.0))
 		draw_rect(Rect2(c.x - 130, size.y * 0.36 + 56, 260 * r.reach / 1.5, 8), Color.WHITE)
 		if not game.player.touch.active:
-			_tag(Vector2(c.x - 48, size.y * 0.36 + 100), "X" if game.player.touch.pad else "E", "Shout", RED, 0.0)
+			_tag(Vector2(c.x - 48, size.y * 0.36 + 100), Player.called("act", game.player.touch.pad), "Shout", RED, 0.0)
 	if not r.dial.is_empty():
 		_draw_dial(r.dial, Vector2(c.x, size.y * 0.46))
 
@@ -498,7 +498,7 @@ func _draw_dial(d: Dictionary, c: Vector2) -> void:
 	draw_colored_polygon(PackedVector2Array([c + way * (r - 8.0), c + way.rotated(0.13) * 60.0, c + way.rotated(-0.13) * 60.0]), GOLD)
 	for i: int in d.of:
 		draw_circle(c + Vector2((i - (d.of - 1) * 0.5) * (30.0 if d.of < 4 else 19.0), 0), 9.0 if d.of < 4 else 7.0, CYAN if i < d.n else Color(1, 1, 1, 0.16))
-	_text(c + Vector2(-160, r + 64), "Listen for it" if game.player.touch.active else "Listen for it, then %s" % ("X" if game.player.touch.pad else "E"), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 320)
+	_text(c + Vector2(-160, r + 64), "Listen for it" if game.player.touch.active else "Listen for it, then %s" % (Player.called("act", game.player.touch.pad)), 26, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, 320)
 
 
 ## Voice-first comms: one readable caption, never a conversation panel during play.
@@ -828,7 +828,7 @@ func _prompt(t: Thief) -> void:
 		var at := _on_screen(t.target.node.global_position + Vector3(0, 1.35 if t.target.kind != "pocket" else 1.15, 0))
 		if at != Vector2.INF:
 			line = t.target.name + ("   $%d" % t.target.worth if t.target.worth else "")
-			_tag(at, "" if touch.active else "X" if touch.pad else "E", (t.target.verb as String).to_lower().capitalize().replace("In", "in").replace("Out", "out") + " " + line if not touch.active else line, GOLD, t.hold)
+			_tag(at, "" if touch.active else Player.called("act", touch.pad), (t.target.verb as String).to_lower().capitalize().replace("In", "in").replace("Out", "out") + " " + line if not touch.active else line, GOLD, t.hold)
 
 
 func _tag(at: Vector2, key: String, line: String, tone: Color, full: float) -> void:

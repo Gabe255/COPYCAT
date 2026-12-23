@@ -3,7 +3,7 @@ class_name Save
 
 const AT := "user://copycat.json"
 const PREFS := "user://settings.json"
-static var prefs := {"look": 1.0, "flip": false, "shake": true, "shine": true, "music": 1.0, "voice": 1.0, "sound": 1.0, "subs": true, "names": true, "text": 1.0}
+static var prefs := {"look": 1.0, "flip": false, "shake": true, "shine": true, "music": 1.0, "voice": 1.0, "sound": 1.0, "subs": true, "names": true, "text": 1.0, "keys": {}}
 
 
 static func exists() -> bool:
@@ -72,6 +72,9 @@ static func load_prefs() -> void:
 	for k: String in prefs:
 		if d.has(k) and typeof(d[k]) == typeof(prefs[k]):
 			prefs[k] = d[k]
+	for k: String in prefs.keys.keys():
+		if InputMap.has_action(k.get_slice(".", 0)) or Player.KEYS.has(k.get_slice(".", 0)):
+			Player._put(k.get_slice(".", 0), k.ends_with(".pad"), int(prefs.keys[k]))
 	settle()
 
 

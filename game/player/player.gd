@@ -81,6 +81,50 @@ static func bind_keys() -> void:
 			InputMap.action_add_event(a, m)
 
 
+## The buttons he may move about, and which of them can never share: on foot, at the wheel.
+const MOVABLE := [{"act": "Take, open, drive", "copy": "Copy a face", "run": "Run", "jump": "Jump", "sneak": "Sneak", "throw": "Toss a coin", "swap": "Guns", "reload": "Reload"}, {"drift": "Handbrake", "horn": "Horn"}]
+const PAD_NAMES := ["A", "B", "X", "Y", "Back", "Home", "Start", "L3", "R3", "LB", "RB", "Up", "Down", "Left", "Right"]
+
+
+## The key or pad button an action is on now; -1 for none.
+static func button(a: String, pad: bool) -> int:
+	bind_keys()
+	for e in InputMap.action_get_events(a):
+		if pad and e is InputEventJoypadButton:
+			return e.button_index
+		if not pad and e is InputEventKey:
+			return e.physical_keycode
+	return -1
+
+
+static func called(a: String, pad: bool) -> String:
+	var b := button(a, pad)
+	return "none" if b < 0 else OS.get_keycode_string(b) if not pad else PAD_NAMES[b] if b < PAD_NAMES.size() else "Button %d" % b
+
+
+## Put an action on a button. Whatever was there before gets the old one.
+static func rebind(a: String, pad: bool, to: int) -> void:
+	var old := button(a, pad)
+	for group: Dictionary in MOVABLE:
+		if group.has(a):
+			for b: String in group:
+				if b != a and button(b, pad) == to:
+					_put(b, pad, old)
+	_put(a, pad, to)
+
+
+static func _put(a: String, pad: bool, to: int) -> void:
+	bind_keys()
+	for e in InputMap.action_get_events(a):
+		if e is InputEventJoypadButton and pad or e is InputEventKey and not pad:
+			InputMap.action_erase_event(a, e)
+	if to >= 0:
+		var e: InputEvent = InputEventJoypadButton.new() if pad else InputEventKey.new()
+		e.set("button_index" if pad else "physical_keycode", to)
+		InputMap.action_add_event(a, e)
+	Save.prefs.keys[a + (".pad" if pad else ".key")] = to
+
+
 func _ready() -> void:
 	bind_keys()
 	spawn = global_position
@@ -226,6 +270,8 @@ func _jolt() -> Vector3:
 
 func shake(by: float) -> void:
 	_shake = clampf(maxf(_shake, by), 0.0, 0.4)
+	if shaky and touch.pad:
+		Input.start_joy_vibration(0, clampf(by * 2.0, 0.0, 1.0), clampf(by * 3.0, 0.0, 1.0), 0.12 + by * 0.5)
 
 
 ## Recoil up, or a helping hand toward whoever is in the sights.
