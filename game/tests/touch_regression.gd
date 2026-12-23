@@ -28,6 +28,25 @@ func _run() -> void:
 	drag.relative = Vector2(50, 0)
 	pad._input(drag)
 	check(pad.stick.x > 0.4, "Movement finger was not registered")
+	# Use separate finger IDs, including a second touch near the middle.
+	var look := InputEventScreenTouch.new()
+	look.index = 7
+	look.position = Vector2(530, 360)
+	look.pressed = true
+	pad._input(look)
+	var look_drag := InputEventScreenDrag.new()
+	look_drag.index = 7
+	look_drag.position = Vector2(590, 380)
+	look_drag.relative = Vector2.ZERO
+	pad._input(look_drag)
+	check(pad.take_look().is_equal_approx(Vector2(60, 20)), "Camera drag was lost during movement")
+	check(pad.stick.x > 0.4, "Camera drag reset movement")
+	drag.position = Vector2(210, 580)
+	pad._input(drag)
+	check(pad.take_look() == Vector2.ZERO, "Joystick drag leaked into camera")
+	look.pressed = false
+	pad._input(look)
+	check(pad.stick.x > 0.4, "Camera release canceled joystick")
 	var button := InputEventScreenTouch.new()
 	button.index = 1
 	button.position = pad.size - TouchPad.FOOT.jump[0]
@@ -62,6 +81,24 @@ func _run() -> void:
 	check(pad._move_id == -1, "Canceled touch retained ownership")
 	pad.drop()
 	check(pad.take_look() == Vector2.ZERO, "Camera delta stuck after reset")
+	# Camera-first order must also allow a joystick to join.
+	look.position = Vector2(850, 300)
+	look.pressed = true
+	pad._input(look)
+	move.canceled = false
+	move.pressed = true
+	pad._input(move)
+	pad._input(drag)
+	look_drag.position = Vector2(870, 310)
+	pad._input(look_drag)
+	check(pad.stick.x > 0.4, "Camera-first order blocked joystick")
+	check(pad.take_look().is_equal_approx(Vector2(20, 10)), "Camera-first drag was lost")
+	move.pressed = false
+	pad._input(move)
+	look_drag.position = Vector2(890, 320)
+	pad._input(look_drag)
+	check(pad.take_look().is_equal_approx(Vector2(20, 10)), "Joystick release canceled camera")
+	pad.drop()
 	pad.queue_free()
 	print("Touch regression failures: ", failures)
 	quit(1 if failures else 0)
