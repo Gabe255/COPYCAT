@@ -805,7 +805,7 @@ func _the_last_reel() -> void:
 	await _wait(1.0)
 	say(["socks", "skip_end"])
 	await hush()
-	shot(Vector3(38.6, 6.6, -21.6), Vector3(29.6, 3.0, -40.0), Vector3.ZERO, 50.0)          # what the camera on the hill can see
+	shot(Vector3(42.2, 3.2, -27.2), Vector3(30.0, 4.2, -38.0), Vector3.ZERO, 50.0)          # what somebody behind them can see
 	if DisplayServer.get_name() != "headless":
 		for i in 3:
 			await _tick()
@@ -824,9 +824,9 @@ func _the_last_reel() -> void:
 	face(p, 0.35)
 	say(["nobody_move"])
 	await hush()
-	var him := crew("people/vincent", "_0", "Vincent Cross", Vector3(87.0, 6.44, -2.0), -PI / 2.0, Avatar.STAND)
+	var him := crew("people/vincent", "_0", "Vincent Cross", Vector3(87.0, 6.44, -3.3), -PI / 2.0, Avatar.STAND)
 	_extras.append(him)
-	shot(Vector3(40.0, 3.2, -27.0), Vector3(87.0, 7.6, -2.0), Vector3(0, 0, 0), 7.0)
+	shot(Vector3(62.0, 6.0, -22.0), Vector3(87.0, 7.6, -2.8), Vector3(0, 0, 0), 6.0)
 	await _wait(2.8)
 	him.visible = false
 	Sound.play("glass", -8.0, 0.7)

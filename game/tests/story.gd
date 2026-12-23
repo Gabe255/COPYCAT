@@ -398,7 +398,7 @@ func _process(_dt: float) -> void:
 		_last = game.story._from
 		_held = 0
 	_held += 1
-	get_viewport().disable_3d = _held < 36 or _held > 38
+	get_viewport().disable_3d = (_held < 36 or _held > 38) and game.hud.visible      # hud away: the scene is taking a picture itself
 	if _held == 39:
 		get_viewport().get_texture().get_image().save_png("%s/a_%02d.png" % [_film, _shots])
 		_shots += 1

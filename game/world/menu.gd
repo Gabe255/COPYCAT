@@ -256,8 +256,9 @@ func _input(e: InputEvent) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt / maxf(Engine.time_scale, 0.01)
-	visible = page != ""
-	game.hud.visible = not visible
+	if visible != (page != ""):                 # only when it opens or shuts: a scene may have put the hud away itself
+		visible = page != ""
+		game.hud.visible = not visible
 	if visible:
 		queue_redraw()
 
