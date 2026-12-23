@@ -439,6 +439,7 @@ func _physics_process(dt: float) -> void:
 	if _hurt > 4.0 and not body.down:
 		health = minf(health + 16.0 * dt, 100.0)
 	if car:
+		touch.observe_run_state(false, false)
 		_drive(dt)
 		return
 	var want := Input.get_vector("left", "right", "forward", "back")
@@ -447,6 +448,7 @@ func _physics_process(dt: float) -> void:
 	if slow or game.out_of_play() or body.down:
 		want = Vector2.ZERO
 	if not game.shadows.den.is_empty():
+		touch.observe_run_state(false, false)
 		game.shadows.lurk(want, dt)
 		return
 	var towing := game.shadows.dragging != null
@@ -479,6 +481,8 @@ func _physics_process(dt: float) -> void:
 	body.act = pose if game.scene else DANCES[dancing] if dancing >= 0 else Avatar.GROOVE if _still > 0.7 else Avatar.STAND
 	if gun.aiming:
 		_run_on = false
+	# Observe ordinary locomotion without altering gameplay.
+	touch.observe_run_state(_run_on, not slow and not game.out_of_play() and not body.down and not towing and not gun.aiming and not sneaking and _tuck <= 0.0 and not Input.is_action_just_pressed("run") and not Input.is_action_just_pressed("sneak"))
 	var top := 1.5 if towing else (lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length())) if gun.light() and not Input.is_action_pressed("aim") else 2.5) if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
 	if game.own.has("pulse") and not gun.aiming and not towing:
 		top *= 1.12
