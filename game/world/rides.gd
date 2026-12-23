@@ -69,7 +69,7 @@ func _process(dt: float) -> void:
 			Motor.light(_train[i], _train[i].position + Vector3(0, 1, 0))
 
 
-func _tow(says: Array[String]) -> void:
+func _tow(says: Array) -> void:
 	_plane = Node3D.new()
 	var body := Motor.piece("plane", Color(0.85, 0.30, 0.22))
 	Motor.paint(body, "lights", 1.0)

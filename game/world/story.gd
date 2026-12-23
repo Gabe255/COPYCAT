@@ -13,7 +13,7 @@ const JOBS := [
 	["Welcome to Miami", "eleven hundred miles from Detective Cruz", "kai", Vector3(13.4, 0.2, 20.6), 0, "westbrook", [Vector3(-66.0, 1.9, 7.0), Vector3(-88.0, 7.0, -4.0), Vector3(-0.2, 0.3, -0.2)]],
 	["Keys, Please", "nobody looks at the man in the red jacket", "dre", Vector3(26.2, 0.15, 24.2), 900, "miami", [Vector3(57.6, 1.4, 24.0), Vector3(47.0, 4.2, 15.6), Vector3(-0.1, 0.12, -0.5)]],
 	["The Man in White", "sixty metres of boat, and one locked door", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami", [Vector3(-66.0, 3.6, 25.0), Vector3(-90.0, 5.0, -2.0), Vector3(-0.5, 0.05, -0.6)]],
-	["Golden Hour", "a whole city of people pretending", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami", [Vector3(62.0, 2.0, 40.0), Vector3(48.0, 6.0, -10.0), Vector3(0.1, 0.2, -0.8)]],
+	["Golden Hour", "a whole city of people pretending", "kai", Vector3(14.9, 0.15, 29.4), 0, "miami", [Vector3(96.0, 2.2, -14.0), Vector3(48.0, 9.0, 14.0), Vector3(-0.3, 0.15, 0.3)]],
 	["Stand-In", "scene twelve: Rex meets Rex", "lex", Vector3(35.0, 0.2, -22.2), 1500, "losangeles", [Vector3(-30.0, 1.4, -2.0), Vector3(-30.0, 9.0, -34.0), Vector3(0.0, 0.4, -0.7)]],
 	["Every Angle", "he has been filming somebody", "kai", Vector3(24.4, 0.2, -23.0), 0, "losangeles", [Vector3(-30.6, 1.2, -29.0), Vector3(-26.0, 3.4, -44.0), Vector3(0.05, 0.1, -0.5)]]]
 const ROOF := Vector3(17.0, 17.4, -13.2)
@@ -92,10 +92,14 @@ func _run() -> void:
 			await _offer(job)
 		on = true
 		fell = false
-		game.hud.title(job[0], job[1], Hud.CREW[job[2]][1])
-		if job.size() > 6:
+		if job.size() > 6 and job[5] != City.now:                              # they landed in the middle of this one
+			pass
+		elif job.size() > 6:
+			game.hud.title(job[0], job[1], Hud.CREW[job[2]][1])
 			shot(job[6][0], job[6][1], job[6][2], 54.0)
 			await _wait(2.6)
+		else:
+			game.hud.title(job[0], job[1], Hud.CREW[job[2]][1])
 		var done: bool = await call("_job%d" % step)
 		on = false
 		_where = Callable()

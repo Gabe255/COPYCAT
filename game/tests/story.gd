@@ -17,7 +17,7 @@ func _ready() -> void:
 	Game.intro = false
 	Game.alive = false
 	var from := int(OS.get_environment("FROM"))
-	City.go("miami" if from > 6 else "westbrook")
+	City.go("losangeles" if from > 9 else "miami" if from > 6 else "westbrook")
 	await _open()
 	var last := int(OS.get_environment("TO")) if OS.get_environment("TO") else Story.JOBS.size() - 1
 	game.hud.hush()
@@ -161,6 +161,7 @@ func _play6() -> void:
 		_ok(City.now == "miami", "landed in %s" % City.now)
 		game.queue_free()
 		await get_tree().process_frame
+		City.landed = false                                       # not the save on this computer: the job being tested
 		await _open()
 		game.story.begin(6)
 	await _goal("new car")
@@ -231,6 +232,104 @@ func _play8() -> void:
 	await _put(City.at("home"))
 	var t := 0.0
 	while game.story.step == 8 and t < 30.0:
+		t += await _tick()
+
+
+func _play9() -> void:
+	if City.now == "miami":
+		await _offered()
+		await game.flew
+		_ok(City.now == "losangeles", "landed in %s" % City.now)
+		game.queue_free()
+		await get_tree().process_frame
+		City.landed = false                                       # not the save on this computer: the job being tested
+		await _open()
+		game.story.begin(9)
+	var h := game.house as Halfmoon
+	await _goal("Copy somebody")
+	_ok(not h.allowed("miles/miles_body", Vector3(-30.0, 0.2, -14.0)), "the lot is not for him")
+	await _copy("Inez", Story.TACOS)
+	await _goal("studio gate")
+	await _put(Vector3(-30.6, 0.2, -11.4))
+	await _wait(1.0)
+	_ok(game.heat == 0 and h.allowed(p.thief.look(), p.global_position), "waved through")
+	await _goal("call sheet")
+	await _put(game.hud.mark + Vector3(0.9, -0.5, 0.6))
+	await _hold("act", 1.2)
+	await _goal("close to Stage 9")
+	await _put(game.hud.mark + Vector3(-0.4, 0.05, 0.4))
+	await _goal("Get off the lot")
+	_ok(game.heat >= 2, "Inez is back from lunch, heat %d" % game.heat)
+	await _home()
+
+
+func _play10() -> void:
+	await _offered()
+	var h := game.house as Halfmoon
+	await _goal("Copy Rex")
+	await _copy("Rex Valentine", h.rex.global_position)
+	await _goal("Be Rex")
+	await _put(Halfmoon.GATE + Vector3(0.6, 0.1, -1.0))
+	await _wait(1.0)
+	_ok(game.heat == 0 and h.room(p.global_position) != "", "nobody stops a movie star")
+	await _put(Halfmoon.MARKS[1] + Vector3(0, 0.1, 2.0))
+	for i in 3:
+		await _goal(["red", "gold", "blue"][i] + " mark")
+		await _put(Halfmoon.MARKS[i] + Vector3(0, 0.1, 0))
+	await _goal("Get off the lot")
+	_ok(game.heat >= 3 and not h.filming, "two of him is one too many, heat %d" % game.heat)
+	await _home()
+
+
+func _play11() -> void:
+	await _offered()
+	var h := game.house as Halfmoon
+	await _goal("white coat")
+	await _put(Halfmoon.GATE + Vector3(0.6, 0.1, -1.0))
+	var coat: Person = h._staff.filter(func(q: Person) -> bool: return q.face_name == "Lindqvist")[0]
+	await _put(coat.global_position + Vector3(0.6, 0.1, 0.3))
+	await _tap("copy")
+	p.thief.become(p.thief.faces.size() - 1)                    # behind the water tower
+	await _wait(0.8)
+	_ok(p.thief.look() == coat.look() and h.allowed(coat.look(), Vector3(-18, 0.2, -40)), "in the white coat")
+	await _goal("Into Stage 9")
+	await _put(Vector3(-26.0, 0.2, -39.2))
+	await _goal("archive")
+	_ok(p.thief.now == 0 and h.seen > 0.5 and game.heat == 0, "his own face, on every screen (%.2f)" % h.seen)
+	await _put(Halfmoon.REEL + Vector3(0.8, -0.9, 0.7))
+	await _hold("act", 1.2)
+	await _goal("fake street")
+	_ok(game.heat >= 3, "and now they mind, heat %d" % game.heat)
+	await _put(Vector3(-41.0, 0.2, -20.0))
+	await _goal("Jade left a car")
+	var car: Car = game.traffic.cars.filter(func(c: Car) -> bool: return c.tag == "job")[0]
+	await _put(car.door(1.0) + Vector3(0, 0.2, 0))
+	await _hold("act", 0.8)
+	_ok(p.car == car, "in the car")
+	await _goal("river")
+	car.global_position = Vector3(-85.0, -3.9, 30.0)
+	car.velocity = Vector3.ZERO
+	await _wait(1.0)
+	_ok(p.global_position.y < -2.0, "in the river, at %s" % p.global_position.snappedf(0.1))
+	await _home()
+
+
+## Next to somebody, and a hand on their shoulder.
+func _copy(named: String, near: Vector3) -> void:
+	var q: Person = game.people.filter(func(x: Person) -> bool: return x.face_name == named and x.global_position.distance_to(near) < 3.0)[0]
+	await _put(q.global_position + Vector3(0.6, 0.1, 0.3))
+	await _tap("copy")
+	await _wait(0.8)
+	_ok(p.thief.look() == q.look(), "he is %s now (%s)" % [named, p.thief.look()])
+
+
+func _home() -> void:
+	var step := game.story.step
+	game._calm()
+	await _put(City.at("home"))
+	var t := 0.0
+	while game.story.step == step and t < 60.0:
+		game._calm()
 		t += await _tick()
 
 
