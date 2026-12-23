@@ -19,6 +19,10 @@ var at := 0
 var _came := ""                    # the page behind this one
 var _t := 0.0
 var _boxes: Array[Rect2] = []
+var _first_row := 0
+var _visible_rows := 1
+var _prev_rows := Rect2()
+var _next_rows := Rect2()
 var _pushed := Vector2i.ZERO       # which way the stick is held, and when it counts again
 var _push_in := 0.0
 var _ready_at := 0
@@ -45,6 +49,12 @@ func open(to: String, back := "") -> void:
 	page = to
 	_came = back
 	at = 0
+	_first_row = 0
+	_holding = 0.0
+	_down = false
+	_boxes.clear()
+	_prev_rows = Rect2()
+	_next_rows = Rect2()
 	_t = 0.0
 	_ready_at = Time.get_ticks_msec() + 120
 	_list()
@@ -59,6 +69,8 @@ func open(to: String, back := "") -> void:
 
 func close() -> void:
 	page = ""
+	_down = false
+	_holding = 0.0
 	await get_tree().create_timer(0.09, true, false, true).timeout                  # the press that closed it is not also a jump
 	get_tree().paused = false
 
@@ -350,9 +362,10 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		tap = e.position
 	elif e is InputEventMouseMotion:
-		for i in _boxes.size():
-			if _boxes[i].has_point(e.position):
-				at = i
+		if not _down:
+			for i in mini(_boxes.size(), rows.size()):
+				if _boxes[i].has_point(e.position):
+					at = i
 		return
 	if page == "map":
 		if tap == Vector2.INF and e.is_action_pressed("ui_accept") and _cursor != Vector2.INF:
@@ -364,9 +377,18 @@ func _input(e: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			_back()
 		return
+	if e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		get_viewport().set_input_as_handled()
+		_move(Vector2i(0, -1 if e.button_index == MOUSE_BUTTON_WHEEL_UP else 1))
+		return
 	if tap != Vector2.INF:
 		get_viewport().set_input_as_handled()
-		for i in _boxes.size():
+		if _prev_rows.has_point(tap) or _next_rows.has_point(tap):
+			_holding = 0.0
+			_down = false
+			at = clampi(at + (-_visible_rows if _prev_rows.has_point(tap) else _visible_rows), 0, maxi(0, rows.size() - 1))
+			return
+		for i in mini(_boxes.size(), rows.size()):
 			if _boxes[i].has_point(tap):
 				at = i
 				if rows[i].step.is_valid() and tap.x < _boxes[i].position.x + _boxes[i].size.x * 0.55 and (rows[i].side.ends_with("%") or page == "car"):
@@ -390,6 +412,8 @@ func _input(e: InputEvent) -> void:
 
 func _move(by: Vector2i) -> void:
 	if by.y and rows:
+		_holding = 0.0
+		_down = false
 		at = posmod(at + by.y, rows.size())
 		Sound.play("tick", -18.0, 1.3)
 	elif at < rows.size() and rows[at].step.is_valid():
@@ -466,13 +490,39 @@ func _draw() -> void:
 		_draw_wall(inn)
 		top = 150.0
 	_boxes.clear()
-	var step := minf(62.0, (size.y - top - 70.0) / rows.size())
+	_prev_rows = Rect2()
+	_next_rows = Rect2()
+	if rows.is_empty():
+		return
+	at = clampi(at, 0, rows.size() - 1)
+	var available := maxf(48.0, size.y - top - 100.0)
+	_visible_rows = mini(rows.size(), maxi(1, floori(available / 48.0)))
+	if at < _first_row:
+		_first_row = at
+	elif at >= _first_row + _visible_rows:
+		_first_row = at - _visible_rows + 1
+	_first_row = clampi(_first_row, 0, rows.size() - _visible_rows)
+	var step := minf(62.0, available / _visible_rows)
+	_boxes.resize(rows.size())
 	for i in rows.size():
+		_boxes[i] = Rect2()
+	if rows.size() > _visible_rows:
+		var nav_y := top + step * _visible_rows + 4.0
+		if _first_row > 0:
+			_prev_rows = Rect2(40, nav_y, 150, 34)
+			draw_rect(_prev_rows, tone)
+			h._text_on(self, Vector2(50, nav_y + 25), "Previous", 22)
+		if _first_row + _visible_rows < rows.size():
+			_next_rows = Rect2(490, nav_y, 150, 34)
+			draw_rect(_next_rows, tone)
+			h._text_on(self, Vector2(505, nav_y + 25), "Next", 22)
+		h._text_on(self, Vector2(205, nav_y + 25), "%d–%d of %d" % [_first_row + 1, _first_row + _visible_rows, rows.size()], 22)
+	for i in range(_first_row, _first_row + _visible_rows):
 		var r := rows[i]
 		var on := i == at
-		var slide := (1.0 - smoothstep(0.03 * i, 0.03 * i + 0.2, _t)) * -240.0
-		var y := top + step * (i + 0.5)
-		_boxes.append(Rect2(40, y - step * 0.5, 600, step))
+		var slide := (1.0 - smoothstep(0.03 * (i - _first_row), 0.03 * (i - _first_row) + 0.2, _t)) * -240.0
+		var y := top + step * (i - _first_row + 0.5)
+		_boxes[i] = Rect2(40, y - step * 0.5, 600, step)
 		var px := int(step * (0.62 if on else 0.54))
 		if on:
 			draw_set_transform(Vector2(330 + slide, y), -0.02)
