@@ -1,0 +1,86 @@
+name: Publish COPYCAT web
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, fix/multitouch-reliability]
+    paths:
+      - '.github/workflows/publish-web.yml'
+      - 'game/**'
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: copycat-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GODOT_VERSION: 4.8-stable
+    steps:
+      - name: Checkout playable branch
+        uses: actions/checkout@v4
+        with:
+          ref: fix/multitouch-reliability
+          lfs: true
+      - name: Install Godot and export templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot-builds/releases/download/$GODOT_VERSION"
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip" -o /tmp/godot.zip
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          chmod +x "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64"
+          sudo mv "/tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          curl -fL --retry 3 "$base/Godot_v${GODOT_VERSION}_export_templates.tpz" -o /tmp/templates.zip
+          unzip -q /tmp/templates.zip -d /tmp/godot-templates
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mv /tmp/godot-templates/templates "$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+      - name: Import and export the game
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/site"
+          godot --headless --path game --import
+          godot --headless --path game --export-release Web "$GITHUB_WORKSPACE/site/index.html"
+          test -s site/index.html
+          test -s site/index.wasm
+          test -s site/index.pck
+          touch site/.nojekyll
+      - name: Verify multitouch regression
+        run: godot --headless --path game --script res://tests/touch_regression.gd
+      - name: Add release version and update notice
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, pathlib, subprocess
+          site = pathlib.Path("site")
+          version = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          (site / "version.json").write_text(json.dumps({"version": version}))
+          (site / "web_updates.js").write_text(pathlib.Path("game/web_updates.js").read_text())
+          html = site / "index.html"
+          contents = html.read_text()
+          assert "</head>" in contents and "</body>" in contents
+          contents = contents.replace("</head>", '<meta name="copycat-version" content="' + version + '"></head>', 1)
+          contents = contents.replace("</body>", '<script src="web_updates.js"></script></body>', 1)
+          html.write_text(contents)
+          PY
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+      - name: Upload web build
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
