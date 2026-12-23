@@ -21,3 +21,6 @@ Local touch diagnostic counters, orphan joystick recovery, optional report previ
 
 ## Release recovery
 Record the deployed game commit from version.json. If a release regresses, restore the last known-good game content in a new reviewed release commit. Do not rewrite branch history or delete saves. Run the build and regression suite again before redeploying.
+
+## Runtime monitoring
+The web session counts browser errors, unhandled promise rejections, graphics context losses, canceled touches and visible frame stalls. The engine also counts inconsistent touch state and sustained low FPS. Only bounded aggregate numbers are stored in memory; no video, audio, screenshots, typed content, raw error messages, device identifiers or touch coordinates are recorded by the monitor. View the counts in Pause > Diagnostics and explicitly choose whether to include them in a public issue draft. The scheduled AI task triages submitted issues and failed builds; it does not observe live gameplay. These rules cannot detect every bug. Camera multitouch was updated to support independent finger positions in either touch order; real-device verification is still needed.
