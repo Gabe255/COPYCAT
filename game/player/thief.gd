@@ -20,6 +20,9 @@ var _to := -1
 var _worn := true
 var _first := false             # never been this person before
 var _reach := 0.0
+var _again := 0.0                 # before he can swing again
+var _lands := -1.0
+var _foe: Person
 
 
 func look() -> String:
@@ -34,7 +37,55 @@ func worth() -> int:
 	return bag.reduce(func(sum: int, b: Dictionary) -> int: return sum + b.worth, 0)
 
 
+## Whoever is close in front of him.
+func in_reach() -> Person:
+	var best := 1.8
+	var foe: Person
+	for q in game.people:
+		var to := q.global_position - player.global_position
+		if not q.crew and q.down <= 0.0 and absf(to.y) < 1.2 and to.length() < best and Vector3(to.x, 0, to.z).normalized().dot(player.body.global_basis.z.normalized()) > 0.1:
+			best = to.length()
+			foe = q
+	return foe
+
+
+func swing(foe: Person) -> void:
+	if _again > 0.0:
+		return
+	_again = 0.40
+	_lands = 0.13
+	_foe = foe
+	player.body.left = not player.body.left
+	player.body.punch = 1.0
+	Sound.play("take", -14.0, 0.55)
+
+
+## The blow arrives. One from behind on somebody who never saw him is all it takes.
+func _hit() -> void:
+	if not is_instance_valid(_foe) or _foe.down > 0.0 or _foe.global_position.distance_to(player.global_position) > 2.0:
+		return
+	var way := player.global_position.direction_to(_foe.global_position) * Vector3(1, 0, 1)
+	var seen := game.witness(10.0)
+	_foe.struck(200.0 if behind(_foe) else 36.0, way * 2.6, player)
+	Sound.play("thud", -5.0, randf_range(0.9, 1.15))
+	Fx.sparks(game, _foe.chest() + Vector3(0, 0.25, 0) - way * 0.2, Color(1.0, 0.9, 0.7), 6, -way)
+	player.shake(0.06)
+	if seen:
+		game.accuse(look(), player.global_position, 1)
+
+
+func behind(q: Person) -> bool:
+	return q.alert < 0.6 and q.mood != Person.CHASE and q.body.global_basis.z.dot(q.global_position.direction_to(player.global_position)) < -0.15
+
+
 func _physics_process(dt: float) -> void:
+	_again -= dt
+	if _lands > 0.0:
+		_lands -= dt
+		if is_instance_valid(_foe):
+			player.turn_to(_foe.global_position)
+		if _lands <= 0.0:
+			_hit()
 	_find()
 	var busy := game.out_of_play()
 	var was := hold
@@ -105,6 +156,8 @@ func _find() -> void:
 		if d < best and q.look() != look() and not q.crew:
 			best = d
 			touching = q
+	if touching and touching.law() and best < 1.6 and touching.down <= 0.0 and (target.is_empty() or target.kind == "use" and player.sneaking) and behind(touching):
+		target = {"kind": "down", "verb": "KNOCK OUT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.35}
 	if target.is_empty() and touching and best < 1.45 and touching.wallet > 0:
 		target = {"kind": "pocket", "verb": "PICKPOCKET" if touching.hands <= 0.0 else "TAKE IT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8}
 	if player.gun.aiming:                                               # his hands are full
@@ -141,6 +194,9 @@ func _do(what: Dictionary) -> void:
 			bag.append({"name": "Wallet", "worth": w})
 			game.note("+$%d" % w, "gold", "%s's wallet" % q.face_name)
 			Sound.play("take")
+		"down":
+			_again = 0.0
+			swing(what.node)
 		"car":
 			game.drive_off(what.node)
 		"out":

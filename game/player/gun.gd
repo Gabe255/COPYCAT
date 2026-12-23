@@ -18,6 +18,7 @@ var _last := "pistol"
 var _next := 0.0
 var _up := 0.0                     # seconds the gun stays up after the last shot
 var _idle := 0.0
+var _fist := false                 # this pull was a punch
 
 
 func give(kind: String, rounds: int) -> void:
@@ -52,7 +53,13 @@ func _physics_process(dt: float) -> void:
 	var free := not game.out_of_play() and not player.car and not player.slow and not player.body.down
 	if free and Input.is_action_just_pressed("swap"):
 		swap()
-	var pull := free and Input.is_action_pressed("fire")
+	if free and now == "" and _up <= 0.0 and Input.is_action_just_pressed("fire"):       # empty hands: he can still swing
+		var foe := player.thief.in_reach()
+		if foe or spare.is_empty():
+			_fist = true
+			player.thief.swing(foe)
+	_fist = _fist and Input.is_action_pressed("fire")
+	var pull := free and not _fist and Input.is_action_pressed("fire")
 	aiming = free and (Input.is_action_pressed("aim") or pull or _up > 0.0)
 	if spare.is_empty():                                       # nobody has given him one yet
 		aiming = false

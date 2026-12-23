@@ -46,6 +46,8 @@ var _room := 1.0
 var _swing := 0.0
 var _ball := SphereShape3D.new()
 var _steps := 0
+var _over := {}                   # the wall he is going over: from, end, top, secs, out
+var _over_for := 0.0
 var _shake := 0.0
 var _sights := 0.0                # 1 with the camera drawn in for a shot
 var _hurt := 9.0                  # seconds since something last hit him
@@ -359,6 +361,12 @@ func _physics_process(dt: float) -> void:
 	flat = flat.move_toward(dir * top, grip * dt)
 	_coyote = 0.12 if is_on_floor() else _coyote - dt
 	_early = 0.14 if Input.is_action_just_pressed("jump") and not slow else _early - dt
+	if _over.is_empty() and want.length() > 0.3 and is_on_floor() and not gun.aiming and (_early > 0.0 or _run_on and flat.length() > 4.5):
+		_over = _ledge(dir.normalized(), _early > 0.0)
+		_over_for = 0.0
+	if _over:
+		_climb(dt)
+		return
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * dt, flat.z)
 	if _early > 0.0 and _coyote > 0.0:
 		velocity.y = JUMP
@@ -396,6 +404,57 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < -8.0:
 		global_position = spawn
 		velocity = Vector3.ZERO
+
+
+## Something between his knees and his chest, with room on top or behind it.
+func _ledge(dir: Vector3, asked: bool) -> Dictionary:
+	var ray := func(a: Vector3, b: Vector3) -> Dictionary:
+		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 9, [get_rid()]))
+	var low := global_position + Vector3(0, 0.44, 0)
+	var wall: Dictionary = ray.call(low, low + dir * (1.05 if asked else 0.85))
+	if not wall or absf(wall.normal.y) > 0.5 or wall.normal.dot(-dir) < (0.5 if asked else 0.75):
+		return {}
+	var edge: Vector3 = wall.position
+	var top: Dictionary = ray.call(edge + dir * 0.10 + Vector3(0, 1.25, 0), edge + dir * 0.10)
+	if not top or top.normal.y < 0.7 or top.position.y - global_position.y > 1.42:
+		return {}
+	var end: Vector3 = edge + dir * 0.45
+	end.y = top.position.y + 0.02
+	for far: float in [0.35, 0.65, 0.95]:                  # thin enough to go right over?
+		var next: Dictionary = ray.call(Vector3(edge.x, top.position.y + 0.3, edge.z) + dir * far, Vector3(edge.x, top.position.y - 0.4, edge.z) + dir * far)
+		if not next:
+			end = edge + dir * (far + 0.32)
+			end.y = maxf(top.position.y - 0.45, global_position.y)
+			break
+	var room := PhysicsShapeQueryParameters3D.new()
+	room.shape = SphereShape3D.new()
+	room.shape.radius = 0.27
+	room.collision_mask = 11
+	room.exclude = [get_rid()]
+	for at: Vector3 in [Vector3(edge.x, top.position.y + 0.55, edge.z), Vector3(end.x, top.position.y + 0.55, end.z), Vector3(end.x, top.position.y + 1.35, end.z)]:
+		room.transform.origin = at
+		if get_world_3d().direct_space_state.intersect_shape(room, 1):
+			return {}
+	var fast := maxf(Vector2(velocity.x, velocity.z).length(), 2.6)
+	Sound.play("step", -12.0, 0.7)
+	return {"from": global_position, "end": end, "top": top.position.y, "secs": clampf(global_position.distance_to(end) / fast, 0.34, 0.60), "out": dir * maxf(fast * 0.9, 2.8)}
+
+
+func _climb(dt: float) -> void:
+	_over_for = minf(_over_for + dt / _over.secs, 1.0)
+	_early = 0.0
+	var at: Vector3 = _over.from.lerp(_over.end, _over_for)
+	at.y = lerpf(_over.from.y, _over.top - 0.40, smoothstep(0.0, 0.45, _over_for)) if _over_for < 0.45 else lerpf(_over.top - 0.40, _over.end.y, smoothstep(0.5, 1.0, _over_for))      # his knees clear it, no more
+	global_position = at
+	velocity = _over.out
+	body.velocity = velocity
+	body.grounded = true
+	body.vault = _over_for
+	body.rotation.y = lerp_angle(body.rotation.y, atan2(velocity.x, velocity.z), 1.0 - exp(-14.0 * dt))
+	if _over_for >= 1.0:
+		_over = {}
+		body.vault = 0.0
+		_coyote = 0.0
 
 
 func _step_up(flat: Vector3, dt: float) -> void:

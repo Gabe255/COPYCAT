@@ -39,6 +39,7 @@ var _wait := 0.0
 var _plan := 0.0
 var _lost := 0.0
 var _hold := 0.0
+var _dazed := 0.0
 var _looks := 0
 var _vel := Vector3.ZERO
 var _tick := randi() % 60
@@ -50,6 +51,7 @@ var _blob := StreetLight.blob()
 var _habit := 0                    # what the body does when nothing is wrong
 var _shove := Vector3.ZERO
 var _tell := -1.0                  # about to call the police
+var _found: Person                 # who they have already seen on the floor
 var _told := ""                    # on whom
 var _fled := false
 var _huddle := false
@@ -169,6 +171,13 @@ func _physics_process(dt: float) -> void:
 		if _robbed <= 0.0:
 			say("My wallet! Somebody got my wallet!", 3.5)
 			game.trouble_at(global_position)
+	if law() and mood == CALM and _tick % 24 == 0:
+		for q in game.people:
+			if q.down > 0.0 and q.law() and q != _found and q.global_position.distance_to(global_position) < 11.0 and (q.global_position - global_position).dot(body.global_basis.z) > 0.0 and game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), q.global_position + Vector3(0, 0.4, 0), 1)).is_empty():
+				_found = q
+				say(["Man down! MAN DOWN!", "Hey. HEY! Wake up!", "Who did this?!"].pick_random(), 3.0)
+				look_into(q.global_position)
+				q.down = minf(q.down, 9.0)               # and shakes them awake
 	var pace := 0.0
 	if law():
 		pace = _police(p, near, dt)
@@ -265,6 +274,8 @@ func struck(by: float, push: Vector3, p: Player = null) -> void:
 			game.drop_rounds(global_position + push.normalized() * 0.6)
 	elif law() and p:
 		_chase(p)
+		_dazed = 0.62                      # seeing stars: no grabbing, no shooting
+		_fire_in = maxf(_fire_in, 0.8)
 	elif p:
 		panic(p.global_position)
 
@@ -441,7 +452,8 @@ func _police(p: Player, near: float, dt: float) -> float:
 				_plan = 0.25
 				_go(last_seen)
 			var grab := near < 1.15 or p.car and near < 2.7 and absf(p.car.speed()) < 2.5
-			_hold = _hold + dt * (0.25 if p.car else 1.0) if grab and _lost < 0.3 else 0.0
+			_dazed -= dt
+			_hold = _hold + dt * (0.25 if p.car else 1.0) if grab and _dazed <= 0.0 and _lost < 0.3 else 0.0
 			if _hold > 0.22:
 				_hold = 0.0
 				body.reach = 1.0

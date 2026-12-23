@@ -58,6 +58,9 @@ var backward := false            # walking backwards
 var down := false                # knocked off his feet
 var on_back := true
 var kick := 0.0                  # recoil, set to 1 by a shot
+var punch := 0.0                 # set to 1 to swing, with the arm below
+var left := false
+var vault := 0.0                 # how far over a wall he is, 0 to 1
 var gun: MeshInstance3D
 var _gun_kind := ""
 var _aim := 0.0
@@ -253,6 +256,7 @@ func _process(dt: float) -> void:
 	_low = lerpf(_low, 1.0 if sneaking and grounded else 0.0, 1.0 - exp(-10.0 * dt))
 	reach = move_toward(reach, 0.0, dt * 1.9)
 	kick = move_toward(kick, 0.0, dt * 6.0)
+	punch = move_toward(punch, 0.0, dt * 2.7)
 	_aim = move_toward(_aim, 1.0 if aiming and gun else 0.0, dt * (7.0 if aiming else 3.5))
 	_down = move_toward(_down, 1.0 if down else 0.0, dt * (2.4 if down else 0.8))
 	_turn = lerpf(_turn, twist, 1.0 - exp(-16.0 * dt))
@@ -348,6 +352,10 @@ func pose(amp: float) -> void:
 	var tilt := deg_to_rad(_mix(LEAN)) * go + clampf(push.y * 0.016, -0.16, 0.16) + 0.62 * _low + (0.75 * d if act == COWER else 0.12 * d if act == SIT else 0.0) + 0.5 * rise_up * (1.0 - lie)
 	var bank := clampf(push.x * -0.020, -0.24, 0.24)
 	var rise := clampf(velocity.y / 5.0, -1.0, 1.0)
+	var over := clampf(minf(vault * 6.0, (1.0 - vault) * 4.5), 0.0, 1.0)              # one hand on the wall, knees up
+	var jab := smoothstep(0.0, 0.32, 1.0 - punch) * (1.0 - smoothstep(0.42, 1.0, 1.0 - punch)) if punch > 0.0 else 0.0
+	var guard := minf(punch * 4.0, 1.0) * minf((1.0 - punch) * 9.0, 1.0)
+	tilt += 0.62 * sin(PI * vault) + 0.16 * jab
 
 	for side: float in [1.0, -1.0]:
 		var n := "L" if side > 0.0 else "R"
@@ -373,6 +381,9 @@ func pose(amp: float) -> void:
 		a = lerpf(a, (0.42 if lead else 0.05) * (1.0 if on_back else 0.3), lie)
 		k = lerpf(k, 0.85 if lead else 0.12, lie)
 		sole = lerpf(sole, a - k + 0.5, lie)
+		a = lerpf(a, 1.75 if lead else lerpf(0.2, 1.45, vault), over)
+		k = lerpf(k, 1.95 if lead else 1.60, over)
+		sole = lerpf(sole, a - k + 0.3, over)
 		var thigh := -(a - 0.010)
 		var shin := k - 0.082
 		var width := side * lerpf(0.035, -0.062 - 0.02 * _pace, go) * (1.0 - _air * 0.6) - 0.02 * shift
@@ -419,6 +430,15 @@ func pose(amp: float) -> void:
 			bend = lerpf(bend, arm.y, _aim)
 			out = lerpf(out, arm.z, _aim)
 			across_body = (0.20 if side < 0.0 else -0.62) * _aim
+		if over > 0.0:
+			flex = lerpf(flex, 0.75 if lead else lerpf(1.35, -0.75, vault), over)
+			bend = lerpf(bend, 0.9 if lead else 0.10, over)
+			out = lerpf(out, -0.55 if lead else 0.10, over)
+		if guard > 0.0:
+			var mine := lead == left                    # this arm throws it, the other keeps his chin safe
+			flex = lerpf(flex, lerpf(0.35, 1.52, jab) if mine else 0.95, guard)
+			bend = lerpf(bend, lerpf(2.05, 0.10, jab) if mine else 2.10, guard)
+			out = lerpf(out, 0.30, guard)
 		if lie > 0.0:
 			flex = lerpf(flex, 0.35 if lead else 1.9, lie)
 			bend = lerpf(bend, 0.5 if lead else 0.9, lie)
@@ -430,6 +450,7 @@ func pose(amp: float) -> void:
 		skel.set_bone_pose_rotation(_bone["ForeArm" + n], Quaternion(along, across) * Quaternion(hinge, -bend))
 		_bend("Hand" + n, 0.08 * swing * go - 0.05, 0.0, side * 0.05)
 		var curl := lerpf(0.40, 1.12, clampf(_pace, 0.0, 1.0) * go) * (1.0 - 0.5 * _air)
+		curl = lerpf(curl, 1.45, guard)
 		if gun and side < 0.0:
 			curl = 1.15
 		var knuckle := Vector3(KNUCKLE.x, KNUCKLE.y * side, KNUCKLE.z * side)
@@ -443,11 +464,11 @@ func pose(amp: float) -> void:
 	skel.set_bone_pose_position(_bone.Hips, _rest.Hips + Vector3((0.020 * cos(wave - 1.4) * go * (1.0 - _pace * 0.4) + 0.022 * shift), sink, 0.0))
 	skel.position.y = lerpf(0.0, -0.80 - sink, lie)
 	_bend("Hips", lerpf(tilt * 0.45, -1.50 if on_back else 1.50, lie), yaw * (1.0 - lie), (roll + bank * 0.5) * (1.0 - lie))
-	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45, -roll * 0.7 + bank * 0.25)
-	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55, -roll * 0.5 + bank * 0.25)
+	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45 + jab * (-0.35 if left else 0.35), -roll * 0.7 + bank * 0.25)
+	_bend("Chest", (tilt * 0.25 + squat * 0.6 + jolt) * (1.0 - lie) + 0.014 * breath - aim_pitch * 0.25 * _aim - 0.06 * kick, (sway - yaw) * 0.55 + _turn * 0.55 + jab * (-0.35 if left else 0.35), -roll * 0.5 + bank * 0.25)
 	var nod := dip * (0.16 if act in [DECKS, BOUNCE] else 0.07) * (1.0 if act < TALK else 0.0)
 	var gaze := 0.22 * sin(_t * 0.31) * sin(_t * 0.17) * idle
-	_bend("Neck", -_look.y * 0.35 - tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4 + _look.x * 0.40, -bank * 0.35)
+	_bend("Neck", -_look.y * 0.35 - tilt * 0.40 - squat * 0.5 - jolt * 0.5, -sway * 0.45 + gaze * 0.4 + _look.x * 0.40 + jab * (0.6 if left else -0.6), -bank * 0.35)
 	_bend("Head", nod - _look.y * 0.65 - tilt * 0.45 - squat * 0.7 - jolt * 0.5 - 0.02 - 0.010 * breath - (aim_pitch * 0.35 * _aim) + (0.35 * lie if on_back else -0.2 * lie) + (0.35 * d if act == COWER else 0.0), -sway * 0.45 + gaze * 0.6 + _look.x * 0.60 + clampf(_push.x * 0.012, -0.2, 0.2), -bank * 0.35 - 0.03 * shift)
 	if gun:
 		var wrist := skel.transform * skel.get_bone_global_pose(_bone.HandR).origin
