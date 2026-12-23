@@ -7,7 +7,7 @@ static var prefs := {"look": 1.0, "flip": false, "shake": true, "shine": true, "
 
 
 static func exists() -> bool:
-	return FileAccess.file_exists(AT) or FileAccess.file_exists(AT + ".bak")
+	return not _read(AT).is_empty()
 
 
 static func _read(at: String) -> Dictionary:
@@ -24,11 +24,16 @@ static func _write(at: String, d: Dictionary) -> void:
 	if f == null:
 		return
 	f.store_string(JSON.stringify(d))
+	f.flush()
+	var write_error := f.get_error()
 	f.close()
+	if write_error != OK:
+		push_warning("Save write failed; existing files left untouched.")
+		return
 	if FileAccess.file_exists(at):
 		var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(at))
 		if old is Dictionary:
-			if DirAccess.copy_absolute(at, at + ".bak") != OK:
+			if DirAccess.copy_absolute(at, at + ".bak.new") != OK or DirAccess.rename_absolute(at + ".bak.new", at + ".bak") != OK:
 				push_warning("Could not preserve previous save; write skipped.")
 				return
 	if DirAccess.rename_absolute(at + ".new", at) != OK:
