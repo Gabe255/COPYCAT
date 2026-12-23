@@ -32,6 +32,9 @@ var _move_id := -1
 var _look_id := -1
 var _home := Vector2.ZERO
 var _look := Vector2.ZERO
+var diagnostic_events := {"duplicate_touch": 0, "orphan_stick": 0, "slow_samples": 0}
+var _diagnostic_clock := 0.0
+var _low_fps_streak := 0
 
 
 func _ready() -> void:
@@ -68,6 +71,7 @@ func _input(e: InputEvent) -> void:
 		active = true
 		pad = false
 		if event.index == _move_id or event.index == _look_id or _down.has(event.index):
+			diagnostic_events.duplicate_touch += 1
 			return
 		taps += 1
 		var a := _hit(event.position)
@@ -142,7 +146,28 @@ func take_look() -> Vector2:
 
 
 ## Only drawn again when something on it changed: every shape costs a slow phone a little each time.
+func diagnostic_summary() -> String:
+	return "Duplicate touch events: %d | Orphan joystick resets: %d | Low FPS intervals: %d" % [diagnostic_events.duplicate_touch, diagnostic_events.orphan_stick, diagnostic_events.slow_samples]
+
+
+func _sample_diagnostics(dt: float) -> void:
+	if _move_id < 0 and (stick != Vector2.ZERO or rush):
+		diagnostic_events.orphan_stick += 1
+		stick = Vector2.ZERO
+		rush = false
+	_diagnostic_clock += dt
+	if _diagnostic_clock >= 1.0:
+		_diagnostic_clock = 0.0
+		if Engine.get_frames_per_second() < 24:
+			_low_fps_streak += 1
+			if _low_fps_streak == 3:
+				diagnostic_events.slow_samples += 1
+		else:
+			_low_fps_streak = 0
+
+
 func _process(_dt: float) -> void:
+	_sample_diagnostics(_dt)
 	var now := [active, pad, driving, rush, other, whose, size, faces.size(), snappedf(progress, 0.02), stick.snappedf(0.02), _move_id >= 0, _home, Input.is_action_pressed("copy"), labels.hash(), lit.hash(), _down.values().hash(), Time.get_ticks_msec() / 40 if whose else 0].hash()
 	if now != _seen:
 		_seen = now
