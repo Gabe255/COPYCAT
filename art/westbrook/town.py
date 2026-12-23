@@ -51,8 +51,11 @@ def bench(x, y, yaw=0.):
     for k in (-.7, .7): K.box("metal", (x + c * k, y + s * k, CURB), (.07, .42, .40), yaw, (.2, .2, .26))
 
 
+BINS = []                                      # somewhere to hide
+
+
 def dumpster(x, y, yaw, col=(.16, .36, .30)):
-    col = np.asarray(col) * 1.5; K.box("metal", (x, y, CURB + .10), (2.0, 1.1, 1.05), yaw, col); K.box("plain", (x, y, CURB + 1.15), (2.05, 1.15, .08), yaw, (.24, .24, .28)); c, s = np.cos(yaw), np.sin(yaw)
+    BINS.append([round(float(x), 2), round(-float(y), 2), round(float(yaw), 3)]); col = np.asarray(col) * 1.5; K.box("metal", (x, y, CURB + .10), (2.0, 1.1, 1.05), yaw, col); K.box("plain", (x, y, CURB + 1.15), (2.05, 1.15, .08), yaw, (.24, .24, .28)); c, s = np.cos(yaw), np.sin(yaw)
     for k in (-.62, 0, .62): [K.box("metal", (x + c * k - s * q, y + s * k + c * q, CURB + .12), (.07, .05, 1.0), yaw, col * .8) for q in (-.57, .57)]
     for k in (-1, 1): K.box("metal", (x + c * k * 1.04, y + s * k * 1.04, CURB + .8), (.10, .7, .12), yaw, col * .8, bottom=True); [K.tube("plain", (x + c * k * .8 - s * q, y + s * k * .8 + c * q, CURB), (x + c * k * .8 - s * q, y + s * k * .8 + c * q, CURB + .1), .06, n=6, col=(.12, .12, .14)) for q in (-.4, .4)]
 
@@ -308,7 +311,7 @@ def write(raw, plan, mood, far, zones, grid):
     mats = sorted({p[0] for p in K.parts}); V, UV, F, C, M = [], [], [], [], []; n = 0
     for m, v, u, f, c in K.parts: V.append(v); UV.append(u); F.append(f + n); C.append(c); M.append(np.full(len(f), mats.index(m))); n += len(v)
     np.savez(raw, v=np.concatenate(V), uv=np.concatenate(UV), f=np.concatenate(F), c=np.concatenate(C), m=np.concatenate(M), mats=np.array(mats), lights=np.array(K.lights), mood=np.array(mood, float), cut=json.dumps(dict(far=far, zones=zones, grid=grid)))
-    json.dump({k: v if k == "house" else [[round(q[0], 2), round(-q[3], 2), round(q[2] - q[0], 2), round(q[3] - q[1], 2)] for q in v] for k, v in PLAN.items()}, open(plan, "w"))
+    json.dump({k: v if k == "house" else [[round(q[0], 2), round(-q[3], 2), round(q[2] - q[0], 2), round(q[3] - q[1], 2)] for q in v] for k, v in PLAN.items()} | dict(bins=BINS), open(plan, "w"))
     print("verts", n, "tris", sum(len(f) for f in F), "lights", len(K.lights))
 
 

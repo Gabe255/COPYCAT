@@ -38,6 +38,7 @@ var cool := 0.0                    # seconds since an officer last had him in si
 var last_known := Vector3.ZERO     # where the police last saw him, wherever he really is
 var pickups: Array[Dictionary] = []
 var hud := Hud.new()
+var shadows := Shadows.new()
 var house: House = {"westbrook": Lantern, "miami": Mirage, "losangeles": Halfmoon}[City.now].new()
 var story := Story.new()
 var side := Side.new()
@@ -81,6 +82,8 @@ func _ready() -> void:
 	add_child(party)
 	house.game = self
 	add_child(house)
+	shadows.game = self
+	add_child(shadows)
 	story.game = self
 	add_child(story)
 	side.game = self

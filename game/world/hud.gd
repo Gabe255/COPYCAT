@@ -251,6 +251,7 @@ func _process(dt: float) -> void:
 	(_split.material as ShaderMaterial).set_shader_parameter("pull", pull)
 	var touch := game.player.touch
 	touch.labels.act = t.target.get("verb", "")
+	touch.labels.throw = "COIN" if game.shadows.can_toss() else ""
 	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
 	touch.visible = game.film <= 0.0 and not game.title and not game.scene
 	_map.visible = touch.visible

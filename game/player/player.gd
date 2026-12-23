@@ -9,12 +9,12 @@ const GRAVITY := 15.0
 const STEP := 0.32        # tallest curb or ledge he walks straight up
 const KEYS := {"left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT], "forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "run": [KEY_SHIFT], "jump": [KEY_SPACE],
 	"sneak": [KEY_C, KEY_CTRL], "act": [KEY_E], "copy": [KEY_F], "face1": [KEY_1], "face2": [KEY_2], "face3": [KEY_3], "face4": [KEY_4],
-	"swap": [KEY_Q], "reload": [KEY_R], "gas": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "drift": [KEY_SPACE], "horn": [KEY_H], "fire": [], "aim": [], "pause": [KEY_ESCAPE, KEY_P], "map": [KEY_M, KEY_TAB]}
+	"throw": [KEY_G], "swap": [KEY_Q], "reload": [KEY_R], "gas": [KEY_W, KEY_UP], "brake": [KEY_S, KEY_DOWN], "drift": [KEY_SPACE], "horn": [KEY_H], "fire": [], "aim": [], "pause": [KEY_ESCAPE, KEY_P], "map": [KEY_M, KEY_TAB]}
 const MOUSE := {"fire": MOUSE_BUTTON_LEFT, "aim": MOUSE_BUTTON_RIGHT}
 const STICK := {"left": [JOY_AXIS_LEFT_X, -1.0], "right": [JOY_AXIS_LEFT_X, 1.0], "forward": [JOY_AXIS_LEFT_Y, -1.0], "back": [JOY_AXIS_LEFT_Y, 1.0], "fire": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "aim": [JOY_AXIS_TRIGGER_LEFT, 1.0], "gas": [JOY_AXIS_TRIGGER_RIGHT, 1.0], "brake": [JOY_AXIS_TRIGGER_LEFT, 1.0]}
 const PAD := {"run": [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_RIGHT_SHOULDER], "jump": [JOY_BUTTON_A], "sneak": [JOY_BUTTON_B], "act": [JOY_BUTTON_X], "copy": [JOY_BUTTON_Y],
 	"face1": [JOY_BUTTON_DPAD_UP], "face2": [JOY_BUTTON_DPAD_LEFT], "face3": [JOY_BUTTON_DPAD_DOWN], "face4": [JOY_BUTTON_DPAD_RIGHT],
-	"swap": [JOY_BUTTON_LEFT_SHOULDER], "drift": [JOY_BUTTON_A], "horn": [JOY_BUTTON_B], "pause": [JOY_BUTTON_START], "map": [JOY_BUTTON_BACK]}
+	"swap": [JOY_BUTTON_LEFT_SHOULDER], "throw": [JOY_BUTTON_RIGHT_SHOULDER], "drift": [JOY_BUTTON_A], "horn": [JOY_BUTTON_B], "pause": [JOY_BUTTON_START], "map": [JOY_BUTTON_BACK]}
 
 var pose := Avatar.STAND           # what a story scene has him doing
 var yaw := 0.0
@@ -171,7 +171,7 @@ func _process(dt: float) -> void:
 	cam.global_transform = Transform3D(turn * Basis.from_euler(Vector3(hand.y + beat, hand.x, hand.x * 0.6 - _swing * 0.02) + _jolt()), pivot + back * _room)
 	_swing = lerpf(_swing, clampf(wrapf(_yaw_to - yaw, -PI, PI) * 6.0, -1.0, 1.0), 1.0 - exp(-5.0 * dt))
 	cam.fov = lerpf(lerpf(58.0, 70.0, _fast), Gun.KINDS[gun.now].get("zoom", 50.0) if gun.now else 50.0, _sights)
-	body.visible = (back * _room).length() > 0.75 and not scoped() or game.scene
+	body.visible = (back * _room).length() > 0.75 and not scoped() and game.shadows.den.is_empty() or game.scene
 
 
 ## Looking down the scope: everything else goes dark.
@@ -233,6 +233,7 @@ func can_see(at: Vector3) -> bool:
 
 
 func get_in(c: Car) -> void:
+	game.shadows.let_go()
 	car = c
 	c.mode = Car.MINE
 	c.driver = ""
@@ -347,10 +348,14 @@ func _physics_process(dt: float) -> void:
 		want = touch.stick
 	if slow or game.out_of_play() or body.down:
 		want = Vector2.ZERO
-	if Input.is_action_just_pressed("sneak"):
+	if not game.shadows.den.is_empty():
+		game.shadows.lurk(want, dt)
+		return
+	var towing := game.shadows.dragging != null
+	if Input.is_action_just_pressed("sneak") and not towing:
 		sneaking = not sneaking
 		_run_on = false
-	if Input.is_action_just_pressed("run"):
+	if Input.is_action_just_pressed("run") and not towing and not (sneaking and Input.is_action_pressed("throw")):
 		sneaking = false
 		_run_on = not _run_on if not Input.is_key_pressed(KEY_SHIFT) else true
 	if want.length() < 0.1 or Input.is_action_just_released("run") and not Input.is_key_pressed(KEY_SHIFT) and Input.get_connected_joypads().is_empty() and not touch.active:
@@ -361,21 +366,21 @@ func _physics_process(dt: float) -> void:
 	body.act = pose if game.scene else Avatar.GROOVE if _still > 0.7 else Avatar.STAND
 	if gun.aiming:
 		_run_on = false
-	var top := (lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length())) if gun.light() and not Input.is_action_pressed("aim") else 2.5) if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
+	var top := 1.5 if towing else (lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length())) if gun.light() and not Input.is_action_pressed("aim") else 2.5) if gun.aiming else RUN if _run_on else WALK * 1.15 if sneaking else lerpf(WALK, JOG, smoothstep(0.55, 0.95, want.length()))
 	var dir := (Basis(Vector3.UP, yaw) * Vector3(want.x, 0.0, want.y)).normalized() * minf(want.length() / 0.55, 1.0)
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var grip := (13.0 if want.length() > 0.1 else 17.0) if is_on_floor() else 5.0         # metres per second, per second: he has weight
 	flat = flat.move_toward(dir * top, grip * dt)
 	_coyote = 0.12 if is_on_floor() else _coyote - dt
 	_early = 0.14 if Input.is_action_just_pressed("jump") and not slow else _early - dt
-	if _over.is_empty() and want.length() > 0.3 and is_on_floor() and not gun.aiming and (_early > 0.0 or _run_on and flat.length() > 4.5):
+	if _over.is_empty() and want.length() > 0.3 and is_on_floor() and not towing and not gun.aiming and (_early > 0.0 or _run_on and flat.length() > 4.5):
 		_over = _ledge(dir.normalized(), _early > 0.0)
 		_over_for = 0.0
 	if _over:
 		_climb(dt)
 		return
 	velocity = Vector3(flat.x, velocity.y - GRAVITY * dt, flat.z)
-	if _early > 0.0 and _coyote > 0.0:
+	if _early > 0.0 and _coyote > 0.0 and not towing:
 		velocity.y = JUMP
 		_early = 0.0
 		_coyote = 0.0
@@ -393,8 +398,10 @@ func _physics_process(dt: float) -> void:
 		_steps = body.steps
 		if not sneaking:
 			Sound.play("step", lerpf(-26.0, -15.0, clampf(flat.length() / RUN, 0.0, 1.0)), randf_range(0.85, 1.15))
+			game.shadows.step(flat.length())
 	body.backward = false
 	body.twist = 0.0
+	body.tow = move_toward(body.tow, 1.0 if towing else 0.0, dt * 5.0)
 	if gun.aiming:                                        # chest to the target, legs wherever they are going
 		var ahead := yaw + PI
 		var hips := ahead + 0.30
@@ -406,7 +413,8 @@ func _physics_process(dt: float) -> void:
 		body.twist = wrapf(ahead - body.rotation.y, -PI, PI)
 		body.aim_pitch = pitch + 0.04
 	elif want.length() > 0.1:
-		var off := wrapf(atan2(dir.x, dir.z) - body.rotation.y, -PI, PI)
+		body.backward = towing                            # he pulls, walking backwards
+		var off := wrapf(atan2(dir.x, dir.z) + (PI if towing else 0.0) - body.rotation.y, -PI, PI)
 		body.rotation.y += clampf(off * (1.0 - exp(-9.0 * dt)), -9.0 * dt, 9.0 * dt)
 	if global_position.y < -8.0:
 		global_position = spawn

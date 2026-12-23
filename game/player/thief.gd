@@ -30,7 +30,7 @@ func look() -> String:
 
 
 func stealing() -> bool:
-	return hold > 0.12 and (target.get("kind", "") in ["loot", "pocket"] or target.get("verb", "") == "PULL")
+	return hold > 0.12 and (target.get("kind", "") in ["loot", "pocket"] or target.get("verb", "") == "PULL") or game.shadows.dragging != null
 
 
 func worth() -> int:
@@ -68,6 +68,7 @@ func _hit() -> void:
 	var seen := game.witness(10.0)
 	_foe.struck(200.0 if behind(_foe) else 36.0, way * 2.6, player)
 	Sound.play("thud", -5.0, randf_range(0.9, 1.15))
+	game.shadows.noise(player.global_position, 6.5, "thud")
 	Fx.sparks(game, _foe.chest() + Vector3(0, 0.25, 0) - way * 0.2, Color(1.0, 0.9, 0.7), 6, -way)
 	player.shake(0.06)
 	if seen:
@@ -87,7 +88,11 @@ func _physics_process(dt: float) -> void:
 			player.turn_to(_foe.global_position)
 		if _lands <= 0.0:
 			_hit()
+	var before: Variant = target.get("node")
 	_find()
+	_shadows()
+	if target.get("node") != before:
+		hold = 0.0
 	var busy := game.out_of_play()
 	var was := hold
 	if not busy and not target.is_empty() and Input.is_action_pressed("act"):
@@ -127,9 +132,39 @@ func _physics_process(dt: float) -> void:
 		stamina = minf(stamina + REST * dt, 100.0)
 
 
+## An arm round the neck, a hand over the mouth, and down slowly. Nobody hears a thing.
+func _hush(q: Person) -> void:
+	var seen := game.witness(10.0)
+	q.struck(200.0, Vector3.ZERO, player)
+	q.body.on_back = true
+	q.says = ""
+	Sound.play("take", -16.0, 0.6)
+	game.note("Night night", "face", q.face_name)
+	if seen:
+		accuse_me()
+
+
+func accuse_me() -> void:
+	game.accuse(look(), player.global_position, 1)
+
+
+## What changes while he is hiding, or has somebody by the armpits.
+func _shadows() -> void:
+	var s := game.shadows
+	if not s.den.is_empty():
+		target = {"kind": "use", "verb": "GET OUT", "name": "", "worth": 0, "node": s.den.node, "secs": 0.12, "do": s.leave}
+		if touching and touching.down <= 0.0 and touching.law() and touching.mood != Person.CHASE and s.den.who == null:
+			target = {"kind": "in", "verb": "PULL IN", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.45}
+	elif s.dragging:
+		touching = null
+		var d := s.near_den()
+		target = {"kind": "use", "verb": "LET GO", "name": "", "worth": 0, "node": s.dragging, "secs": 0.05, "do": s.let_go} if d.is_empty() else {"kind": "use", "verb": "STASH", "name": s.dragging.face_name, "worth": 0, "node": d.node, "secs": 0.5, "do": s.stash.bind(s.dragging, d)}
+	elif touching and touching.down > 1.0 and (touching.law() or touching.role) and touching.visible and touching.global_position.distance_to(player.global_position) < 1.5 and target.get("kind", "") not in ["loot"]:
+		target = {"kind": "use", "verb": "DRAG", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.3, "do": s.grab.bind(touching)}
+
+
 func _find() -> void:
 	var at := player.global_position
-	var before: Variant = target.get("node")
 	target = {}
 	touching = null
 	var best := 1.7
@@ -148,8 +183,6 @@ func _find() -> void:
 			target = game.side.offer(player.car)
 			if target.is_empty():
 				target = {"kind": "out", "verb": "GET OUT", "name": Car.KINDS[player.car.kind].name, "worth": 0, "node": player.car, "secs": 0.12}
-		if target.get("node") != before:
-			hold = 0.0
 		return
 	best = 2.1
 	for q in game.people:
@@ -157,8 +190,8 @@ func _find() -> void:
 		if d < best and q.look() != look() and not q.crew:
 			best = d
 			touching = q
-	if touching and touching.law() and best < 1.6 and touching.down <= 0.0 and (target.is_empty() or target.kind == "use" and player.sneaking) and behind(touching):
-		target = {"kind": "down", "verb": "KNOCK OUT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.35}
+	if touching and (touching.law() or touching.role and player.sneaking) and best < 1.6 and touching.down <= 0.0 and (target.is_empty() or target.kind == "use" and player.sneaking) and behind(touching):
+		target = {"kind": "down", "verb": "TAKE DOWN" if player.sneaking else "KNOCK OUT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8 if player.sneaking else 0.35}
 	if target.is_empty() and touching and best < 1.45 and touching.wallet > 0:
 		target = {"kind": "pocket", "verb": "PICKPOCKET" if touching.hands <= 0.0 else "TAKE IT", "name": touching.face_name, "worth": 0, "node": touching, "secs": 0.8}
 	if player.gun.aiming:                                               # his hands are full
@@ -173,8 +206,6 @@ func _find() -> void:
 			if d < best and absf(off.y) < 1.6 and (target.is_empty() or d < 0.8):
 				best = d
 				target = {"kind": "car", "verb": "TAKE IT" if c.driver else "DRIVE", "name": Car.KINDS[c.kind].name, "worth": 0, "node": c, "secs": 0.35 if c.driver else 0.55}
-	if target.get("node") != before:
-		hold = 0.0
 
 
 func _do(what: Dictionary) -> void:
@@ -196,8 +227,14 @@ func _do(what: Dictionary) -> void:
 			game.note("+$%d" % w, "gold", "%s's wallet" % q.face_name)
 			Sound.play("take")
 		"down":
+			if player.sneaking:
+				_hush(what.node)
+				return
 			_again = 0.0
 			swing(what.node)
+		"in":
+			_hush(what.node)
+			game.shadows.stash(what.node, game.shadows.den)
 		"car":
 			game.drive_off(what.node)
 		"out":

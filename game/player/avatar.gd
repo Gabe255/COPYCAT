@@ -58,7 +58,10 @@ var aim_pitch := 0.0             # up is positive
 var twist := 0.0                 # how far his chest is turned from his hips
 var backward := false            # walking backwards
 var down := false                # knocked off his feet
+var held := false                 # somebody has them under the arms
+var tow := 0.0                     # and this one is doing the pulling
 var on_back := true
+var _held := 0.0
 var kick := 0.0                  # recoil, set to 1 by a shot
 var punch := 0.0                 # set to 1 to swing, with the arm below
 var left := false
@@ -307,7 +310,7 @@ func _process(dt: float) -> void:
 	_pace = clampf((_smooth - PACE[0]) / (PACE[1] - PACE[0]), 0.0, 1.0) + clampf((_smooth - PACE[1]) / (PACE[2] - PACE[1]), 0.0, 0.999)
 	_air = lerpf(_air, 0.0 if grounded else 1.0, 1.0 - exp(-(18.0 if grounded else 12.0) * dt))
 	_land = move_toward(_land, 0.0, dt * 2.6)
-	_low = lerpf(_low, 1.0 if sneaking and grounded else 0.0, 1.0 - exp(-10.0 * dt))
+	_low = lerpf(_low, 1.0 if sneaking and grounded and tow <= 0.0 else 0.0, 1.0 - exp(-10.0 * dt))
 	reach = move_toward(reach, 0.0, dt * 1.9)
 	kick = move_toward(kick, 0.0, dt * 6.0)
 	punch = move_toward(punch, 0.0, dt * 2.7)
@@ -322,6 +325,7 @@ func _process(dt: float) -> void:
 			bag = Motor.piece("duffel")
 			add_child(bag)
 	_down = move_toward(_down, 1.0 if down else 0.0, dt * (2.4 if down else 0.8))
+	_held = move_toward(_held, 1.0 if held and down else 0.0, dt * 3.0)
 	_turn = lerpf(_turn, twist, 1.0 - exp(-16.0 * dt))
 	_dance = lerpf(_dance, 0.0 if act == STAND else 1.0, 1.0 - exp(-6.0 * dt))
 	var amp := clampf(sqrt(_smooth / PACE[0]), 0.35, 1.0)
@@ -408,6 +412,7 @@ func pose(amp: float) -> void:
 	elif act == SIT:
 		sink -= 0.45 * d
 	sink -= 0.36 * rise_up * (1.0 - lie)
+	sink -= 0.17 * tow
 	var hip := 0.93 + sink
 	var yaw := -deg_to_rad(_mix(HIP_YAW)) * cos(wave) * go * amp + (0.16 if act == GROOVE else 0.08) * groove
 	var roll := deg_to_rad(_mix(HIP_ROLL)) * cos(wave - 1.25) * go * amp + 0.062 * shift + (0.10 if act == SWAY else 0.03) * groove
@@ -418,7 +423,7 @@ func pose(amp: float) -> void:
 	var over := clampf(minf(vault * 6.0, (1.0 - vault) * 4.5), 0.0, 1.0)              # one hand on the wall, knees up
 	var jab := smoothstep(0.0, 0.32, 1.0 - punch) * (1.0 - smoothstep(0.42, 1.0, 1.0 - punch)) if punch > 0.0 else 0.0
 	var guard := minf(punch * 4.0, 1.0) * minf((1.0 - punch) * 9.0, 1.0)
-	tilt += 0.62 * sin(PI * vault) + 0.16 * jab
+	tilt += 0.62 * sin(PI * vault) + 0.16 * jab + 0.62 * tow
 
 	for side: float in [1.0, -1.0]:
 		var n := "L" if side > 0.0 else "R"
@@ -444,6 +449,8 @@ func pose(amp: float) -> void:
 		sole = lerpf(sole, deg_to_rad(lerpf(8.0, 34.0, rise * 0.5 + 0.5)), _air)
 		a = lerpf(a, (0.42 if lead else 0.05) * (1.0 if on_back else 0.3), lie)
 		k = lerpf(k, 0.85 if lead else 0.12, lie)
+		a = lerpf(a, -0.02 if lead else 0.06, _held)
+		k = lerpf(k, 0.10, _held)
 		sole = lerpf(sole, a - k + 0.5, lie)
 		a = lerpf(a, 1.75 if lead else lerpf(0.2, 1.45, vault), over)
 		k = lerpf(k, 1.95 if lead else 1.60, over)
@@ -515,6 +522,13 @@ func pose(amp: float) -> void:
 			flex = lerpf(flex, 0.35 if lead else 1.9, lie)
 			bend = lerpf(bend, 0.5 if lead else 0.9, lie)
 			out = lerpf(out, -0.55, lie)
+			flex = lerpf(flex, 0.42 if lead else 0.25, _held)
+			bend = lerpf(bend, 0.55, _held)
+			out = lerpf(out, 0.05, _held)
+		if tow > 0.0:
+			flex = lerpf(flex, 1.12, tow)
+			bend = lerpf(bend, 0.42, tow)
+			out = lerpf(out, 0.16, tow)
 		_bend("Arm" + n, -flex, across_body, -side * (out + 0.010 * breath))
 		var along := Vector3(0.454 * side, -0.891, 0.0)
 		var hinge := Vector3(0.891, 0.454 * side, 0.0)
@@ -534,8 +548,8 @@ func pose(amp: float) -> void:
 	var sway := deg_to_rad(_mix(CHEST_YAW)) * cos(wave - 0.15) * go * amp
 	var jolt := deg_to_rad(1.6) * cos(2.0 * TAU * (p - 0.12)) * go * minf(_pace + 0.4, 1.0)      # the torso gives a little as each foot lands
 	skel.set_bone_pose_position(_bone.Hips, _rest.Hips + Vector3((0.020 * cos(wave - 1.4) * go * (1.0 - _pace * 0.4) + 0.022 * shift), sink, 0.0))
-	skel.position.y = lerpf(0.0, -0.80 - sink, lie)
-	_bend("Hips", lerpf(tilt * 0.45, -1.50 if on_back else 1.50, lie), yaw * (1.0 - lie), (roll + bank * 0.5) * (1.0 - lie))
+	skel.position.y = lerpf(0.0, lerpf(-0.80, -0.57, _held) - sink, lie)
+	_bend("Hips", lerpf(tilt * 0.45, lerpf(-1.50, -0.92, _held) if on_back else 1.50, lie), yaw * (1.0 - lie), (roll + bank * 0.5) * (1.0 - lie))
 	var blade := -0.62 * _aim if _gun_kind and Gun.KINDS[_gun_kind].has("butt") else 0.0      # left shoulder forward behind a long one
 	blade = lerpf(blade, 0.50 * _aim, _one)           # the right one, when that arm is out there alone
 	_bend("Spine", (tilt * 0.30 + squat * 0.9 + 0.012 * breath) * (1.0 - lie), (sway - yaw) * 0.45 + _turn * 0.45 + blade * 0.5 + jab * (-0.35 if left else 0.35), -roll * 0.9 + bank * 0.25)

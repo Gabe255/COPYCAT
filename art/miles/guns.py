@@ -1,13 +1,13 @@
-"""The guns: blender -b -P guns.py -- out_folder [size] [samples]. Side profiles cut from plate, bevelled, then dirt, wear and grain baked into one picture.
-Centimetres, the hand at the origin, barrel along +x, z up. Writes guns.glb (one mesh each; vertex colour = roughness, metal, glow) and guns.png."""
+"""The guns, and the things he hides in: blender -b -P guns.py -- out_folder [size] [samples] [guns|props]. Side profiles cut from plate, bevelled, then dirt, wear and grain baked into one picture.
+Centimetres, the hand at the origin, barrel along +x, z up. Writes <set>.glb (one mesh each; vertex colour = roughness, metal, glow) and <set>.png."""
 import sys, math, random
 import bpy, bmesh
 import numpy as np
 
-A = sys.argv[sys.argv.index("--") + 1:]; OUT, SIZE, SAMPLES = A[0], int((A + [2048])[1]), int((A + [0, 24])[2]) if len(A) > 2 else 24; pi = math.pi
+A = sys.argv[sys.argv.index("--") + 1:]; OUT, SIZE, SAMPLES, SET = A[0], int((A + [2048])[1]), int(A[2]) if len(A) > 2 else 24, A[3] if len(A) > 3 else "guns"; pi = math.pi
 #           paint, roughness, metal, glow, what the surface is made of
 MATS = dict(blue=((.050, .055, .070), .30, 1, 0, "metal"), steel=((.44, .45, .47), .24, 1, 0, "metal"), dark=((.022, .022, .026), .55, 0, 0, "grip"), poly=((.030, .031, .036), .62, 0, 0, "cast"), wood=((.235, .085, .032), .38, 0, 0, "wood"), pale=((.36, .19, .085), .42, 0, 0, "wood"),
-            brass=((.72, .46, .16), .25, 1, 0, "metal"), red=((.42, .030, .022), .45, 0, 0, "cast"), pink=((.80, .070, .24), .40, 0, 0, "cast"), sun=((.85, .42, .035), .42, 0, 0, "cast"), bore=((.004, .004, .005), .9, 0, 0, "cast"), glass=((.05, .16, .30), .04, 0, .35, "cast"), cyan=((.10, .85, 1.0), .3, 0, 1, "cast"), hot=((1., .16, .06), .3, 0, 1, "cast"), canvas=((.050, .046, .062), .85, 0, 0, "cloth"), strap=((.30, .10, .62), .70, 0, 0, "cloth"), note=((.30, .46, .27), .80, 0, 0, "cast"))
+            brass=((.72, .46, .16), .25, 1, 0, "metal"), red=((.42, .030, .022), .45, 0, 0, "cast"), pink=((.80, .070, .24), .40, 0, 0, "cast"), sun=((.85, .42, .035), .42, 0, 0, "cast"), bore=((.004, .004, .005), .9, 0, 0, "cast"), glass=((.05, .16, .30), .04, 0, .35, "cast"), cyan=((.10, .85, 1.0), .3, 0, 1, "cast"), hot=((1., .16, .06), .3, 0, 1, "cast"), canvas=((.050, .046, .062), .85, 0, 0, "cloth"), strap=((.30, .10, .62), .70, 0, 0, "cloth"), note=((.30, .46, .27), .80, 0, 0, "cast"), rubber=((.055, .055, .065), .7, 0, 0, "cast"), sack=((.52, .45, .34), .85, 0, 0, "cloth"), towel=((.62, .60, .58), .9, 0, 0, "cloth"), aqua=((.10, .42, .44), .9, 0, 0, "cloth"), eye=((.88, .88, .84), .3, 0, .42, "cast"))
 NAMES = list(MATS); parts = []
 
 
@@ -163,6 +163,53 @@ def duffel():
         block(x - 1.3 * math.sin(a) , y + .5 * b, -14.8 + 1.3 * math.cos(a), 1.5, 1.1, 5.2, "sun", .05, -a * .9)
 
 
+def wheels(a, b, z=0):
+    for x in (-a, a):
+        for y in (-b, b): turn([(-1.6, 0), (-1.6, 5.4), (-1.0, 6.2), (1.0, 6.2), (1.6, 5.4), (1.6, 0)], "rubber", 6.2 + z, y, x, 24, axis="y"); [plate([(x - 2.6, 13 + z), (x - 1.4, 5 + z), (x + 1.4, 5 + z), (x + 2.6, 13 + z)], .5, "steel", .1, y + s * 2.4) for s in (-1, 1)]; block(x, y, 13 + z, 8, 8, 1, "steel", .2)
+
+
+def tub(a, b, z0, z1, wall, c, bevel=3.):
+    hole = gone(block(0, 0, (z0 + z1) / 2 + wall, 2 * (a - wall), 2 * (b - wall), z1 - z0, "bore")); return block(0, 0, (z0 + z1) / 2, 2 * a, 2 * b, z1 - z0, c, bevel, cuts=[hole])
+
+
+def lid():
+    """For a dumpster: the hinge is the origin, it lies towards +y."""
+    block(0, 59, 0, 208, 118, 6, "rubber", 1.5); [block(-78 + i * 26, 59, 3.4, 9, 104, 2.2, "rubber", .9) for i in range(7)]; block(0, 116, -3, 200, 4, 8, "rubber", 1.2); [block(s * 60, 119, .5, 22, 4, 3, "steel", .6) for s in (-1, 1)]
+
+
+def cart():
+    tub(64, 38, 24, 88, 1.6, "sack", 5.); wheels(52, 28); [tube(-60, 60, 18, 1.5, "steel", y=s * 34, n=16) for s in (-1, 1)]; [tube(-34, 34, 18, 1.5, "steel", x=s * 58, n=16, axis="y") for s in (-1, 1)]
+    [turn([(18, 0), (18, 1.4), (91, 1.4), (91, 0)], "steel", 0, y * 36.5, s * 62.5, 14, axis="z") for s in (-1, 1) for y in (-1, 1)]; [tube(-62, 62, 90, 1.7, "steel", y=s * 37.5, n=16) for s in (-1, 1)]; [tube(-37, 37, 90, 1.7, "steel", x=s * 63.5, n=16, axis="y") for s in (-1, 1)]
+    [block(x, s * 39.6, 60, 5, .8, 52, "aqua", .2) for x in (-40, 0, 40) for s in (-1, 1)]; block(0, -39.9, 62, 46, .9, 20, "aqua", .3)
+
+
+def towels():
+    rnd = random.Random(4)
+    for i in range(17): x, y = -48 + (i % 6) * 19 + rnd.uniform(-4, 4), (-17, 2, 18)[i // 6] + rnd.uniform(-3, 3); o = block(x, y, 80 + rnd.uniform(-4, 5) - abs(x) * .06, 27, 21, 9, ("towel", "aqua", "towel", "sack")[i % 4], 3.6, lean=rnd.uniform(-.5, .5)); o.modifiers["edge"].segments = 4
+
+
+def trunk():
+    tub(65, 39, 14, 84, 1.6, "canvas", .6); wheels(52, 28); edge = "steel"
+    for z in (15, 83): [block(0, s * 39.2, z, 131, 1.4, 4, edge, .3) for s in (-1, 1)]; [block(s * 65.2, 0, z, 1.4, 79, 4, edge, .3) for s in (-1, 1)]
+    [turn([(14, 0), (14, 2.6), (84, 2.6), (84, 0)], edge, 0, y * 38, s * 64, 14, axis="z") for s in (-1, 1) for y in (-1, 1)]; [turn([(z - 4, 0), (z - 3, 3.2), (z, 4.4), (z + 3, 3.2), (z + 4, 0)], edge, 0, y * 38, s * 64, 18, axis="z") for z in (17, 81) for s in (-1, 1) for y in (-1, 1)]
+    for s in (-1, 1):
+        for x in (-38, 38): block(x, s * 39.8, 74, 15, 1.4, 17, edge, .5); block(x, s * 40.8, 74, 5, 1.2, 9, "bore", .3); block(x, s * 41.5, 75, 8, .8, 2.4, edge, .3)
+        star = [(17 * (1 if k % 2 == 0 else .42) * math.sin(k * pi / 5), 47 + 17 * (1 if k % 2 == 0 else .42) * math.cos(k * pi / 5)) for k in range(10)]; plate(star, .8, "sun", .2, s * 39.4)
+        block(s * 65.8, 0, 52, 1.4, 24, 13, "bore", .5); tube(-9, 9, 55, 1.3, edge, x=s * 67.2, n=14, axis="y")
+
+
+def trunk_lid():
+    """The hinge is the origin."""
+    block(0, 39.6, 5, 131, 79, 10, "canvas", .6); [block(0, y, z, 132.6, 1.6, 3, "steel", .3) for y in (-.2, 79.4) for z in (1.6, 9.4)]; [block(s * 65.8, 39.6, z, 1.6, 80, 3, "steel", .3) for s in (-1, 1) for z in (1.6, 9.4)]; [block(x, 80.4, 1.5, 9, 1.4, 6, "steel", .3) for x in (-38, 38)]; [turn([(5.5, 0), (5.5, 3.6), (10.5, 3.2), (11.4, 0)], "steel", 0, y, s * 64, 16, axis="z") for s in (-1, 1) for y in (1, 78)]
+
+
+def eyes():
+    for s in (-1, 1): turn([(-3.4, 0)] + [(3.4 * math.sin(a), 5.2 * math.cos(a)) for a in np.linspace(-1.3, 1.3, 9)] + [(3.4, 0)], "eye", 0, 0, s * 6.6, 28, axis="y"); turn([(2.6, 0), (2.6, 2.5), (3.9, 2.1), (4.1, 0)], "bore", .2, 0, s * 6.3, 22, axis="y")
+
+
+def coin(): turn([(-.35, 0), (-.35, 2.3), (-.28, 2.5), (.28, 2.5), (.35, 2.3), (.35, 0)], "brass", 0, n=32); [turn([(s * .34, 0), (s * .34, 1.7), (s * .42, 1.7), (s * .42, 1.4), (s * .36, 1.35), (s * .36, 0)], "brass", 0, n=24) for s in (-1, 1)]
+
+
 def paint(name):
     """Colour x dirt in the corners, bright metal on the edges, and grain."""
     (r, g, b), rough, metal, glow, kind = MATS[name]; m = bpy.data.materials.new(name); m.use_nodes = True; t = m.node_tree; t.nodes.clear(); N = lambda k, **v: (lambda q: ([setattr(q, a, c) for a, c in v.items()], q)[1])(t.nodes.new("ShaderNode" + k)); L = t.links.new
@@ -190,20 +237,20 @@ def paint(name):
 
 def main():
     sc = bpy.context.scene; [bpy.data.objects.remove(o) for o in list(bpy.data.objects)]; bpy.data.images.new("guns", SIZE, SIZE); [paint(n) for n in NAMES]; done = []
-    for f in (pistol, magnum, shotgun, smg, scope, popper, zapper, duffel):
+    for f in dict(guns=(pistol, magnum, shotgun, smg, scope, popper, zapper, duffel), props=(lid, cart, towels, trunk, trunk_lid, eyes, coin))[SET]:
         random.seed(3); parts.clear(); f(); bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); made = []
         for o, _ in parts: me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); q = bpy.data.objects.new("q", me); sc.collection.objects.link(q); made.append(q)
         for o in list(sc.collection.objects):
             if o not in made and o not in done: bpy.data.objects.remove(o)
         bpy.ops.object.select_all(action="DESELECT"); [q.select_set(True) for q in made]; bpy.context.view_layer.objects.active = made[0]; bpy.ops.object.join(); g = bpy.context.view_layer.objects.active; g.name = g.data.name = f.__name__; me = g.data
-        me.use_auto_smooth = True; me.auto_smooth_angle = math.radians(38); me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool)); m = g.modifiers.new("n", "WEIGHTED_NORMAL"); m.keep_sharp = True; m.weight = 90; g.location = (0, 80 * len(done), 0); done.append(g)
+        me.use_auto_smooth = True; me.auto_smooth_angle = math.radians(38); me.polygons.foreach_set("use_smooth", np.ones(len(me.polygons), bool)); m = g.modifiers.new("n", "WEIGHTED_NORMAL"); m.keep_sharp = True; m.weight = 90; g.location = (0, (80 if SET == "guns" else 300) * len(done), 0); done.append(g)
         slot = [NAMES.index(m.name) for m in me.materials]; idx = np.empty(len(me.polygons), int); me.polygons.foreach_get("material_index", idx); look = np.array([(*MATS[NAMES[slot[i]]][1:4], 1.) for i in range(len(slot))]); tot = np.empty(len(me.polygons), int); me.polygons.foreach_get("loop_total", tot); a = me.color_attributes.new("Col", "BYTE_COLOR", "CORNER"); a.data.foreach_set("color_srgb", np.repeat(look[idx], tot, 0).astype("f4").ravel())
         me.calc_loop_triangles(); print(f.__name__, len(me.loop_triangles), flush=True)
     bpy.ops.object.select_all(action="DESELECT"); [g.select_set(True) for g in done]; bpy.context.view_layer.objects.active = done[0]; bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT"); bpy.ops.uv.smart_project(angle_limit=math.radians(58), island_margin=0., area_weight=.5); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(margin=.0012, rotate=True); bpy.ops.object.mode_set(mode="OBJECT")
-    sc.render.engine = "CYCLES"; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = False; sc.render.bake.margin = 6; sc.render.threads_mode = "FIXED"; sc.render.threads = 4; bpy.ops.object.bake(type="EMIT"); im = bpy.data.images["guns"]; im.filepath_raw = OUT + "/guns.png"; im.file_format = "PNG"; im.save()
+    sc.render.engine = "CYCLES"; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = False; sc.render.bake.margin = 6; sc.render.threads_mode = "FIXED"; sc.render.threads = 4; bpy.ops.object.bake(type="EMIT"); im = bpy.data.images["guns"]; im.filepath_raw = OUT + f"/{SET}.png"; im.file_format = "PNG"; im.save()
     white = bpy.data.materials.new("gun")
     for g in done: g.location = (0, 0, 0); g.scale = (.01,) * 3; g.data.materials.clear(); g.data.materials.append(white)
-    bpy.ops.object.transform_apply(location=True, scale=True); bpy.ops.export_scene.gltf(filepath=OUT + "/guns.glb", export_format="GLB", use_selection=True, export_apply=True, export_colors=True, export_animations=False, export_materials="EXPORT")
+    bpy.ops.object.transform_apply(location=True, scale=True); bpy.ops.export_scene.gltf(filepath=OUT + f"/{SET}.glb", export_format="GLB", use_selection=True, export_apply=True, export_colors=True, export_animations=False, export_materials="EXPORT")
 
 
 main()

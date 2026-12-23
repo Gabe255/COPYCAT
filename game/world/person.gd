@@ -55,6 +55,10 @@ var _found: Person                 # who they have already seen on the floor
 var _told := ""                    # on whom
 var _fled := false
 var _huddle := false
+var _lure := Vector3.ZERO          # something over there made a sound
+var _lured := 0.0
+var _ears := 0.0
+var _calmly := false               # going to look, not running
 var _leapt := 0.0
 var _aimed := 0.0
 var _fire_in := 1.0
@@ -103,16 +107,45 @@ func chest() -> Vector3:
 	return global_position + Vector3(0, 1.28, 0)
 
 
+## How far off they would notice him.
+func eyesight(p: Player) -> float:
+	if mood == CHASE:
+		return 30.0
+	return (17.0 if law() else 11.0) * ((0.35 if game.own.has("soles") else 0.55) if p.sneaking else 1.0) * (0.4 if role and game.house.dark > 0.0 else 1.0)
+
+
+## A noise. Officers go and look; everybody else just turns round.
+func hears(at: Vector3, what: String) -> void:
+	if down > 0.0 or hands > 0.0 or fear > 0.0 or mood == CHASE or guest and what == "step":
+		return
+	if what == "step":
+		if not law() or _ears > 0.0 or (at - global_position).dot(body.global_basis.z) > 0.0:
+			return
+		_ears = 3.5
+		if mood != CALM or role and not game.house.allowed(game.player.thief.look(), at):
+			look_into(at)
+			return
+		_lure = at
+		_lured = 1.3
+		return
+	if law():
+		look_into(at)
+		_calmly = what == "coin"
+	else:
+		_lure = at
+		_lured = randf_range(4.0, 5.5)
+	if _say_for <= 0.0 and randf() < (1.0 if law() else 0.35):
+		say(["Huh?", "What was that?", "Hello?", "Is that a quarter?", "Who's there?"].pick_random(), 1.8)
+
+
 ## Can this person see Miles right now? Eyes, not radar: distance, direction and walls all count, and crouching helps him.
 func sees(p: Player, reach := 0.0) -> bool:
 	if down > 0.0:
 		return false
+	if not game.shadows.den.is_empty():
+		return game.shadows.burned and mood == CHASE and global_position.distance_to(p.global_position) < 14.0
 	var to := p.global_position - global_position
-	var far := maxf((17.0 if law() else 11.0) * ((0.35 if game.own.has("soles") else 0.55) if p.sneaking else 1.0), reach)
-	if role and game.house.dark > 0.0:
-		far *= 0.4
-	if mood == CHASE:
-		far = 30.0
+	var far := maxf(eyesight(p), reach)
 	if to.length() > far or absf(to.y) > 5.0:
 		return false
 	var flat := Vector3(to.x, 0.0, to.z)
@@ -175,11 +208,17 @@ func _physics_process(dt: float) -> void:
 			game.trouble_at(global_position)
 	if law() and mood == CALM and _tick % 24 == 0:
 		for q in game.people:
-			if q.down > 0.0 and q.law() and q != _found and q.global_position.distance_to(global_position) < 11.0 and (q.global_position - global_position).dot(body.global_basis.z) > 0.0 and game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), q.global_position + Vector3(0, 0.4, 0), 1)).is_empty():
+			if q.down > 0.0 and (q.law() or q.role) and q.visible and q != _found and q.global_position.distance_to(global_position) < 11.0 and (q.global_position - global_position).dot(body.global_basis.z) > 0.0 and game.player.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.6, 0), q.global_position + Vector3(0, 0.4, 0), 1)).is_empty():
 				_found = q
 				say(["Man down! MAN DOWN!", "Hey. HEY! Wake up!", "Who did this?!"].pick_random(), 3.0)
 				look_into(q.global_position)
 				q.down = minf(q.down, 9.0)               # and shakes them awake
+	_ears -= dt
+	if _lured > 0.0 and mood == CALM:
+		_lured -= dt
+		_turn(_lure - global_position, dt * 0.7)
+		_walk(0.0, dt)
+		return
 	var pace := 0.0
 	if law():
 		pace = _police(p, near, dt)
@@ -284,6 +323,7 @@ func struck(by: float, push: Vector3, p: Player = null) -> void:
 
 
 func _wake() -> void:
+	visible = true
 	body.down = false
 	hp = 100.0
 	collision_layer = 2
@@ -372,6 +412,8 @@ func _chase(p: Player) -> void:
 func look_into(at: Vector3) -> void:
 	if mood != CHASE:
 		mood = LOOK
+		_calmly = false
+		_wait = 1.6
 		last_seen = at
 		_looks = 0
 		_go(at)
@@ -455,7 +497,7 @@ func _police(p: Player, near: float, dt: float) -> float:
 			if _plan <= 0.0:
 				_plan = 0.25
 				_go(last_seen)
-			var grab := near < 1.15 or p.car and near < 2.7 and absf(p.car.speed()) < 2.5
+			var grab := near < (2.8 if game.shadows.burned else 1.15) or p.car and near < 2.7 and absf(p.car.speed()) < 2.5
 			_dazed -= dt
 			_hold = _hold + dt * (0.25 if p.car else 1.0) if grab and _dazed <= 0.0 and _lost < 0.3 else 0.0
 			if _hold > 0.22:
@@ -475,11 +517,13 @@ func _police(p: Player, near: float, dt: float) -> float:
 					_looks += 1
 					_wait = 1.6
 					var a := randf() * TAU
-					if _looks > (3 if mood == LOOK else 99):
+					if _looks > ((1 if _calmly else 3) if mood == LOOK else 99):
 						stand_down()
+						if _calmly:
+							say(["Must be the wind.", "Rats. Big ones.", "Hey, a quarter!", "I need a vacation."].pick_random())
 					else:
-						_go(last_seen + Vector3(cos(a), 0, sin(a)) * randf_range(4.0, 11.0))
-			return 4.2 if _looks < 1 else 2.6
+						_go(last_seen + Vector3(cos(a), 0, sin(a)) * (randf_range(2.0, 5.0) if _calmly else randf_range(4.0, 11.0)))
+			return (1.9 if _calmly else 4.2) if _looks < 1 else 1.5 if _calmly else 2.6
 	return _stroll(dt)
 
 

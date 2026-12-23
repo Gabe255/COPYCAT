@@ -6,16 +6,16 @@ const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
 const FONT := preload("res://assets/fonts/PermanentMarker-Regular.ttf")
 ## action: where from the bottom right corner, and how big
-const FOOT := {"jump": [Vector2(100, 104), 50.0], "run": [Vector2(210, 66), 40.0], "sneak": [Vector2(70, 208), 34.0], "copy": [Vector2(204, 184), 58.0], "act": [Vector2(338, 108), 48.0], "fire": [Vector2(92, 318), 50.0], "aim": [Vector2(206, 300), 34.0]}
+const FOOT := {"jump": [Vector2(100, 104), 50.0], "run": [Vector2(210, 66), 40.0], "sneak": [Vector2(70, 208), 34.0], "copy": [Vector2(204, 184), 58.0], "act": [Vector2(338, 108), 48.0], "fire": [Vector2(92, 318), 50.0], "aim": [Vector2(206, 300), 34.0], "throw": [Vector2(322, 226), 36.0]}
 const WHEEL := {"gas": [Vector2(98, 130), 66.0], "brake": [Vector2(250, 84), 50.0], "drift": [Vector2(236, 206), 42.0], "act": [Vector2(384, 96), 44.0], "horn": [Vector2(86, 268), 34.0]}
 
-const TONES := {"act": Color(1.0, 0.76, 0.30), "fire": Color(1.0, 0.30, 0.34), "gas": Color(0.30, 0.90, 0.55), "brake": Color(1.0, 0.42, 0.36)}
+const TONES := {"throw": Color(1.0, 0.80, 0.35), "act": Color(1.0, 0.76, 0.30), "fire": Color(1.0, 0.30, 0.34), "gas": Color(0.30, 0.90, 0.55), "brake": Color(1.0, 0.42, 0.36)}
 
 var active := DisplayServer.is_touchscreen_available()
 var pad := false                  # the last thing pressed was a controller
 var stick := Vector2.ZERO
 var driving := false
-var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY", "fire": "FIRE", "aim": "AIM", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "horn": "HONK"}
+var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY", "fire": "FIRE", "aim": "AIM", "throw": "", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "horn": "HONK"}
 var whose: Texture2D              # the face COPY would give him; null when nobody is in reach
 var faces: Array[Vector2] = []    # where the HUD draws his faces, so they can be tapped
 var spots := {}                   # other things on the glass he can tap: action -> [where, how big]
@@ -76,7 +76,7 @@ func _input(e: InputEvent) -> void:
 	elif e is InputEventScreenDrag:
 		if e.index == _move_id:
 			stick = ((e.position - _home) / R).limit_length(1.0)
-		elif e.index == _look_id or _down.get(e.index, "") in ["fire", "aim", "swap"]:      # the shooting thumb can still look around
+		elif e.index == _look_id or _down.get(e.index, "") in ["fire", "aim", "swap", "throw"]:      # the shooting thumb can still look around
 			_look += e.relative
 	elif e is InputEventJoypadButton or e is InputEventKey or e is InputEventJoypadMotion and absf(e.axis_value) > 0.4:
 		active = false
