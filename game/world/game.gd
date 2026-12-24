@@ -10,7 +10,8 @@ const COPS := ["Officer Pruitt", "Officer Dale", "Officer Okafor"]
 const LOOT := [
 	["shoes", "Star 72s", 140, 1.1, Vector3(31.0, 0.15, -8.1), PI, Vector3(33.0, 0.15, -8.2)], ["token", "Jackpot Token", 220, 1.6, Vector3(42.0, 0.15, -8.1), PI, Vector3(44.2, 0.15, -8.2)],
 	["records", "Gold Record", 110, 1.0, Vector3(-17.5, 0.15, 8.1), 0.0, Vector3(-19.7, 0.15, 8.2)], ["tips", "Tip Jar", 45, 0.6, Vector3(-16.0, 0.15, -8.2), PI, Vector3(-18.0, 0.15, -8.2)],
-	["boombox", "Boombox", 95, 1.0, Vector3(43.5, 0.15, 21.6), PI, Vector3(41.0, 0.15, 21.4)], ["chain", "DJ's Gold Chain", 80, 0.9, Vector3(15.5, 17.4, -20.2), PI, Vector3(18.0, 17.4, -20.4)]]
+	["boombox", "Boombox", 95, 1.0, Vector3(43.5, 0.15, 21.6), PI, Vector3(41.0, 0.15, 21.4)], ["chain", "DJ's Gold Chain", 80, 0.9, Vector3(15.5, 17.4, -20.2), PI, Vector3(18.0, 17.4, -20.4)],
+	["tips", "Market Tip Jar", 60, 0.7, Vector3(26.9, 1.0, -148.2), PI / 2, Vector3(30.4, 0.15, -150.2)], ["records", "Lost Pressing", 150, 1.0, Vector3(20.6, 0.15, -132.8), PI, Vector3(22.8, 0.15, -133.0)], ["boombox", "Court Boombox", 120, 1.0, Vector3(28.6, 0.15, -224.8), 0.0, Vector3(26.4, 0.15, -225.4)]]
 const DROP := Vector3(23.3, 0.58, 16.6)
 
 static var intro := true           # tests skip the opening shots
@@ -243,7 +244,7 @@ func _people() -> void:
 	for i in sorts[0][1].size():
 		for k in 2:
 			_deck.append([sorts[k][0], order[k][i], sorts[k][1][order[k][i]]])
-	for i in 15:                                                    # nobody on the street shares a face; the party up top repeats some
+	for i in 9 + City.at("loot").size():                                                    # nobody on the street shares a face; the party up top repeats some
 		var keeper: Array = City.at("loot")[i] if i < City.at("loot").size() else []
 		var q := stranger()
 		if keeper:
@@ -567,7 +568,7 @@ func _bubble() -> void:
 
 ## Somewhere on the pavement this far from a place, out of his sight.
 func _nook(from: Vector3, least: float, most: float) -> Vector3:
-	for i in 14:
+	for i in maxi(14, City.at("spots").size() / 5):
 		var s: Vector2 = City.at("spots").pick_random()
 		var at := Vector3(s.x, 0.15, s.y)
 		var far := at.distance_to(from)

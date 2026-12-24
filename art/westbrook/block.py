@@ -4,6 +4,8 @@ import numpy as np
 from kit import Kit, Z, lin
 
 K = Kit(3); r = K.r
+PLAN = dict(roads=[], blocks=[], water=[], park=[])
+BINS = []                               # somewhere to hide
 E, W, N, S_ = (np.array(v, float) for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)))
 GF, FH = 4.2, 3.3                       # ground floor and upper floor heights
 MY, TX = 9.0, 8.0                       # building line on Marlow / Tenth
@@ -326,6 +328,7 @@ def far_city():
         if y < -84 and abs(x - 28) < 190: y = -300 - r.uniform(0, 60)                                # the harbour stays open, the skyline is on the far shore
         w, l = r.uniform(12, 24, 2); h = r.uniform(12, 34) + (r.uniform(20, 90) if d > 230 or y < -290 else 0); k = np.array([1, .95, 1.1]) * r.uniform(1.5, 2.6) * (1.15 - min(d, 300) / 420)
         o = r.random(2); T = 230
+        if -140 < x < 190 and 60 < y < 275: continue                                                 # built up now: north.py
         for f, (p, u, wd) in enumerate((((x, y, 0), E, w), ((x + w, y, 0), N, l), ((x + w, y + l, 0), W, w), ((x, y + l, 0), S_, l))): K.quad("towers", p, u * wd, Z * h, (o[0] + f * .13, o[1] - h / T * 2, o[0] + f * .13 + wd / T, o[1]), k)
         K.quad("towers", (x, y, h), (w, 0, 0), (0, l, 0), (0, 0, .001, .001), k * .7)
         if h > 70: K.box("glow", (x + w / 2, y + l / 2, h), (.5, .5, 5), col=(.10, .10, .14)); K.box("glow", (x + w / 2, y + l / 2, h + 5), (1.0, 1.0, 1.0), col=(1, .16, .16))

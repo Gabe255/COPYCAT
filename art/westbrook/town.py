@@ -6,7 +6,6 @@ from block import K, S_, r
 
 GOLD, RED = (1, .72, .30), (1, .30, .28)
 RX, RY = 79.0, 65.0                     # middle of the ring roads
-PLAN = dict(roads=[], blocks=[], water=[], park=[])
 SIDE = dict(s=(E, 0), e=(N, 1), n=(W, 0), w=(S_, 1))
 
 
@@ -51,7 +50,6 @@ def bench(x, y, yaw=0.):
     for k in (-.7, .7): K.box("metal", (x + c * k, y + s * k, CURB), (.07, .42, .40), yaw, (.2, .2, .26))
 
 
-BINS = []                                      # somewhere to hide
 
 
 def dumpster(x, y, yaw, col=(.16, .36, .30)):
@@ -72,7 +70,7 @@ def streets():
             lo, hi = sorted((sy * RM, sy * 60)); K.quad("concrete", (b if sx > 0 else a, lo if sx > 0 else hi, 0), (0, (hi - lo) * sx, 0), (0, 0, CURB), col=(.82, .8, .78), seg=3)
             K.quad("concrete", (sx * RT, hi if sx > 0 else lo, 0), (0, (lo - hi) * sx, 0), (0, 0, CURB), col=(.82, .8, .78), seg=3)
             y0, y1 = sorted((sy * 25, sy * 56)); x0, x1 = sorted((sx * 24, sx * 70)); K.quad("asphalt", (x0, y0, CURB), (x1 - x0, 0, 0), (0, y1 - y0, 0), tile=5, seg=1.8, col=(1.5, 1.4, 1.45))    # back lots
-    pave(-88, 70, 88, 74, "s"); pave(-88, -70, -84, 70, "e"); pave(84, 26, 88, 70, "w"); pave(84, -70, 88, -26, "w"); pave(-88, -80, 102, -70, "n", col=(1, .95, .9)); pave(84, -26, 108, 26, "w", col=(1.05, .98, .92))
+    pave(-88, -70, -84, 70, "e"); pave(84, 26, 88, 70, "w"); pave(84, -70, 88, -26, "w"); pave(-88, -80, 102, -70, "n", col=(1, .95, .9)); pave(84, -26, 108, 26, "w", col=(1.05, .98, .92))
     markings(); yel, paint = (.92, .72, .26), (.86, .85, .80); m = lambda x, y, w, d, c: K.quad("plain", (x - w / 2, y - d / 2, .012), (w, 0, 0), (0, d, 0), col=c, seg=4)
     for y in np.arange(-56, 57, 5.5): m(-RX, y, .13, 2.6, yel); m(RX, y, .13, 2.6, yel)
     for x in np.arange(-69, 70, 5.5):
@@ -101,7 +99,9 @@ def homes():
     # the far side of the ring
     x = -88
     for i, (w, up) in enumerate(((16, 4), (14, 2), (18, 5), (15, 3), (17, 4), (12, 2), (18, 5), (14, 3), (16, 4), (14, 2), (22, 5))):
+        was = len(K.parts), len(K.lights), len(PLAN["blocks"])
         any_(x, 74, x + w, 88, up, "s", {1: ("pawn", 2, moss, None, (1, .85, .5)), 3: ("kicks", 3, ink, None, (.9, .8, 1)), 5: ("noodle", 3, wine, ((.78, .18, .16), (.95, .85, .6)), (1, .6, .35)), 7: ("barber", 0, wine, None, (1, .9, .8)), 9: ("diner", 1, navy, None, (.55, .85, 1))}.get(i)); x += w
+        if i in (0, 5, 6, 10): del K.parts[was[0]:], K.lights[was[1]:], PLAN["blocks"][was[2]:]      # the avenues go on north here now. Rolled all the same: the rest of the row stays as it was
     for i, (y0, y1, up) in enumerate(((-80, -64, 3), (-64, -47, 5), (-47, -30, 2), (-30, -13, 4), (13, 29, 5), (29, 44, 3), (44, 59, 4))): any_(-102, y0, -88, y1, up, "e", {2: ("florist", 0, moss, ((.86, .5, .62), (.95, .92, .88)), (1, .7, .8)), 5: ("deli", 0, moss, None, (1, .86, .55))}.get(i))
     for i, (y0, y1, up) in enumerate(((-80, -62, 4), (-62, -40, 5), (40, 59, 4))): any_(88, y0, 102, y1, up, "w", {0: ("laundry", 1, navy, None, (.62, .82, 1))}.get(i))
     any_(88, 26, 108, 40, 5, "s", ("diner", 1, navy, None, (.55, .85, 1)), "we"); any_(88, -40, 108, -26, 4, "n", ("florist", 0, moss, ((.86, .5, .62), (.95, .92, .88)), (1, .7, .8)), "we")
@@ -188,14 +188,18 @@ def harbour():
     K.light((0, -112, 5), PINK, 500, 2.0)
 
 
+def fountain(cx, cy):
+    t = lambda rr, z0, z1, c, mat="concrete": K.tube(mat, (cx, cy, z0), (cx, cy, z1), rr, n=32, col=c)
+    t(4.6, CURB, .32, (.8, .76, .74)); t(3.9, CURB, .75, (.88, .84, .80)); t(3.5, .5, .77, (.10, .34, .38), "plain"); t(.9, .5, 1.6, (.86, .82, .78)); t(1.7, 1.55, 1.75, (.88, .84, .80)); t(.35, 1.7, 2.6, (.86, .82, .78)); t(.8, 2.55, 2.7, (.88, .84, .80))
+    for i in range(10): a_ = i * .6283; K.line("glow", [(cx + np.cos(a_) * (1.7 + .5 * q), cy + np.sin(a_) * (1.7 + .5 * q), 1.7 - 1.0 * q * q) for q in np.linspace(0, 1, 4)], .035, 4, (.45, .75, .85))
+    for i in range(6): a_ = i * 1.047; K.tube("glow", (cx + np.cos(a_) * 3.1, cy + np.sin(a_) * 3.1, .78), (cx + np.cos(a_) * 3.1, cy + np.sin(a_) * 3.1, .82), .14, n=8, col=(.7, .95, 1))
+    K.light((cx, cy, 2.9), (.6, .9, 1), 70, .8)
+
+
 def square():
     """In front of Lantern House: a fountain, clipped trees, lanterns, a red carpet."""
-    cx = 94.0; PLAN["park"].append((84, -26, 108, 26))
-    t = lambda rr, z0, z1, c, mat="concrete": K.tube(mat, (cx, 0, z0), (cx, 0, z1), rr, n=32, col=c)
-    t(4.6, CURB, .32, (.8, .76, .74)); t(3.9, CURB, .75, (.88, .84, .80)); t(3.5, .5, .77, (.10, .34, .38), "plain"); t(.9, .5, 1.6, (.86, .82, .78)); t(1.7, 1.55, 1.75, (.88, .84, .80)); t(.35, 1.7, 2.6, (.86, .82, .78)); t(.8, 2.55, 2.7, (.88, .84, .80))
-    for i in range(10): a_ = i * .6283; K.line("glow", [(cx + np.cos(a_) * (1.7 + .5 * q), np.sin(a_) * (1.7 + .5 * q), 1.7 - 1.0 * q * q) for q in np.linspace(0, 1, 4)], .035, 4, (.45, .75, .85))
-    for i in range(6): a_ = i * 1.047; K.tube("glow", (cx + np.cos(a_) * 3.1, np.sin(a_) * 3.1, .78), (cx + np.cos(a_) * 3.1, np.sin(a_) * 3.1, .82), .14, n=8, col=(.7, .95, 1))
-    K.light((cx, 0, 2.9), (.6, .9, 1), 70, .8)
+    PLAN["park"].append((84, -26, 108, 26))
+    fountain(94.0, 0)
     for x, y in ((87.5, -9), (87.5, 9), (101, -9.5), (101, 9.5), (87.5, -21), (87.5, 21), (101, -21), (101, 21)): lamp(x, y, .6 if x < 90 else -.6, 0, (1, .74, .42), 430)
     for x, y in ((91, 14), (97, 14), (91, -14), (97, -14), (91, 21), (97, 21), (91, -21), (97, -21)): K.box("concrete", (x, y, CURB), (2.0, 2.0, .45), col=(.8, .76, .74)); tree(x, y, 4.2)
     for x, y, a_ in ((94, 14, 0), (94, -14, 0), (94, 6.4, 0), (94, -6.4, 0)): bench(x, y, a_)
@@ -306,17 +310,17 @@ def lantern_house():
     K.quad("plain", (127.9, -13.7, CURB + .013), (1.5, 0, 0), (0, .7, 0), col=(.3, .28, .3)); K.box("concrete", (128.65, -13.4, CURB), (1.6, .8, .15), col=(.7, .68, .7)); K.box("concrete", (138.4, 9.7, CURB), (.8, 1.7, .15), col=(.7, .68, .7))
 
 
-def write(raw, plan, mood, far, zones, grid):
+def write(raw, plan, mood, far, zones, grid, **more):
     """raw.npz for bake.py and export.py, and the plan from above. mood: sky overhead, sky low down, how strong, sun strength, colour, towards it. zones: parts of the map that are pieces of their own."""
     mats = sorted({p[0] for p in K.parts}); V, UV, F, C, M = [], [], [], [], []; n = 0
     for m, v, u, f, c in K.parts: V.append(v); UV.append(u); F.append(f + n); C.append(c); M.append(np.full(len(f), mats.index(m))); n += len(v)
-    np.savez(raw, v=np.concatenate(V), uv=np.concatenate(UV), f=np.concatenate(F), c=np.concatenate(C), m=np.concatenate(M), mats=np.array(mats), lights=np.array(K.lights), mood=np.array(mood, float), cut=json.dumps(dict(far=far, zones=zones, grid=grid)))
+    np.savez(raw, v=np.concatenate(V), uv=np.concatenate(UV), f=np.concatenate(F), c=np.concatenate(C), m=np.concatenate(M), mats=np.array(mats), lights=np.array(K.lights), mood=np.array(mood, float), cut=json.dumps(dict(far=far, zones=zones, grid=grid, **more)))
     json.dump({k: v if k == "house" else [[round(q[0], 2), round(-q[3], 2), round(q[2] - q[0], 2), round(q[3] - q[1], 2)] for q in v] for k, v in PLAN.items()} | dict(bins=BINS), open(plan, "w"))
     print("verts", n, "tris", sum(len(f) for f in F), "lights", len(K.lights))
 
 
 if __name__ == "__main__":
-    streets(); buildings(); y0 = fire_escape(); garage(); court(); party((y0 + 6.0, y0 + 7.5)); street_things(); homes(); back_lots(); ring_things(); harbour(); square(); lantern_house(); far_city(); import dress; dress.dress()
+    streets(); buildings(); y0 = fire_escape(); garage(); court(); party((y0 + 6.0, y0 + 7.5)); street_things(); homes(); back_lots(); ring_things(); harbour(); square(); lantern_house(); far_city(); import dress; dress.dress(); import north; north.north()
     PLAN["blocks"] += [(8, 9, 70, 25), (-70, 9, -8, 25), (-70, -25, -8, -9), (52, -25, 70, -9), (8, 25, 24, 56), (-24, 25, -8, 56), (8, -56, 24, -25), (-24, -56, -8, -25)]
     write(sys.argv[1], sys.argv[2], mood=[.40, .38, .80, .40, .38, .80, .85, .7, .55, .62, 1, .505, -.481, .717], far=(28, -10, 166),
-          zones=dict(roof=(5, 27, 8, 26, 17.3, 99), garage=(8.2, 27.8, -24.8, -9.3, -9, 6.7), house=(108.3, 137.7, -12.7, 12.7, -9, 7.4)), grid=(-104, -126, 34, 36, 8, 6))
+          zones=dict(roof=(5, 27, 8, 26, 17.3, 99), garage=(8.2, 27.8, -24.8, -9.3, -9, 6.7), house=(108.3, 137.7, -12.7, 12.7, -9, 7.4)), grid=(-104, -126, 34, 36, 8, 11), near=(-110, 180, 60, 262))

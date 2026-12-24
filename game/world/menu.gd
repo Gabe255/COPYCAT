@@ -14,6 +14,8 @@ var _holding := 0.0                # how long he has leaned on something he cann
 var _down := false
 var _said := ""
 var _cursor := Vector2.INF         # on the big map, for a stick
+var _pan := Vector2.ZERO           # how far that map has been pushed from him, in metres
+var _grab := Vector2.INF           # where the finger that may be pushing it came down
 var rows: Array[Dictionary] = []   # {text, side, act, step, off, note}
 var at := 0
 var _came := ""                    # the page behind this one
@@ -402,9 +404,22 @@ func _input(e: InputEvent) -> void:
 	if page == "map":
 		if tap == Vector2.INF and e.is_action_pressed("ui_accept") and _cursor != Vector2.INF:
 			tap = _cursor
-		if tap != Vector2.INF and tap.x < size.x - 300.0:                  # a place to go
+		if e is InputEventScreenDrag or e is InputEventMouseMotion and _down:
+			_push(-e.relative)
+			if e.position.distance_to(_grab) > 16.0:
+				_grab = Vector2.INF
+		elif e is InputEventScreenTouch and not e.pressed or e is InputEventMouseButton and not e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			if _grab != Vector2.INF and not (e is InputEventScreenTouch and e.canceled):      # a tap, not a push
+				get_viewport().set_input_as_handled()
+				_point(_grab)
+			_grab = Vector2.INF
+		elif tap != Vector2.INF and tap.x < size.x - 300.0:                # a place to go
 			get_viewport().set_input_as_handled()
-			_point(tap)
+			if e is InputEventAction or e.is_action_pressed("ui_accept"):
+				_point(tap)
+			else:
+				_grab = tap
+				_down = true
 		elif tap != Vector2.INF or e.is_action_pressed("ui_cancel") or e.is_action_pressed("ui_accept") or e.is_action_pressed("map") or e.is_action_pressed("pause"):
 			get_viewport().set_input_as_handled()
 			_back()
@@ -482,9 +497,13 @@ func _process(dt: float) -> void:
 		if page == "map":
 			var v := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
 			if v.length() > 0.25:
-				_cursor = ((_cursor if _cursor != Vector2.INF else size * 0.5) + v * 620.0 * dt / maxf(Engine.time_scale, 0.01)).clamp(Vector2(30, 30), size - Vector2(310, 30))
+				var to := (_cursor if _cursor != Vector2.INF else size * 0.5) + v * 620.0 * dt / maxf(Engine.time_scale, 0.01)
+				_cursor = to.clamp(Vector2(30, 30), size - Vector2(310, 30))
+				_push(to - _cursor)
 		else:
 			_cursor = Vector2.INF
+			_grab = Vector2.INF
+			_pan = Vector2.ZERO
 		queue_redraw()
 
 
@@ -593,11 +612,27 @@ func _draw_controls(w: float, inn: float) -> void:
 		game.hud._text_on(self, Vector2(box.end.x - 24 - Hud.MARKER.get_string_size(all[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, px).x, y), all[i][1], px, Color(Hud.GOLD, inn), Hud.MARKER)
 
 
+## The big map: how many pixels to the metre, and where the middle of the world comes out. A city too big for the screen opens around him.
+func _sheet() -> Transform2D:
+	var world: Rect2 = City.at("map")
+	var room := size - Vector2(330, 60)
+	var s := maxf(minf(room.x / world.size.x, room.y / world.size.y), 2.7)
+	var half := (room / s / 2.0).min(world.size / 2.0)
+	var me := Vector2(game.player.global_position.x, game.player.global_position.z)
+	var mid := (me + _pan).clamp(world.position + half, world.end - half)
+	_pan = mid - me
+	return Transform2D(0.0, Vector2(s, s), 0.0, Vector2(30, 30) + room / 2.0 - mid * s)
+
+
+func _push(by: Vector2) -> void:
+	_pan += by / _sheet().get_scale().x
+
+
 ## Where that is on the ground, or the sign he meant.
 func _point(tap: Vector2) -> void:
-	var world: Rect2 = City.at("map")
-	var s := minf((size.x - 330.0) / world.size.x, (size.y - 60.0) / world.size.y)
-	var at_ := (tap - Vector2(30, 30)) / s + world.position
+	var sheet := _sheet()
+	var s := sheet.get_scale().x
+	var at_ := sheet.affine_inverse() * tap
 	var to := Vector3(at_.x, 0.15, at_.y)
 	_said = ""
 	for pl: Array in game.street.places():
@@ -614,8 +649,9 @@ func _point(tap: Vector2) -> void:
 func _draw_map(w: float) -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.03, 0.09, 0.94))
 	var world: Rect2 = City.at("map")
-	var s := minf((w - 330.0) / world.size.x, (size.y - 60.0) / world.size.y)
-	var o := Vector2(30, 30) - world.position * s
+	var sheet := _sheet()
+	var s := sheet.get_scale().x
+	var o := sheet.origin
 	draw_set_transform(o, 0.0, Vector2(s, s))
 	draw_rect(world, Color(0.10, 0.09, 0.15))
 	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.52, 0.42, 0.34)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.16, 0.13, 0.22)], ["pool", Color(0.15, 0.55, 0.62)], ["boat", Color(0.80, 0.78, 0.86)]]:
@@ -677,7 +713,7 @@ func _draw_map(w: float) -> void:
 			Hud.badge(self, Vector2(x + 12, y - 7), 11.0, k[0])
 			game.hud._text_on(self, Vector2(x + 34, y), k[1], 21)
 			y += 28.0
-	game.hud._text_on(self, Vector2(x, size.y - 24), "Tap a place to go there" if game.player.touch.active else "Pick a place to go there", 22, Hud.GOLD)
+	game.hud._text_on(self, Vector2(x, size.y - 24), ("Tap a place, or drag" if world.size.y * s > size.y else "Tap a place to go there") if game.player.touch.active else "Pick a place to go there", 22, Hud.GOLD)
 	if _cursor != Vector2.INF:
 		draw_arc(_cursor, 15.0, 0.0, TAU, 28, Hud.INK, 7.0, true)
 		draw_arc(_cursor, 15.0, 0.0, TAU, 28, Color.WHITE, 3.0, true)

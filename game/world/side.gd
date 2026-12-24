@@ -4,7 +4,8 @@ class_name Side extends Node3D
 const PRICE := {"sedan": 120, "taxi": 170, "van": 240, "sports": 420, "police": 520}
 const LIST: Array[String] = ["taxi", "van", "sports", "police"]
 const STICKERS: Array[Vector3] = [Vector3(9.6, 18.4, -23.6), Vector3(-6.4, 1.2, 104.0), Vector3(94.0, 1.4, 5.6), Vector3(145.0, 1.3, -16.0), Vector3(-84.0, 1.2, 9.6), Vector3(40.0, 1.2, -30.0), Vector3(-38.0, 1.2, 31.0),
-	Vector3(40.0, 1.2, 33.0), Vector3(-37.0, 1.2, -31.0), Vector3(-70.0, 1.2, 75.0), Vector3(66.0, 1.2, 75.0), Vector3(9.4, 1.3, 23.4)]
+	Vector3(40.0, 1.2, 33.0), Vector3(-37.0, 1.2, -31.0), Vector3(-70.0, 1.2, 75.0), Vector3(66.0, 1.2, 75.0), Vector3(9.4, 1.3, 23.4),
+	Vector3(-49.0, 2.5, -176.0), Vector3(-36.5, 1.9, -197.0), Vector3(41.0, 1.3, -189.0), Vector3(112.6, 1.3, -168.0)]
 const GATES: Array[Vector3] = [Vector3(68, 0, 67.2), Vector3(81.2, 0, 44), Vector3(81.2, 0, 0), Vector3(81.2, 0, -46), Vector3(52, 0, -67.2), Vector3(0, 0, -67.2), Vector3(-56, 0, -67.2), Vector3(-81.2, 0, -44), Vector3(-81.2, 0, 0), Vector3(-81.2, 0, 46), Vector3(-52, 0, 67.2), Vector3(12, 0, 67.2)]
 const START := Vector3(12, 0, 67.2)
 

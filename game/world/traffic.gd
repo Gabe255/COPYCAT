@@ -1,18 +1,22 @@
 class_name Traffic extends Node3D
-## The roads and everyone on them. Nine crossings, twelve streets; traffic keeps right, police cut corners.
+## The roads and everyone on them. Nine crossings and twelve streets, more in Westbrook; traffic keeps right, police cut corners.
 
 const ROADS := {0: [1, 3], 1: [0, 2, 4], 2: [1, 5], 3: [0, 4, 6], 4: [1, 3, 5, 7], 5: [2, 4, 8], 6: [3, 7], 7: [6, 4, 8], 8: [7, 5]}
+const NORTH := {0: [1, 3, 9], 1: [0, 2, 4, 10], 2: [1, 5, 11], 9: [0, 10, 13], 10: [1, 9, 11], 11: [2, 10, 12, 14], 12: [11, 15], 13: [9, 14], 14: [13, 11, 15], 15: [12, 14]}      # Westbrook goes on past the tracks
 const LANE := 2.2
 const MOUTH := 9.0                 # how far from the middle of a crossing a turn starts
 const CRUISE := 8.6
 ## along the kerb: where, which way it points (0 east, PI west, PI/2 north, -PI/2 south), what
 const PARKED := [[-52.0, 4.0, 0.0, "sedan"], [-26.0, 4.0, 0.0, "van"], [34.0, 4.0, 0.0, "sedan"], [62.0, 4.0, 0.0, "sports"], [-38.0, -4.0, PI, "sedan"], [21.0, -4.0, PI, "taxi"], [50.0, -4.0, PI, "sedan"],
 	[82.9, -40.0, PI / 2, "sedan"], [82.9, 32.0, PI / 2, "sports"], [-82.9, 26.0, -PI / 2, "sedan"], [-82.9, -36.0, -PI / 2, "van"], [30.0, 68.9, 0.0, "sedan"], [-34.0, 68.9, 0.0, "sports"], [58.0, 61.1, PI, "van"],
-	[36.0, -27.4, 0.0, "van", 0.15], [-36.0, 30.0, PI / 2, "sedan", 0.15], [146.0, 11.0, PI / 2, "van", 0.15], [-60.0, 28.0, 0.0, "sedan", 0.15]]
+	[36.0, -27.4, 0.0, "van", 0.15], [-36.0, 30.0, PI / 2, "sedan", 0.15], [146.0, 11.0, PI / 2, "van", 0.15], [-60.0, 28.0, 0.0, "sedan", 0.15],
+	[-52.0, -121.1, 0.0, "sedan"], [-24.0, -121.1, 0.0, "van"], [30.0, -121.1, 0.0, "sports"], [54.0, -128.9, PI, "taxi"], [-40.0, -128.9, PI, "sedan"], [-82.9, -98.0, -PI / 2, "sedan"], [-82.9, -172.0, -PI / 2, "van"],
+	[82.9, -146.0, PI / 2, "sedan"], [82.9, -186.0, PI / 2, "sports"], [143.9, -150.0, PI / 2, "sedan"], [136.1, -184.0, -PI / 2, "van"], [104.0, -121.1, 0.0, "sedan"], [112.0, -217.9, PI, "sedan"], [-30.0, -210.1, 0.0, "sedan"], [36.0, -217.9, PI, "sports"], [109.6, -140.0, PI / 2, "van", 0.15]]
 
 var game: Game
 var cars: Array[Car] = []
-var cross := PackedVector3Array(City.at("cross"))          # the nine crossings
+var cross := PackedVector3Array(City.at("cross"))          # the crossings
+var roads: Dictionary = ROADS.merged(NORTH, true) if cross.size() > 9 else ROADS      # which leads to which
 var _hold := {}                    # crossing -> who is in it
 var _way := AStar3D.new()
 var _next_cop := 0.0
@@ -27,8 +31,8 @@ func _ready() -> void:
 	add_child(chopper)
 	for i in cross.size():
 		_way.add_point(i, cross[i])
-	for a: int in ROADS:
-		for b: int in ROADS[a]:
+	for a: int in roads:
+		for b: int in roads[a]:
 			_way.connect_points(a, b)
 	for p: Array in City.at("parked"):
 		var c := make(p[3], Vector3(p[0], 0.0, p[1]), p[2])
@@ -37,10 +41,10 @@ func _ready() -> void:
 	if City.now == "westbrook":
 		_signals()
 	var n := 0
-	for a: int in ROADS:
-		for b: int in ROADS[a]:
+	for a: int in roads:
+		for b: int in roads[a]:
 			n += 1
-			if n % 2 == 0:
+			if n % (2 if cross.size() == 9 else 3) == 0:
 				join(make(["sedan", "taxi", "sedan", "van", "sedan", "sports", "taxi"][n / 2 % 7], Vector3.ZERO, 0.0), a, b, 6.0 + (n * 13) % 30)
 
 
@@ -119,7 +123,7 @@ func join(c: Car, a: int, b: int, on: float) -> void:
 
 
 func _pick(a: int, b: int) -> int:
-	var ways: Array = ROADS[b].filter(func(q: int) -> bool: return q != a)
+	var ways: Array = roads[b].filter(func(q: int) -> bool: return q != a)
 	return ways.pick_random()
 
 
@@ -224,11 +228,12 @@ func keep_lane(c: Car, dt: float) -> void:
 
 func relocate(c: Car) -> void:
 	for i in 12:
-		var a := randi() % 9
-		var b: int = ROADS[a].pick_random()
+		var a := randi() % cross.size()
+		var b: int = roads[a].pick_random()
 		var on := randf_range(2.0, 40.0)
 		var at := _lane(a, b, MOUTH + on)
-		if at.distance_to(game.player.global_position) > 55.0 and not cars.any(func(o: Car) -> bool: return o != c and o.global_position.distance_to(at) < 9.0):
+		var far := at.distance_to(game.player.global_position)
+		if far > 55.0 and (far < 135.0 or i > 8) and not cars.any(func(o: Car) -> bool: return o != c and o.global_position.distance_to(at) < 9.0):
 			join(c, a, b, on)
 			return
 
@@ -241,8 +246,8 @@ func rejoin(c: Car, _dt: float) -> void:
 			return
 	var best := 999.0
 	var pick := Vector3i(0, 1, 0)
-	for a: int in ROADS:
-		for b: int in ROADS[a]:
+	for a: int in roads:
+		for b: int in roads[a]:
 			var d := (cross[b] - cross[a]).normalized()
 			var on := clampf((c.global_position - cross[a]).dot(d) - MOUTH, 0.0, cross[a].distance_to(cross[b]) - MOUTH * 2.0)
 			var off := _lane(a, b, MOUTH + on).distance_to(c.global_position) + (3.0 if d.dot(c.fwd()) < 0.3 else 0.0)
@@ -368,3 +373,5 @@ func _physics_process(dt: float) -> void:
 				remove(c)
 			elif gone and c.fit <= 0.0 and c.tag == "" and c != game.player.car:
 				remove(c)
+			elif gone and c.mode == Car.TRAFFIC and c.global_position.distance_to(game.player.global_position) > 160.0:      # drive where he is, not where he was
+				relocate(c)

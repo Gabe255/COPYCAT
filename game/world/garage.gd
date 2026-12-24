@@ -102,8 +102,8 @@ func _kerb(near: Vector3) -> Array:
 	var eye := get_viewport().get_camera_3d()
 	var best := [City.at("kerb"), 0.0]
 	var far := INF
-	for a: int in Traffic.ROADS:
-		for b: int in Traffic.ROADS[a]:
+	for a: int in t.roads:
+		for b: int in t.roads[a]:
 			var d := (t.cross[b] - t.cross[a]).normalized()
 			var on := 15.0
 			while on < t.cross[a].distance_to(t.cross[b]) - 15.0:

@@ -88,7 +88,9 @@ def main(raw, light, out):
     mid = v[f].mean(1); cut = json.loads(str(d["cut"])); x0, y0, w, h, nx, ny = cut["grid"]; names = {100: "far"}
     piece = np.clip((mid[:, 0] - x0) // w, 0, nx - 1).astype(int) * ny + np.clip((mid[:, 1] - y0) // h, 0, ny - 1).astype(int)
     for i, (name, b) in enumerate(cut["zones"].items()): names[101 + i] = name; piece[np.all((mid > b[::2]) & (mid < b[1::2]), 1)] = 101 + i
-    piece[np.hypot(mid[:, 0] - cut["far"][0], mid[:, 1] - cut["far"][1]) > cut["far"][2]] = 100
+    far = np.hypot(mid[:, 0] - cut["far"][0], mid[:, 1] - cut["far"][1]) > cut["far"][2]
+    if "near" in cut: a, b, c, e = cut["near"]; far &= ~((mid[:, 0] > a) & (mid[:, 0] < b) & (mid[:, 1] > c) & (mid[:, 1] < e))      # ground he can walk on, however far out
+    piece[far] = 100
     blob, views, acc, meshes, nodes = b"", [], [], [], []
 
     def put(a, kind, target, comp, **k):

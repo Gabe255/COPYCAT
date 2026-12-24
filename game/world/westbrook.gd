@@ -69,6 +69,15 @@ func _water() -> void:
 		sea.mesh = plane
 		sea.position = Vector3(s.x, City.at("low"), s.y)
 		add_child(sea)
+	if City.ALL[City.now].has("pond"):
+		var r: Vector4 = City.at("pond")
+		var pond := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(r.z, r.w)
+		plane.material = m
+		pond.mesh = plane
+		pond.position = Vector3(r.x, -0.12, r.y)
+		add_child(pond)
 
 
 ## Lit from underneath, never still.
