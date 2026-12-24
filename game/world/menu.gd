@@ -395,13 +395,15 @@ func _input(e: InputEvent) -> void:
 		tap = e.position
 	elif e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
 		tap = e.position
-	elif e is InputEventMouseMotion:
+	elif e is InputEventMouseMotion and page != "map":
 		if not _down:
 			for i in mini(_boxes.size(), rows.size()):
 				if _boxes[i].has_point(e.position):
 					at = i
 		return
 	if page == "map":
+		if e.device == InputEvent.DEVICE_ID_EMULATION:                     # a finger comes twice, once as a mouse
+			return
 		if tap == Vector2.INF and e.is_action_pressed("ui_accept") and _cursor != Vector2.INF:
 			tap = _cursor
 		if e is InputEventScreenDrag or e is InputEventMouseMotion and _down:
@@ -654,7 +656,7 @@ func _draw_map(w: float) -> void:
 	var o := sheet.origin
 	draw_set_transform(o, 0.0, Vector2(s, s))
 	draw_rect(world, Color(0.10, 0.09, 0.15))
-	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.52, 0.42, 0.34)], ["park", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.16, 0.13, 0.22)], ["pool", Color(0.15, 0.55, 0.62)], ["boat", Color(0.80, 0.78, 0.86)]]:
+	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.52, 0.42, 0.34)], ["park", Color(0.16, 0.29, 0.23)], ["paved", Color(0.25, 0.22, 0.31)], ["roads", Color(0.36, 0.33, 0.44)], ["blocks", Color(0.16, 0.13, 0.22)], ["hall", Color(0.40, 0.24, 0.20)], ["pool", Color(0.15, 0.55, 0.62)], ["boat", Color(0.80, 0.78, 0.86)]]:
 		for r: Array in Hud.plan.get(part[0], []):
 			draw_rect(Rect2(r[0], r[1], r[2], r[3]).intersection(world), part[1])
 	if Hud.plan.has("house"):

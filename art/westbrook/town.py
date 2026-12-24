@@ -168,7 +168,7 @@ def harbour():
     for s, o, u in (("s", (-9.2, -124.2, -1), E * 18.4), ("e", (9.2, -124.2, -1), N * 44.2), ("w", (-9.2, -80, -1), S_ * 44.2)): K.quad("wood", o, u, Z * (1 + CURB), col=(.5, .42, .4), seg=4)
     for x in (-8.6, 8.6):
         for q in np.arange(-123, -80, 7): K.tube("wood", (x, q, -4), (x, q, .1), .3, n=8, col=(.4, .33, .3), cap=False)
-    PLAN["water"].append((-140, -200, 200, -80)); PLAN["park"].append((-9, -124, 9, -80))
+    PLAN["water"].append((-140, -200, 200, -80)); PLAN["paved"].append((-9, -124, 9, -80))
     for x in (-72, -54, -36, -18, 18, 36, 54, 72): lamp(x, -79.2, 0, 1, (.75, .95, 1), 430)
     for x in (-63, -45, -27, 27, 45, 63): bench(x, -78.6); tree(x + 5, -72.2)
     # the pier: an arch of bulbs, stalls, and room for the big wheel (which turns, so the game adds it)
@@ -198,7 +198,7 @@ def fountain(cx, cy):
 
 def square():
     """In front of Lantern House: a fountain, clipped trees, lanterns, a red carpet."""
-    PLAN["park"].append((84, -26, 108, 26))
+    PLAN["paved"].append((84, -26, 108, 26))
     fountain(94.0, 0)
     for x, y in ((87.5, -9), (87.5, 9), (101, -9.5), (101, 9.5), (87.5, -21), (87.5, 21), (101, -21), (101, 21)): lamp(x, y, .6 if x < 90 else -.6, 0, (1, .74, .42), 430)
     for x, y in ((91, 14), (97, 14), (91, -14), (97, -14), (91, 21), (97, 21), (91, -21), (97, -21)): K.box("concrete", (x, y, CURB), (2.0, 2.0, .45), col=(.8, .76, .74)); tree(x, y, 4.2)

@@ -4,7 +4,7 @@ import numpy as np
 from kit import Kit, Z, lin
 
 K = Kit(3); r = K.r
-PLAN = dict(roads=[], blocks=[], water=[], park=[])
+PLAN = dict(roads=[], blocks=[], water=[], park=[], paved=[], pool=[], hall=[])
 BINS = []                               # somewhere to hide
 E, W, N, S_ = (np.array(v, float) for v in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0)))
 GF, FH = 4.2, 3.3                       # ground floor and upper floor heights

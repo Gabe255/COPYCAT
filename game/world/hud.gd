@@ -1193,7 +1193,7 @@ func _draw_map() -> void:
 		me = me.lerp(Vector2(room.centre.x, room.centre.z), 0.6)
 	_map.draw_set_transform_matrix(Transform2D(p.yaw, Vector2(per_m, per_m), 0.0, mid) * Transform2D(0.0, -me))
 	var near := Rect2(me - Vector2(105, 105), Vector2(210, 210))
-	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.42, 0.34, 0.30)], ["park", Color(0.18, 0.30, 0.24)], ["roads", Color(0.50, 0.48, 0.58)], ["blocks", Color(0.09, 0.08, 0.13)]]:
+	for part: Array in [["water", Color(0.07, 0.15, 0.27)], ["sand", Color(0.42, 0.34, 0.30)], ["park", Color(0.18, 0.30, 0.24)], ["paved", Color(0.31, 0.27, 0.37)], ["roads", Color(0.50, 0.48, 0.58)], ["blocks", Color(0.09, 0.08, 0.13)], ["hall", Color(0.40, 0.24, 0.20)]]:
 		for r: Array in plan.get(part[0], []):
 			var box := Rect2(r[0], r[1], r[2], r[3])
 			if near.intersects(box):

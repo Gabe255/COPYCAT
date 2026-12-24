@@ -12,6 +12,12 @@ const NOT_SOLID := ["leaves", "glow", "windows", "signs", "marks", "neon", "towe
 static var screens: ShaderMaterial          # the wall of them on Stage 9, for whoever wants to be on it
 static var show: ShaderMaterial             # and the big one at the drive-in
 
+var _pieces: Array[MeshInstance3D] = []
+var _sight := {}                            # which of them can be seen from which square (tests/bake_sight.gd)
+var _square := -2
+var _beams: MultiMesh
+var _lamps: Array = []                      # [where, colour, how much of its beam is showing]
+
 
 func _ready() -> void:
 	City.go(City.now)
@@ -53,6 +59,37 @@ func _ready() -> void:
 		_on_the_lift()
 	else:
 		_pools()
+	if FileAccess.file_exists(City.file("sight.json")):
+		_sight = JSON.parse_string(FileAccess.get_file_as_string(City.file("sight.json")))
+		for n: String in _sight.names:
+			_pieces.append(block.find_child(n, true, false))
+
+
+func _process(_dt: float) -> void:
+	var eye := get_viewport().get_camera_3d()
+	if eye == null:
+		return
+	var at := eye.global_position
+	for i in range(Engine.get_process_frames() % 4, _lamps.size(), 4):            # from far off a beam is a paper cone; it goes before that
+		var l: Array = _lamps[i]
+		var much := 1.0 - smoothstep(30.0, 70.0, at.distance_to(l[0]))
+		if absf(much - l[2]) > 0.02 or much == 0.0 and l[2] > 0.0:
+			l[2] = much
+			_beams.set_instance_color(i, l[1] * much)
+	if _sight.is_empty():
+		return
+	var map: Rect2 = City.at("map")
+	var square := -1
+	if at.y < 5.0 and map.has_point(Vector2(at.x, at.z)):                         # higher up he sees over the roofs
+		square = int((at.z - map.position.y) / 8.0) * int(_sight.wide) + int((at.x - map.position.x) / 8.0)
+	if square == _square:
+		return
+	_square = square
+	var seen: Array = _sight.seen[square] if square >= 0 else []
+	for piece in _pieces:
+		piece.visible = seen.is_empty()
+	for n: float in seen:
+		_pieces[int(n)].visible = true
 
 
 func _water() -> void:
@@ -192,6 +229,8 @@ func _shafts() -> void:
 		var s: Array = lamps[i]
 		many.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3(1.0, s[1], 1.0)), Vector3(s[0], s[1] * 0.5, s[2])))
 		many.set_instance_color(i, Color(s[3], s[4], s[5]))
+		_lamps.append([Vector3(s[0], s[1], s[2]), Color(s[3], s[4], s[5]), 1.0])
+	_beams = many
 	var all := MultiMeshInstance3D.new()
 	all.multimesh = many
 	add_child(all)

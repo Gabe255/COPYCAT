@@ -30,6 +30,8 @@ func _ready() -> void:
 			add_child(f)
 		if d.size() > 5:
 			add_child(_rear(d))
+		for m: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+			m.visibility_range_end = 60.0
 		game.uses.append({"verb": "CLIMB IN" if d[1] == "flat" else "GO IN", "name": d[2], "node": knob, "near": 1.75, "secs": 0.22, "do": go_in.bind(d), "when": func() -> bool: return now == null and not moving and not game.story.on})
 
 

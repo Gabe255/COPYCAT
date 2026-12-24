@@ -108,7 +108,7 @@ def shrub(x, y, s=1.): leaves((x, y, CURB + .25 * s), np.array([.8, .8, .75]) * 
 
 def park():
     x0, y0, x1, y1 = -70., 134., -27., 205.; PLAN["park"].append((x0, y0, x1, y1)); cx, cy, a, b = POND; hx, hy = 17.5, 14.
-    PLAN["water"].append((cx - a + 1, cy - b + 1, cx + a - 1, cy + b - 1))
+    PLAN["pool"].append((cx - a + 1, cy - b + 1, cx + a - 1, cy + b - 1))
     for q in ((x0, y0, x1, cy - hy), (x0, cy + hy, x1, y1), (x0, cy - hy, cx - hx, cy + hy), (cx + hx, cy - hy, x1, cy + hy)): flat("grass", *q, seg=2.6, col=GRASS)
     ring("sidewalk", cx, cy, (a + .5, b + .5), (a + 3.0, b + 3.0), CURB, CURB, rows=2, col=GRAVEL); ring("grass", cx, cy, (a + 3.0, b + 3.0), (hx, hy), CURB, CURB, rows=2, col=GRASS, square=True)
     ring("concrete", cx, cy, (a, b), (a + .5, b + .5), CURB, CURB, col=(.8, .76, .72)); ring("concrete", cx, cy, (a - 2.4, b - 2.4), (a, b), -.42, CURB, rows=2, col=(.42, .44, .40)); ring("concrete", cx, cy, (.3, .3), (a - 2.4, b - 2.4), -.45, -.42, rows=3, col=(.20, .26, .24))
@@ -206,7 +206,7 @@ def gable(mat, x0, y0, x1, y1, z, rise, over, wall, tint, axis="x", thick=.16):
 
 def market_hall():
     """Open on three sides all night. Pillars, a long roof with its own lamps, and stalls."""
-    x0, y0, x1, y1, h = 13., 139., 35., 166., 5.6; st = (.88, .80, .70);
+    x0, y0, x1, y1, h = 13., 139., 35., 166., 5.6; st = (.88, .80, .70); PLAN["hall"].append((x0, y0, x1, y1))
     flat("concrete", x0, y0, x1, y1, z=CURB + .02, col=(.74, .60, .54), seg=2)
     for k, holes in (("s", ((3, 4.2), (9, 4.2), (15, 4.2))), ("n", ((3, 4.2), (9, 4.2), (15, 4.2))), ("w", ((2, 4), (8, 4), (15, 4), (21, 4))), ("e", ((8, 4), (15, 4)))):
         o, hu, w = face(k, x0, y0, x1, y1); o = np.array(o, float); n = np.cross(hu, Z); H = [(a, 0, b, 3.7) for a, b in holes]
@@ -283,7 +283,7 @@ def lion(x, y):
 
 def plaza():
     """A square with a clock at one end, the library at the other, and Market Hall open all night."""
-    flat("sidewalk", -27, 134, 54, 205, seg=2.1, col=(1.10, .98, .90)); PLAN["park"].append((-27, 134, 54, 205))
+    flat("sidewalk", -27, 134, 54, 205, seg=2.1, col=(1.10, .98, .90)); PLAN["paved"].append((-27, 134, 54, 205))
     for y in (156.6, 168.6): flat("concrete", -27, y, 12.6, y + .5, z=CURB + .012, col=(.62, .40, .36), seg=3)
     clock_tower(0, 147); fountain(-9.0, 189.0); market_hall(); library()
     for x, y in ((-20, 140), (-20, 154), (-20, 167), (-20, 200), (4.5, 162), (4.5, 172), (8, 201), (44.5, 141), (44.5, 153), (44.5, 168), (44.5, 200), (-12, 163)): K.box("concrete", (x, y, CURB), (1.9, 1.9, .42), col=(.82, .76, .72)); tree(x, y, 5.0)
@@ -324,7 +324,7 @@ def rec():
     K.light((-1.5, 220.6, 3.2), (1, .84, .6), 420, .6); K.sign("poster0", (5.4, 222.96, 1.4), E * .9, Z * 1.35, .6); K.sign("poster2", (6.6, 222.96, 1.4), E * .9, Z * 1.35, .6)
     for x in (-13, 9.5): planter(x, 222.4, 1.4)
     # the court beside it
-    a, b, c, d = 15.5, 224.0, 45.0, 242.0; flat("asphalt", 14, 223, 46, 245, tile=5, seg=2.2, col=(1.4, 1.35, 1.4)); flat("plain", a + 1.5, b + 1.5, c - 1.5, d - 1.5, z=CURB + .012, col=(.18, .36, .46), seg=2.2); m = (b + d) / 2; q0, q1 = a + 1.5, c - 1.5; PLAN["park"].append((a, b, c, d))
+    a, b, c, d = 15.5, 224.0, 45.0, 242.0; flat("asphalt", 14, 223, 46, 245, tile=5, seg=2.2, col=(1.4, 1.35, 1.4)); flat("plain", a + 1.5, b + 1.5, c - 1.5, d - 1.5, z=CURB + .012, col=(.18, .36, .46), seg=2.2); m = (b + d) / 2; q0, q1 = a + 1.5, c - 1.5; PLAN["paved"].append((a, b, c, d))
     ln = lambda x, y, w, dd: K.quad("plain", (x - w / 2, y - dd / 2, CURB + .022), (w, 0, 0), (0, dd, 0), col=(.92, .92, .90), seg=5); ln((q0 + q1) / 2, m, .08, 15); ln((q0 + q1) / 2, b + 1.5, q1 - q0, .08); ln((q0 + q1) / 2, d - 1.5, q1 - q0, .08); ln(q0, m, .08, 15); ln(q1, m, .08, 15)
     for s, x in ((1, q0), (-1, q1)):
         flat("plain", min(x, x + s * 5.4), m - 1.9, max(x, x + s * 5.4), m + 1.9, z=CURB + .017, col=(.76, .34, .22), seg=2.4); ln(x + s * 5.4, m, .08, 3.8); [ln(x + s * 2.7, m + w * 1.9, 5.4, .08) for w in (-1, 1)]; K.line("plain", [(x + s * (1.2 + 6.4 * np.sin(g)), m - 6.4 * np.cos(g), CURB + .02) for g in np.linspace(.0, np.pi, 17)], .03, 3, (.92, .92, .90)); hoop_(x + s * 1.0, m, E * s)

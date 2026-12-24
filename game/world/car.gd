@@ -80,6 +80,10 @@ func _ready() -> void:
 			_wheels.append(w)
 	_shadow.position.y = 0.035
 	add_child(_shadow)
+	for m: GeometryInstance3D in _wheels:
+		m.visibility_range_end = 90.0
+	_shadow.visibility_range_end = 60.0
+	_body.visibility_range_end = 150.0
 	_seen.aabb = AABB(Vector3(-2.3, 0, -1.1), Vector3(4.6, 2, 2.2))
 	add_child(_seen)
 	light()
