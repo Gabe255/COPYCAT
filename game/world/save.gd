@@ -3,7 +3,7 @@ class_name Save
 
 const AT := "user://copycat.json"
 const PREFS := "user://settings.json"
-static var prefs := {"look": 1.0, "flip": false, "shake": true, "shine": true, "smooth": true, "music": 1.0, "voice": 1.0, "sound": 1.0, "subs": true, "names": true, "text": 1.0, "keys": {}}
+static var prefs := {"look": 1.0, "flip": false, "follow": true, "shake": true, "shine": true, "smooth": true, "music": 1.0, "voice": 1.0, "sound": 1.0, "subs": true, "names": true, "text": 1.0, "keys": {}}
 
 
 static func exists() -> bool:
@@ -78,6 +78,7 @@ static func settle() -> void:                                            # put t
 	Player.look_speed = prefs.look
 	Player.look_flip = prefs.flip
 	Player.shaky = prefs.shake
+	Player.follows = prefs.follow
 	RenderingServer.global_shader_parameter_set("shine", 1.0 if prefs.shine else 0.0)
 	for b: String in ["Music", "Voice", "Sound"]:
 		if AudioServer.get_bus_index(b) < 0:

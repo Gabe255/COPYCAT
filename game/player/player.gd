@@ -63,6 +63,7 @@ var _box := CollisionShape3D.new()
 static var look_speed := 1.0       # settings
 static var look_flip := false
 static var shaky := true
+static var follows := true         # with thumbs, the camera comes round after him by itself
 
 
 static func bind_keys() -> void:
@@ -203,7 +204,7 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 func _process(dt: float) -> void:
-	_aim(touch.take_look() * (0.0028 if gun.aiming else 0.0038))
+	_aim(touch.take_look() * (Vector2(0.0032, 0.0028) if gun.aiming else Vector2(0.0052, 0.0038)))
 	var s := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if s.length() > 0.12:
 		_aim(s * (0.45 + 0.55 * s.length()) * dt * Vector2(2.9, 2.1) * (0.5 if gun.aiming else 1.0))
@@ -214,6 +215,10 @@ func _process(dt: float) -> void:
 		return
 	var here := get_global_transform_interpolated().origin
 	var going := Vector2(velocity.x, velocity.z).length()
+	if follows and touch.active and _idle_look > 0.6 and going > 2.0 and touch.stick.length() > 0.3 and not gun.aiming and not game.out_of_play():
+		var off := wrapf(atan2(-velocity.x, -velocity.z) - _yaw_to, -PI, PI)
+		if absf(off) < 2.4:                               # coming towards us he means to: leave it
+			_yaw_to = wrapf(_yaw_to + clampf(off, -1.2, 1.2) * (1.0 - exp(-0.9 * dt)), -PI, PI)
 	yaw += wrapf(_yaw_to - yaw, -PI, PI) * (1.0 - exp(-42.0 * dt))
 	pitch = lerpf(pitch, _pitch_to, 1.0 - exp(-42.0 * dt))
 	# tied to him, as in Just Another Hero: nobody moves it but the player. Only steps and stairs are smoothed.
@@ -230,8 +235,8 @@ func _process(dt: float) -> void:
 	var space := get_world_3d().direct_space_state
 	pivot = head + (pivot - head) * _clear(space, head, pivot - head)
 	var back := turn * Vector3(0.0, 0.0, lerpf((3.2 if game.doors.now else 4.35) + 0.45 * _fast, 2.35, _sights))
-	var room := _clear(space, pivot, back)
-	_room = room if room < _room else lerpf(_room, room, 1.0 - exp(-7.0 * dt))         # in at once, out gently
+	var room := _behind(space, pivot, back)
+	_come(room, 7.0, dt)
 	var eye := pivot + back * _room
 	var tight := smoothstep(2.2, 0.7, back.length() * _room) if game.doors.now else 0.0     # a wall behind him: look past his ear instead of at his neck
 	if tight > 0.0:
@@ -259,6 +264,21 @@ func _clear(space: PhysicsDirectSpaceState3D, from: Vector3, by: Vector3) -> flo
 	return space.cast_motion(q)[0]
 
 
+## The same, for the long way back. A lamp post or a tree is no wall: with room on both sides of it the camera stays where it is.
+func _behind(space: PhysicsDirectSpaceState3D, from: Vector3, by: Vector3) -> float:
+	var room := _clear(space, from, by)
+	if room < 1.0:
+		var side := by.cross(Vector3.UP).normalized() * 0.55
+		if _clear(space, from, side) == 1.0 and _clear(space, from, -side) == 1.0 and _clear(space, from + side, by) == 1.0 and _clear(space, from - side, by) == 1.0:
+			return 1.0
+	return room
+
+
+## In quickly, out gently, never a leap.
+func _come(room: float, out: float, dt: float) -> void:
+	_room = maxf(lerpf(_room, room, 1.0 - exp(-(16.0 if room < _room else out) * dt)), _room - 9.0 * dt)
+
+
 ## The camera behind the car: lags in the corners, drops back and opens up with speed.
 func _ride(dt: float) -> void:
 	var at := car.get_global_transform_interpolated()
@@ -275,8 +295,8 @@ func _ride(dt: float) -> void:
 	var pivot := _follow + Vector3(0.0, 1.20, 0.0)
 	var turn := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, minf(pitch, 0.10))
 	var back := turn * Vector3(0.0, 0.42, 5.3 + 1.5 * _fast)
-	var room := _clear(get_world_3d().direct_space_state, pivot, back)
-	_room = room if room < _room else lerpf(_room, room, 1.0 - exp(-4.5 * dt))
+	var room := _behind(get_world_3d().direct_space_state, pivot, back)
+	_come(room, 4.5, dt)
 	_time += dt
 	cam.global_transform = Transform3D(turn * Basis.from_euler(_jolt() + Vector3(sin(_time * 31.0), cos(_time * 27.0), 0.0) * 0.0016 * _fast), pivot + back * _room)
 	cam.fov = lerpf(62.0, 82.0, _fast)
@@ -469,7 +489,7 @@ func _physics_process(dt: float) -> void:
 		sneaking = false
 		_run_on = not _run_on if not Input.is_key_pressed(KEY_SHIFT) else true
 		gun.casual = false                                 # nobody sprints with one arm held out
-	if touch.rush and not towing:                          # the thumb pushed right past the edge of the ring
+	if touch.rush and not towing:                          # the thumb at the edge of the ring
 		sneaking = false
 		_run_on = true
 		if not _rushed:

@@ -1,6 +1,6 @@
 extends "res://tests/shop.gd"
 ## The playtest reports, as things that must not happen again. Real touch events, an empty street, nobody chasing anybody.
-## PART=1 running, 2 cutscenes, 3 jobs that ask first, 4 every way of being held up lets go, 5 one bump is one bump.
+## PART=1 running, 2 cutscenes, 3 jobs that ask first, 4 every way of being held up lets go, 5 one bump is one bump, 7 playing with two thumbs.
 
 const START := Vector3(-62, 0.2, 0.0)
 var pad: TouchPad
@@ -22,7 +22,7 @@ func _ready() -> void:
 	await wait(0.5)
 	game.hud.hush()
 	game.hud._queue.clear()
-	await call(["", "running", "scenes", "jobs", "held_up", "bumps", "checkpoint"][int(OS.get_environment("PART")) if OS.get_environment("PART") else 1])
+	await call(["", "running", "scenes", "jobs", "held_up", "bumps", "checkpoint", "thumbs"][int(OS.get_environment("PART")) if OS.get_environment("PART") else 1])
 	print("RESULT ", bad, " bad")
 	get_tree().quit(1 if bad else 0)
 
@@ -650,6 +650,148 @@ func checkpoint() -> void:
 	for f: String in [Save.AT, Save.AT + ".bak"]:
 		if FileAccess.file_exists(f + ".mine"):
 			DirAccess.rename_absolute(f + ".mine", f)
+
+
+## "Mobile controls are hard": one thumb is enough to get about, and shooting finds somebody to shoot at.
+func thumbs() -> void:
+	empty()
+	pad.active = true
+	var home := Vector2(200, 540)
+	var set_now := TouchPad.FOOT
+	for a: String in set_now:
+		for b: String in set_now:
+			if a < b:
+				ok("%s and %s do not touch" % [a, b], set_now[a][0].distance_to(set_now[b][0]) > set_now[a][1] + set_now[b][1] + 6.0)
+	place()
+	await wait(0.4)
+	finger(1, home)
+	await slide(1, home, home + Vector2(0, -TouchPad.R * 1.08))
+	await wait(0.8)
+	ok("a thumb at the edge of the ring is running", p._run_on)
+	await wait(1.5)
+	ok("straight on, the camera stays put (%.2f)" % wrapf(p.yaw + PI / 2.0, -PI, PI), absf(wrapf(p.yaw + PI / 2.0, -PI, PI)) < 0.08)
+	place()
+	await slide(1, home + Vector2(0, -84), home + Vector2(84, 0))
+	await wait(1.8)
+	var turned := absf(wrapf(p.yaw + PI / 2.0, -PI, PI))
+	ok("to the side, the camera comes round after him (%.2f)" % turned, turned > 0.5)
+	place()
+	await slide(1, home + Vector2(84, 0), home + Vector2(0, 84))
+	await wait(1.8)
+	turned = absf(wrapf(p.yaw + PI / 2.0, -PI, PI))
+	ok("towards us, it does not spin (%.2f)" % turned, turned < 0.15)
+	Save.prefs.follow = false
+	Save.settle()
+	place()
+	await slide(1, home + Vector2(0, 84), home + Vector2(84, 0))
+	await wait(1.5)
+	turned = absf(wrapf(p.yaw + PI / 2.0, -PI, PI))
+	ok("and not at all with it switched off (%.2f)" % turned, turned < 0.05)
+	Save.prefs.follow = true
+	Save.settle()
+	finger(1, home, false)
+	# the thumb on the trigger can still look round
+	place()
+	await wait(0.4)
+	p.gun.give("pistol", 12)
+	p.gun.draw("pistol")
+	await wait(0.4)
+	var fire: Vector2 = pad.size - set_now.fire[0]
+	var before := p.yaw
+	finger(2, fire)
+	await slide(2, fire, fire + Vector2(-120, 0), 12)
+	await wait(0.2)
+	ok("dragging off the trigger turns him (%.2f)" % wrapf(p.yaw - before, -PI, PI), wrapf(p.yaw - before, -PI, PI) > 0.25)
+	finger(2, fire + Vector2(-120, 0), false)
+	await wait(0.5)
+	p.gun.draw("")
+	await _listens()
+	await _no_leaps()
+	p.gun.draw("pistol")
+	# a cop well off to the side: the trigger alone is enough
+	for side: float in [-0.7, 0.7]:
+		place()
+		await wait(0.5)
+		var q: Person = game.people.filter(func(x: Person) -> bool: return x.law())[0]
+		q.down = 0.0
+		var way := Vector3(sin(p.yaw + side), 0, cos(p.yaw + side)) * -1.0
+		q.global_position = p.global_position + way * 7.0
+		q.reset_physics_interpolation()
+		var clip: int = p.gun.clip.pistol
+		finger(2, fire)
+		await wait(0.9)
+		finger(2, fire, false)
+		var to := p.global_position.direction_to(q.global_position)
+		var off := absf(wrapf(atan2(-to.x, -to.z) - p.yaw, -PI, PI))
+		ok("%.1f to the side: he turns and shoots (%.2f off, %d shots, down %.1f)" % [side, off, clip - p.gun.clip.pistol, q.down], off < 0.12 and p.gun.clip.pistol < clip)
+		q.global_position.y -= 60.0
+		await wait(0.6)
+
+
+## How far one drag of the right thumb turns the camera.
+func _turned(n: int) -> float:
+	var was := p.yaw
+	await slide(n, Vector2(900, 300), Vector2(1020, 300), 10)
+	await wait(0.2)
+	return absf(wrapf(p.yaw - was, -PI, PI))
+
+
+## "Camera problem is back": it must answer whatever happened to the finger before.
+func _listens() -> void:
+	Player.follows = false
+	place()
+	await wait(0.4)
+	finger(3, Vector2(900, 300))
+	finger(4, Vector2(900, 300))
+	ok("a finger the browser never let go of does not lock the camera", await _turned(4) > 0.2)
+	finger(4, Vector2(1020, 300), false)
+	for how: String in ["scene", "menu"]:
+		finger(5, Vector2(900, 300))
+		await wait(0.1)
+		if how == "scene":
+			game.scene = true
+			await wait(0.6)
+			game.scene = false
+		else:
+			game.menu.open("pause")
+			for i in 30:
+				await get_tree().process_frame
+			await game.menu.close()
+		await wait(0.6)
+		ok("a thumb held through a %s still turns the camera" % how, await _turned(5) > 0.2)
+		finger(5, Vector2(1020, 300), false)
+		await wait(0.1)
+	finger(6, Vector2(200, 540))
+	await slide(6, Vector2(200, 540), Vector2(200, 440))
+	finger(7, Vector2(200, 540))
+	var was := p.yaw
+	await slide(7, Vector2(200, 540), Vector2(320, 540), 10)
+	await wait(0.2)
+	ok("a new left thumb walks, whatever became of the last one", absf(wrapf(p.yaw - was, -PI, PI)) < 0.05 and pad.stick.x > 0.8)
+	finger(7, Vector2(320, 540), false)
+	finger(6, Vector2(200, 440), false)
+	pad.drop()
+	Player.follows = true
+
+
+## All the way round on nine pavements: past posts, trees and corners it glides.
+func _no_leaps() -> void:
+	var leaps := 0
+	var looked := 0
+	for at: Vector3 in City.at("cross"):
+		place(at + Vector3(12, 0.3, 6.6))
+		await wait(1.0)
+		if p.global_position.distance_to(at + Vector3(12, 0.3, 6.6)) > 2.0:      # there is a building on that corner
+			continue
+		looked += 1
+		var last := 0.0
+		for i in 180:
+			p._yaw_to = wrapf(p._yaw_to + TAU / 180.0, -PI, PI)
+			await get_tree().process_frame
+			var d := p.cam.global_position.distance_to(p.global_position + Vector3(0, 1.5, 0))
+			leaps += int(last and last - d > 0.9)
+			last = d
+	ok("turning on the spot in %d places, the camera never leaps (%d)" % [looked, leaps], leaps == 0 and looked > 5)
 
 
 ## What the button does, with this test standing in for the scene tree.

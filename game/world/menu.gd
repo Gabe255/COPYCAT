@@ -132,9 +132,9 @@ func _list() -> void:
 			_row("Open blank report", _report_problem.bind(false), "", Callable(), "No diagnostic counts included.")
 			_row("Back", _back)
 		"settings":
-			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["smooth", "Keep it smooth"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
+			for s: Array in [["look", "Look speed"], ["flip", "Flip up and down"], ["follow", "Camera follows you"], ["shake", "Camera shake"], ["shine", "Mirror reflections"], ["smooth", "Keep it smooth"], ["music", "Music"], ["voice", "Voices"], ["sound", "Sounds"], ["subs", "Subtitles"], ["names", "Names on subtitles"], ["text", "Subtitle size"]]:
 				var v: Variant = Save.prefs[s[0]]
-				_row(s[1], func() -> void: _turn(0, s[0]), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), {"shine": "Turn this off if the game runs slowly.", "smooth": "Softens the picture a little when your device falls behind."}.get(s[0], ""))
+				_row(s[1], func() -> void: _turn(0, s[0]), ("On" if v else "Off") if v is bool else "%d%%" % roundi(v * 100.0), _turn.bind(s[0]), {"follow": "On a touch screen the camera swings round behind you while you run.", "shine": "Turn this off if the game runs slowly.", "smooth": "Softens the picture a little when your device falls behind."}.get(s[0], ""))
 			_row("Buttons", func() -> void: open("keys", "settings"))
 			_row("Back", _back)
 		"keys":
@@ -578,7 +578,7 @@ func _draw_controls(w: float, inn: float) -> void:
 	var pad := touch.pad or not Input.get_connected_joypads().is_empty() and not touch.active
 	var all: Array = [["Move", "left stick"], ["Look", "right stick"]] if pad else [["Move", "W A S D"], ["Look", "mouse"]]
 	if touch.active and not pad:
-		all = [["Move", "left thumb"], ["Run", "push past the ring"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold the skip button"], ["Dance", "Phone, then Dance"]]
+		all = [["Move", "left thumb"], ["Run", "thumb to the edge of the ring"], ["Shoot", "hold FIRE, he finds them"], ["Look", "drag the right side"], ["Pick a gun", "hold the gun picture"], ["Put it away", "tap the gun picture"], ["Skip a scene", "hold the skip button"], ["Dance", "Phone, then Dance"]]
 	else:
 		for a: Array in [["run", "Run"], ["jump", "Jump, climb, vault"], ["sneak", "Sneak"], ["act", "Take, talk, get in"], ["copy", "Copy a face"], ["aim", "Aim"], ["fire", "Punch, shoot"], ["swap", "Holster  (hold: all guns)"], ["map", "Map"]]:
 			all.append([a[1], Player.called(a[0], pad)])

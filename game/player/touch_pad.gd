@@ -9,8 +9,8 @@ const INK := Color(0.07, 0.05, 0.10, 0.58)
 const GLOW := Color(0.66, 0.40, 1.0, 0.9)
 const FONT := preload("res://assets/fonts/PermanentMarker-Regular.ttf")
 ## action: where from the bottom right corner, and how big. The thumb rests on FIRE; everything else is one roll away from it.
-const FOOT := {"fire": [Vector2(132, 174), 56.0], "jump": [Vector2(64, 74), 42.0], "sneak": [Vector2(174, 52), 36.0], "aim": [Vector2(56, 270), 38.0], "copy": [Vector2(266, 128), 50.0], "act": [Vector2(240, 248), 48.0],
-	"throw": [Vector2(142, 294), 34.0], "run": [Vector2(352, 54), 32.0]}
+const FOOT := {"fire": [Vector2(130, 172), 58.0], "jump": [Vector2(66, 62), 46.0], "sneak": [Vector2(174, 54), 38.0], "copy": [Vector2(264, 118), 52.0], "act": [Vector2(236, 238), 50.0], "aim": [Vector2(60, 280), 42.0],
+	"throw": [Vector2(146, 302), 36.0]}
 const WHEEL := {"gas": [Vector2(92, 128), 62.0], "brake": [Vector2(226, 84), 50.0], "drift": [Vector2(212, 206), 40.0], "act": [Vector2(344, 98), 44.0], "horn": [Vector2(86, 262), 34.0]}
 const TONES := {"act": Color(1.0, 0.76, 0.30), "throw": Color(1.0, 0.80, 0.35)}
 
@@ -18,7 +18,7 @@ var active := DisplayServer.is_touchscreen_available()
 var pad := false                  # the last thing pressed was a controller
 var stick := Vector2.ZERO
 var driving := false
-var labels := {"jump": "JUMP", "run": "RUN", "sneak": "SNEAK", "act": "", "copy": "COPY", "fire": "PUNCH", "aim": "AIM", "throw": "", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "horn": "HORN"}
+var labels := {"jump": "JUMP", "sneak": "SNEAK", "act": "", "copy": "COPY", "fire": "PUNCH", "aim": "AIM", "throw": "", "gas": "GAS", "brake": "BRAKE", "drift": "DRIFT", "horn": "HORN"}
 var whose: Texture2D              # the face COPY would give him; null when nobody is in reach
 var other := false                # he is somebody else: with nobody in reach the same button gives him himself back
 var rush := false                 # the stick is pushed right past its ring
@@ -29,6 +29,7 @@ var progress := 0.0
 var lit := {}
 var _seen := 0
 var _down := {}                   # finger -> action it is holding
+var _was := {}                    # finger on a button -> where it was: it can still look round
 const FINGER := 0x7fffffff         # an iPad may number a finger below zero, and in here that means nobody
 var _move_id := -1
 var _look_id := -1
@@ -59,9 +60,15 @@ func _set_now() -> Dictionary:
 
 func _hit(at: Vector2) -> String:
 	var set_now := _set_now()
+	var best := ""                                                  # a thumb that lands between two buttons means the nearer one
+	var least := 22.0
 	for a: String in set_now:
-		if labels[a] != "" and at.distance_to(size - set_now[a][0]) < set_now[a][1] + 9.0:
-			return a
+		var off: float = at.distance_to(size - set_now[a][0]) - set_now[a][1]
+		if labels[a] != "" and off < least:
+			least = off
+			best = a
+	if best:
+		return best
 	for a: String in spots:
 		if at.distance_to(spots[a][0]) < spots[a][1] + 6.0:
 			return a
@@ -102,16 +109,17 @@ func _input(e: InputEvent) -> void:
 		if a != "":
 			var held := a in _down.values()
 			_down[event.index] = a
+			_was[event.index] = event.position
 			if not held:
 				Input.action_press(a)
-		elif event.position.x < size.x * 0.5 and _move_id < 0:
+		elif event.position.x < size.x * (0.5 if _move_id < 0 else 0.33):      # with a thumb already there: a browser may never say the last one was lifted
 			_move_id = event.index
 			_home = event.position
 			stick = Vector2.ZERO
 			rush = false
 			queue_redraw()
-		elif _look_id < 0:
-			# A second free finger can look even near the middle of the screen.
+		else:
+			# A second free finger can look even near the middle of the screen. The newest one wins: the last may have gone without a word.
 			_look_id = event.index
 			_look_at = event.position
 	elif e is InputEventScreenDrag:
@@ -125,10 +133,16 @@ func _input(e: InputEvent) -> void:
 			_thumb = -1
 		if event.index == _move_id:
 			_move_thumb(event.position)
+		elif _look_id < 0 and not _down.has(event.index) and event.position.x > size.x * 0.33:      # held through a scene or a menu: carry on looking
+			_look_id = event.index
+			_look_at = event.position
 		elif event.index == _look_id:
 			# Absolute local positions stay independent of other moving fingers.
 			_look += event.position - _look_at
 			_look_at = event.position
+		elif _was.has(event.index) and not driving:
+			_look += event.position - _was[event.index]
+			_was[event.index] = event.position
 		elif not _down.has(event.index) and not _unowned_drag_active:
 			_count_anomaly("unowned_drag")
 			_unowned_drag_active = true
@@ -142,12 +156,12 @@ func _input(e: InputEvent) -> void:
 func _move_thumb(at: Vector2) -> void:
 	var delta := at - _home
 	var distance := delta.length()
-	var reach := R if driving else R * 1.6
+	var reach := R if driving else R * 1.2
 	if distance > reach:
 		_home = at - delta.normalized() * reach
 		delta = at - _home
 	var by := delta / R
-	rush = not driving and by.length() > (1.15 if rush else 1.55)
+	rush = not driving and by.length() > (0.75 if rush else 1.0)
 	var strength := clampf((by.length() - DEAD_ZONE) / (1.0 - DEAD_ZONE), 0.0, 1.0)
 	stick = by.normalized() * strength
 	queue_redraw()
@@ -167,6 +181,7 @@ func _release_finger(index: int) -> void:
 	if _down.has(index):
 		var action: String = _down[index]
 		_down.erase(index)
+		_was.erase(index)
 		if action not in _down.values():
 			Input.action_release(action)
 
@@ -330,9 +345,6 @@ func _icon(a: String, c: Vector2, r: float) -> bool:
 		"sneak":
 			for k in 2:
 				_chevron(c + Vector2(0, (0.40 - k * 0.80) * r), PI / 2.0, r * 0.95, w)
-		"run":
-			for k in 2:
-				_chevron(c + Vector2((-0.40 + k * 0.80) * r, 0), 0.0, r * 0.95, w)
 		"brake":
 			draw_rect(Rect2(c - Vector2(0.62, 0.62) * r, Vector2(1.24, 1.24) * r), w)
 		"drift":
