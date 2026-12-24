@@ -144,12 +144,13 @@ func _find_mark(dt: float) -> void:
 	var look := -cam.global_basis.z
 	mark = null
 	var best := 0.24
+	var wide := player.touch.active and player._idle_look > 0.3      # a thumb on the trigger and none on the camera: find whoever is after him
 	for q in game.people:
 		if q.down > 0.0:
 			continue
 		var at := q.chest()
 		var to := from.direction_to(at)
-		var off := look.angle_to(to) * (1.0 if q.law() else 1.7)
+		var off := look.angle_to(to) * (0.25 if wide and (q.law() or q.mood == Person.CHASE) else 1.0 if q.law() else 1.7)
 		if off < best and from.distance_to(at) < KINDS[now].far and player.can_see(at):
 			best = off
 			mark = q

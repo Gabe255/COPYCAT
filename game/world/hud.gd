@@ -355,6 +355,7 @@ func _process(dt: float) -> void:
 	if game.ask():
 		touch.labels.act = game.ask()
 	touch.labels.fire = "SMASH" if game.doors.now is Gems and game.doors.now.near_glass >= 0 else "PUNCH" if game.player.gun.now == "" and not game.player.gun.aiming else "FIRE"
+	touch.labels.aim = "" if game.player.gun.spare.is_empty() else "AIM"
 	touch.labels.jump = game.player.ahead if game.player.ahead else "JUMP"
 	touch.labels.sneak = "SLIDE" if game.player._run_on and not game.player.gun.aiming else "SNEAK"
 	touch.other = t.now > 0
@@ -362,7 +363,7 @@ func _process(dt: float) -> void:
 	touch.whose = _pic(t.touching.look().get_file()) if t.touching else null
 	touch.visible = game.film <= 0.0 and not game.title and not game.scene
 	_map.visible = touch.visible
-	touch.lit = {"sneak": game.player.sneaking, "run": game.player._run_on, "aim": game.player.gun.aiming}
+	touch.lit = {"sneak": game.player.sneaking, "aim": game.player.gun.aiming}
 	touch.driving = game.player.car != null
 	MAP.position.y = 22.0 if touch.active else size.y - MAP.size.y - 62.0
 	_map.position = MAP.position
